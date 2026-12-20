@@ -70,8 +70,8 @@ function show(name) {
 function drawMenuShip() {
   const canvas = $('menu-ship');
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 72, 72);
-  drawFighter(ctx, save.selectedSkin, 36, 38, 1.12);
+  ctx.clearRect(0, 0, 88, 88);
+  drawFighter(ctx, save.selectedSkin, 44, 48, 1.45);
 }
 
 function refreshDroneButton() {
@@ -148,7 +148,7 @@ function drawHangarPreview() {
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.15);
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.7);
 }
 
 function renderHangar() {

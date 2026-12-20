@@ -241,24 +241,32 @@ export function drawFighter(ctx, skinId, x, y, scale = 1, flash = false, drone =
     ctx.fillStyle = body;
     poly(ctx, [[0, -24], [7.5, -2], [4, 16], [0, 21], [-4, 16], [-7.5, -2]]);
   } else {
-    thrusterTrail(ctx, engine, [[-7, 18], [7, 18]]);
-    engines(ctx, engine, [[-7, 16, 3, 6.5], [7, 16, 3, 6.5]]);
+    thrusterTrail(ctx, engine, [[-8, 20], [8, 20]]);
+    engines(ctx, engine, [[-8, 17, 3.6, 8], [8, 17, 3.6, 8], [0, 19, 2.6, 7]]);
     ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[-2, -4], [22, 10], [10, 8], [2, 5], [-2, 5], [-10, 8], [-22, 10], [2, -4]]);
+    poly(ctx, [[-4, -8], [-30, 2], [-26, 14], [-10, 8], [10, 8], [26, 14], [30, 2], [4, -8]]);
     ctx.fillStyle = accent;
-    poly(ctx, [[-14, 8], [-8, 6], [-7, 12], [-12, 13]]);
-    poly(ctx, [[14, 8], [8, 6], [7, 12], [12, 13]]);
+    poly(ctx, [[-20, 2], [-12, 0], [-10, 12], [-18, 13]]);
+    poly(ctx, [[20, 2], [12, 0], [10, 12], [18, 13]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -22], [6.5, -8], [7, 8], [4, 16], [0, 19], [-4, 16], [-7, 8], [-6.5, -8]]);
+    poly(ctx, [[0, -28], [7, -12], [8, 6], [5, 18], [0, 22], [-5, 18], [-8, 6], [-7, -12]]);
     ctx.fillStyle = wing;
-    poly(ctx, [[-4, 8], [-9, 17], [-2, 12]]);
-    poly(ctx, [[4, 8], [9, 17], [2, 12]]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 1;
+    poly(ctx, [[-5, 8], [-12, 20], [-2, 14]]);
+    poly(ctx, [[5, 8], [12, 20], [2, 14]]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(0, -18);
-    ctx.lineTo(0, 12);
+    ctx.moveTo(0, -24);
+    ctx.lineTo(0, 16);
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.lineTo(-16, 4);
+    ctx.moveTo(6, -4);
+    ctx.lineTo(16, 4);
     ctx.stroke();
   }
 
@@ -321,31 +329,41 @@ function drawBossEyes(ctx, spots, color = '#ffef9a') {
 }
 
 function drawOverseer(ctx, body, trim) {
-  drawBossAura(ctx, '#ff3355', 36);
-  ctx.fillStyle = '#3a0a14';
-  poly(ctx, [[-16, -8], [-42, -22], [-34, 2], [-40, 16], [-22, 10], [-18, -2]]);
-  poly(ctx, [[16, -8], [42, -22], [34, 2], [40, 16], [22, 10], [18, -2]]);
+  drawBossAura(ctx, '#ff3355', 52);
+  ctx.fillStyle = '#2a0810';
+  poly(ctx, [[-18, -10], [-58, -28], [-50, 4], [-62, 22], [-34, 16], [-22, 0]]);
+  poly(ctx, [[18, -10], [58, -28], [50, 4], [62, 22], [34, 16], [22, 0]]);
   ctx.fillStyle = '#ff6b4a';
-  poly(ctx, [[-34, -16], [-40, -24], [-28, -14]]);
-  poly(ctx, [[34, -16], [40, -24], [28, -14]]);
+  poly(ctx, [[-48, -18], [-60, -34], [-38, -16]]);
+  poly(ctx, [[48, -18], [60, -34], [38, -16]]);
+  ctx.fillStyle = '#4a1420';
+  poly(ctx, [[-28, 8], [-36, 28], [-18, 22]]);
+  poly(ctx, [[28, 8], [36, 28], [18, 22]]);
   ctx.fillStyle = body;
-  poly(ctx, [[0, -22], [22, -10], [26, 8], [14, 24], [-14, 24], [-26, 8], [-22, -10]]);
+  poly(ctx, [[0, -30], [28, -14], [34, 10], [18, 32], [-18, 32], [-34, 10], [-28, -14]]);
   ctx.fillStyle = '#5a1020';
-  poly(ctx, [[0, -12], [12, -4], [10, 12], [0, 18], [-10, 12], [-12, -4]]);
+  poly(ctx, [[0, -16], [16, -4], [14, 16], [0, 24], [-14, 16], [-16, -4]]);
   ctx.strokeStyle = trim;
-  ctx.lineWidth = 2.2;
-  strokePoly(ctx, [[0, -22], [22, -10], [26, 8], [14, 24], [-14, 24], [-26, 8], [-22, -10]]);
-  drawBossEyes(ctx, [[0, 0, 7]], '#ffe08a');
+  ctx.lineWidth = 2.6;
+  strokePoly(ctx, [[0, -30], [28, -14], [34, 10], [18, 32], [-18, 32], [-34, 10], [-28, -14]]);
   ctx.fillStyle = '#1a0608';
-  poly(ctx, [[-10, 14], [-6, 22], [-2, 14], [2, 14], [6, 22], [10, 14], [6, 18], [-6, 18]]);
+  ctx.fillRect(-22, -8, 8, 16);
+  ctx.fillRect(14, -8, 8, 16);
+  drawBossEyes(ctx, [[0, 0, 9]], '#ffe08a');
+  ctx.fillStyle = '#1a0608';
+  poly(ctx, [[-14, 18], [-8, 30], [-3, 20], [3, 20], [8, 30], [14, 18], [8, 24], [-8, 24]]);
   ctx.fillStyle = '#ff8a3a';
-  ctx.fillRect(-20, 20, 8, 10);
-  ctx.fillRect(12, 20, 8, 10);
+  ctx.fillRect(-26, 26, 10, 14);
+  ctx.fillRect(16, 26, 10, 14);
   ctx.fillStyle = '#ffe08a';
-  ctx.fillRect(-18, 28, 4, 5);
-  ctx.fillRect(14, 28, 4, 5);
+  ctx.fillRect(-23.5, 38, 5, 6);
+  ctx.fillRect(18.5, 38, 5, 6);
   ctx.fillStyle = trim;
-  poly(ctx, [[-8, -20], [0, -34], [8, -20]]);
+  poly(ctx, [[-10, -26], [0, -46], [10, -26]]);
+  ctx.fillStyle = '#ff5d73';
+  ctx.beginPath();
+  ctx.arc(0, -44, 3.2, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawHydra(ctx, body, trim) {
@@ -635,19 +653,54 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
   }
 }
 
-export function drawMissile(ctx, x, y, angle) {
+export function drawMissile(ctx, x, y, angle, trail = []) {
+  if (trail.length > 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let i = 1; i < trail.length; i += 1) {
+      const a = i / trail.length;
+      ctx.strokeStyle = `rgba(122, 244, 255, ${0.15 + a * 0.7})`;
+      ctx.lineWidth = 1.5 + a * 2.4;
+      ctx.beginPath();
+      ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+      ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = '#ffd36a';
+  ctx.shadowColor = '#7af4ff';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#e8fbff';
   ctx.beginPath();
-  ctx.moveTo(0, -7);
-  ctx.lineTo(2.4, 5);
-  ctx.lineTo(-2.4, 5);
+  ctx.moveTo(0, -12);
+  ctx.lineTo(4.2, 2);
+  ctx.lineTo(2.2, 8);
+  ctx.lineTo(-2.2, 8);
+  ctx.lineTo(-4.2, 2);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#ff8a3a';
-  ctx.fillRect(-1.2, 4, 2.4, 3);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#147a96';
+  ctx.fillRect(-1.4, -2, 2.8, 6);
+  ctx.fillStyle = '#7af4ff';
+  ctx.beginPath();
+  ctx.moveTo(-4, 4);
+  ctx.lineTo(-8, 9);
+  ctx.lineTo(-2, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(4, 4);
+  ctx.lineTo(8, 9);
+  ctx.lineTo(2, 7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffb15a';
+  ctx.fillRect(-1.6, 8, 3.2, 5);
   ctx.restore();
 }
 

@@ -156,7 +156,7 @@ export class Game {
     this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
     this.repairs = save.abilities.repair || 0;
-    this.player = { x: this.w * 0.5, y: this.h - 86 * this.unit, r: 16 * this.unit };
+    this.player = { x: this.w * 0.5, y: this.h - 132 * this.unit, r: 22 * this.unit };
     this.pointer.x = this.player.x;
     this.pointer.y = this.player.y;
     this.runSpread = save.abilities.spread || 0;
@@ -229,6 +229,29 @@ export class Game {
     this.hooks.onHud(this.hud());
   }
 
+  fighterScale() {
+    const target = this.w < 700 ? Math.min(this.w * 0.34, this.h * 0.16) : Math.min(this.w * 0.16, this.h * 0.2);
+    return Math.max(2.05, Math.min(3.15, target / 46));
+  }
+
+  bossScale() {
+    const artW = 128;
+    const artH = 98;
+    if (this.w < 700) {
+      const maxW = this.w * 0.74;
+      const band = Math.max(150, this.h * 0.4 - this.hudSafeTop());
+      return Math.max(1.7, Math.min(maxW / artW, band / artH, 2.6));
+    }
+    const maxW = Math.min(this.w * 0.36, 460);
+    const band = Math.max(180, this.h * 0.5 - this.hudSafeTop());
+    return Math.max(2.2, Math.min(maxW / artW, band / artH, 3.6));
+  }
+
+  enemyHitR(enemy) {
+    const span = enemy.r > 30 ? 58 : enemy.r;
+    return span * (enemy.scale || 1) * 0.84;
+  }
+
   hudSafeTop() {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
@@ -243,9 +266,10 @@ export class Game {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const base = type === 'crown' ? 70 : type === 'queen' ? 58 : type === 'hydra' ? 48 : type === 'overseer' ? 36 : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
-    const scale = (art.r > 30 ? 1.35 : 1.28) * this.unit;
-    const minY = this.hudSafeTop() + art.r * scale + 6;
     const boss = type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown';
+    const scale = boss ? this.bossScale() : 1.28 * this.unit;
+    const span = boss ? 52 : art.r;
+    const minY = this.hudSafeTop() + span * scale + 8;
     this.enemies.push({
       type,
       x,
@@ -255,7 +279,7 @@ export class Game {
       maxHp: hp,
       fire: 0.35 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdY: Math.max(minY + 8, boss ? minY + 18 : minY + 24 + Math.random() * 50),
+      holdY: Math.max(minY + 6, boss ? minY + 10 : minY + 24 + Math.random() * 50),
       flash: 0,
       scale,
     });
@@ -484,8 +508,12 @@ export class Game {
     if (this.keys.has('arrowright') || this.keys.has('d')) tx += key * 8;
     if (this.keys.has('arrowup') || this.keys.has('w')) ty -= key * 8;
     if (this.keys.has('arrowdown') || this.keys.has('s')) ty += key * 8;
-    tx = clamp(tx, 22, this.w - 28);
-    ty = clamp(ty, this.h * 0.48, this.h - 42 - 8);
+    const wingPad = 34 * this.fighterScale();
+    tx = clamp(tx, wingPad, this.w - wingPad);
+    let topLimit = this.h * 0.46;
+    const boss = this.enemies.find((enemy) => enemy.r > 30);
+    if (boss) topLimit = Math.max(topLimit, boss.y + 52 * (boss.scale || 1) + 28);
+    ty = clamp(ty, Math.min(topLimit, this.h - 48 * this.fighterScale()), this.h - 34 * this.fighterScale());
     if (!this.pointer.active) {
       this.pointer.x = tx;
       this.pointer.y = ty;
@@ -495,8 +523,8 @@ export class Game {
 
     if (this.drone) {
       const bob = Math.sin(this.levelTime * 4) * 3;
-      const dx = this.player.x + 24 * this.unit;
-      const dy = this.player.y - 6 + bob;
+      const dx = this.player.x + 36 * this.fighterScale();
+      const dy = this.player.y - 10 + bob;
       this.drone.x += (dx - this.drone.x) * Math.min(1, dt * 10);
       this.drone.y += (dy - this.drone.y) * Math.min(1, dt * 10);
       this.droneCd -= dt;
@@ -507,10 +535,11 @@ export class Game {
         this.missiles.push({
           x: this.drone.x,
           y: this.drone.y,
-          vx: Math.cos(ang) * 180,
-          vy: Math.sin(ang) * 180,
-          life: 2.4,
+          vx: Math.cos(ang) * 160,
+          vy: Math.sin(ang) * 160,
+          life: 2.6,
           damage: 0.5,
+          trail: [],
         });
       }
     }
@@ -522,10 +551,11 @@ export class Game {
       const shots = this.runSpread;
       const dmg = this.overdrive > 0 ? 2 : 1;
       const pierce = this.pierce > 0 ? 1 : 0;
-      this.pBullets.push({ x: this.player.x, y: this.player.y - 18, vx: 0, vy: -520, dmg, pierce, hit: [] });
+      const nose = 24 * this.fighterScale();
+      this.pBullets.push({ x: this.player.x, y: this.player.y - nose, vx: 0, vy: -520, dmg, pierce, hit: [] });
       for (let i = 1; i <= shots; i += 1) {
-        this.pBullets.push({ x: this.player.x, y: this.player.y - 16, vx: -i * 70, vy: -500, dmg, pierce, hit: [] });
-        this.pBullets.push({ x: this.player.x, y: this.player.y - 16, vx: i * 70, vy: -500, dmg, pierce, hit: [] });
+        this.pBullets.push({ x: this.player.x, y: this.player.y - nose + 4, vx: -i * 70, vy: -500, dmg, pierce, hit: [] });
+        this.pBullets.push({ x: this.player.x, y: this.player.y - nose + 4, vx: i * 70, vy: -500, dmg, pierce, hit: [] });
       }
       this.hooks.onSfx('shoot');
     }
@@ -549,9 +579,14 @@ export class Game {
       if (enemy.type === 'weaver' || enemy.type === 'skitter' || enemy.type === 'dart') {
         enemy.x += Math.sin(enemy.phase) * 70 * dt;
       }
-      if (enemy.r > 30) enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * Math.min(120, this.w * 0.28);
-      enemy.x = clamp(enemy.x, 20, this.w - 20);
-      const floorY = this.hudSafeTop() + enemy.r * (enemy.scale || 1.28) + 4;
+      if (enemy.r > 30) {
+        const half = 64 * (enemy.scale || 1);
+        const sway = Math.max(0, Math.min(70, this.w * 0.12, this.w * 0.5 - half - 10));
+        enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * sway;
+      } else {
+        enemy.x = clamp(enemy.x, 20, this.w - 20);
+      }
+      const floorY = this.hudSafeTop() + (enemy.r > 30 ? 52 : enemy.r) * (enemy.scale || 1.28) + 4;
       if (enemy.y < floorY) enemy.y = floorY;
       enemy.fire -= dt;
       if (enemy.fire <= 0 && enemy.y > 20) {
@@ -579,6 +614,9 @@ export class Game {
       }
       m.x += m.vx * dt;
       m.y += m.vy * dt;
+      m.trail = m.trail || [];
+      m.trail.push({ x: m.x, y: m.y });
+      if (m.trail.length > 12) m.trail.shift();
       if (m.life <= 0) m.dead = true;
     });
 
@@ -587,7 +625,7 @@ export class Game {
       this.enemies.forEach((enemy) => {
         if (enemy.hp <= 0 || b.dead) return;
         if (b.hit && b.hit.includes(enemy)) return;
-        if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < enemy.r + 4) {
+        if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < this.enemyHitR(enemy) + 4) {
           this.damageEnemy(enemy, b.dmg || 1, b.x, b.y);
           if (b.hit) b.hit.push(enemy);
           if ((b.pierce || 0) > 0) b.pierce -= 1;
@@ -600,7 +638,7 @@ export class Game {
       if (m.dead) return;
       this.enemies.forEach((enemy) => {
         if (enemy.hp <= 0 || m.dead) return;
-        if (Math.hypot(m.x - enemy.x, m.y - enemy.y) < enemy.r + 5) {
+        if (Math.hypot(m.x - enemy.x, m.y - enemy.y) < this.enemyHitR(enemy) + 6) {
           this.damageEnemy(enemy, m.damage, m.x, m.y);
           m.dead = true;
         }
@@ -683,14 +721,14 @@ export class Game {
 
     this.eBullets.forEach((b) => {
       if (!this.player || this.ended) return;
-      if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < 16) {
+      if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < this.player.r + 6) {
         b.dead = true;
         this.hitPlayer();
       }
     });
     this.enemies.forEach((enemy) => {
       if (!this.player || this.ended) return;
-      if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < enemy.r + 12) this.hitPlayer();
+      if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < this.enemyHitR(enemy) + this.player.r) this.hitPlayer();
     });
     this.hazards.forEach((rock) => {
       if (!this.player || this.ended) return;
@@ -783,29 +821,33 @@ export class Game {
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, this.overdrive > 0 ? '#ffe08a' : '#b8ffff', false));
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2));
-    this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2));
+    this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
       if (!blink) {
-        drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, 1.28 * this.unit, false, false);
+        drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, this.fighterScale(), false, false);
         if (this.drone) {
           ctx.save();
           ctx.translate(this.drone.x, this.drone.y);
-          ctx.scale(this.unit * 1.25, this.unit * 1.25);
+          ctx.scale(this.fighterScale() * 0.42, this.fighterScale() * 0.42);
           ctx.shadowColor = '#7af0ff';
-          ctx.shadowBlur = 8;
-          ctx.fillStyle = '#d7fbff';
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = '#041820';
           ctx.beginPath();
-          ctx.ellipse(0, 0, 7.2, 4.6, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, 10, 6.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#e8fbff';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 8.2, 5.1, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
           ctx.fillStyle = '#147a96';
-          ctx.fillRect(-1.8, -1.4, 3.6, 2.8);
-          ctx.fillStyle = '#9af6ff';
-          ctx.fillRect(-9, -1.2, 2.4, 2.4);
-          ctx.fillRect(6.6, -1.2, 2.4, 2.4);
+          ctx.fillRect(-2, -1.6, 4, 3.2);
+          ctx.fillStyle = '#3de0ff';
+          ctx.fillRect(-12, -1.6, 3.2, 3.2);
+          ctx.fillRect(8.8, -1.6, 3.2, 3.2);
           ctx.fillStyle = '#ffb15a';
-          ctx.fillRect(-1, 4, 2, 4);
+          ctx.fillRect(-1.4, 5, 2.8, 5);
           ctx.restore();
         }
       }
