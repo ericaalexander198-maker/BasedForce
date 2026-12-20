@@ -22,7 +22,7 @@ npm run preview
 
 1. Use **Daily check-in** on the menu. A level cannot start until you have checked in that day.
 2. Open **Play**, pick an unlocked level (1–100), and confirm the entry.
-3. Drag with mouse or touch to move. Collect gold gift crates and power-ups.
+3. Drag with mouse or touch to move. Gift crates appear at different times during the level, so finish the fight to collect the full reward.
 4. Clear every wave and the level boss to win. Spend points in the **Hangar** on fighter skins and abilities.
 5. Use **Options** for sound, graphics quality, difficulty, screen shake, and an FPS readout.
 

@@ -27,7 +27,6 @@ const ui = {
   hud: $('hud'),
   result: $('result'),
   confirm: $('confirm'),
-  topbar: $('topbar'),
 };
 
 let pendingLevel = 1;
@@ -47,11 +46,10 @@ function toast(msg) {
 
 function show(name) {
   Object.entries(ui).forEach(([key, el]) => {
-    if (key === 'topbar' || key === 'hud') return;
+    if (key === 'hud') return;
     el.classList.toggle('hidden', key !== name);
   });
   ui.hud.classList.toggle('hidden', name !== 'play');
-  ui.topbar.classList.toggle('hidden', name === 'play');
   if (name === 'play') {
     ui.menu.classList.add('hidden');
     ui.levels.classList.add('hidden');
@@ -62,10 +60,19 @@ function show(name) {
   }
 }
 
+function drawMenuShip() {
+  const canvas = $('menu-ship');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 72, 72);
+  drawFighter(ctx, save.selectedSkin, 36, 38, 1.15);
+}
+
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
   $('stat-points').textContent = `${save.points} pts`;
-  $('btn-sound').textContent = save.sound ? 'On' : 'Off';
+  $('stat-best').textContent = `Level ${save.highestCleared}`;
+  $('btn-sound').textContent = save.sound ? 'Sound on' : 'Sound off';
+  $('btn-sound-options').textContent = save.sound ? 'On' : 'Off';
   $('btn-shake').textContent = save.settings.shake ? 'On' : 'Off';
   $('btn-fps').textContent = save.settings.showFps ? 'On' : 'Off';
   $('opt-graphics').value = save.settings.graphics;
@@ -75,11 +82,12 @@ function refreshStats() {
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
     : 'Check in today before starting a level.';
   $('btn-checkin').disabled = checked;
-  $('btn-checkin').textContent = checked ? 'Checked in' : 'Daily check-in';
+  $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
   if (save.wallet) {
     $('wallet-status').textContent = `Wallet connected: ${shortAddress(save.wallet)}. Play still uses the local test balance.`;
-    $('btn-wallet').textContent = 'Wallet connected';
+    $('btn-wallet').textContent = 'Linked';
   }
+  drawMenuShip();
 }
 
 function applySettings() {
@@ -114,8 +122,7 @@ function drawHangarPreview() {
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const bob = Math.sin(previewTick) * 4;
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + bob, 2.1);
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.1);
 }
 
 function renderHangar() {
@@ -130,8 +137,6 @@ function renderHangar() {
     card.className = 'card';
     const swatch = document.createElement('canvas');
     swatch.className = 'swatch';
-    swatch.width = 44;
-    swatch.height = 44;
     drawSkinIcon(swatch, skin.id);
     const info = document.createElement('div');
     info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
@@ -158,6 +163,7 @@ function renderHangar() {
         persist();
         sfx.ui();
         renderHangar();
+        refreshStats();
       });
     }
     card.append(swatch, info, btn);
@@ -202,7 +208,7 @@ function askStart(level) {
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Start level ${level}`;
-  $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. Gift crates in this level total about ${formatTokens(cfg.giftBudget)}. This is test-only and charges no real money.`;
+  $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth about ${formatTokens(cfg.giftBudget)} in total, dropped across the fight. Test only. No real money is charged.`;
   ui.confirm.classList.remove('hidden');
 }
 
@@ -212,8 +218,14 @@ function startLevel(level) {
   refreshStats();
   lastLevel = level;
   show('play');
-  $('btn-pause').textContent = 'Pause';
+  $('btn-pause').textContent = '❚❚';
   game.startLevel(level, JSON.parse(JSON.stringify(save)));
+}
+
+function toggleSound() {
+  save.sound = !save.sound;
+  applySettings();
+  sfx.ui();
 }
 
 function bind() {
@@ -237,11 +249,8 @@ function bind() {
   $('btn-levels-back').addEventListener('click', () => show('menu'));
   $('btn-hangar-back').addEventListener('click', () => show('menu'));
   $('btn-options-back').addEventListener('click', () => show('menu'));
-  $('btn-sound').addEventListener('click', () => {
-    save.sound = !save.sound;
-    applySettings();
-    sfx.ui();
-  });
+  $('btn-sound').addEventListener('click', toggleSound);
+  $('btn-sound-options').addEventListener('click', toggleSound);
   $('btn-shake').addEventListener('click', () => {
     save.settings.shake = !save.settings.shake;
     applySettings();
@@ -277,13 +286,15 @@ function bind() {
   });
   $('btn-pause').addEventListener('click', () => {
     const paused = game.togglePause();
-    $('btn-pause').textContent = paused ? 'Resume' : 'Pause';
+    $('btn-pause').textContent = paused ? '▶' : '❚❚';
   });
-  $('btn-result-menu').addEventListener('click', () => {
+  const goMenu = () => {
     game.stop();
     show('menu');
     refreshStats();
-  });
+  };
+  $('btn-result-menu').addEventListener('click', goMenu);
+  $('btn-result-home').addEventListener('click', goMenu);
   $('btn-result-again').addEventListener('click', () => {
     game.stop();
     renderLevels();
@@ -295,19 +306,22 @@ function bind() {
 
 game = new Game($('view'), {
   onHud(state) {
-    $('hud-level').textContent = `Level ${state.level}`;
+    $('hud-score').textContent = String(state.score || 0);
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
-    $('hud-hp').textContent = `Hull ${Math.max(0, state.hp)} / ${state.maxHp}`;
-    $('hud-gifts').textContent = `Gifts ${formatTokens(state.gifts)}`;
+    $('hud-gift-count').textContent = `${state.giftsTaken || 0}/${state.giftTotal || 0}`;
+    const ratio = state.maxHp ? Math.max(0, state.hp) / state.maxHp : 0;
+    $('hud-hp-fill').style.height = `${Math.round(ratio * 100)}%`;
+    $('hud-hp').textContent = `${Math.max(0, state.hp)}/${state.maxHp}`;
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
+    $('move-hint').classList.toggle('hidden', !state.hint);
   },
   onWave(label) {
     const banner = $('wave-banner');
     banner.textContent = label;
     banner.classList.remove('hidden');
     clearTimeout(banner._t);
-    banner._t = setTimeout(() => banner.classList.add('hidden'), 1200);
+    banner._t = setTimeout(() => banner.classList.add('hidden'), 1100);
   },
   onSfx(name) {
     if (typeof sfx[name] === 'function') sfx[name]();
@@ -320,17 +334,21 @@ game = new Game($('view'), {
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
     persist();
     refreshStats();
-    $('result-title').textContent = report.won ? 'Victory' : 'Defeat';
+    $('result-title').textContent = report.won ? 'Victory' : 'Game over';
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
+    $('result-score').textContent = String(report.score || 0);
+    $('result-tokens').textContent = formatTokens(save.testBalance);
+    $('result-best').textContent = `Level ${save.highestCleared}`;
     $('result-body').textContent = report.won
-      ? `Level ${report.level} cleared. Rewards below are test tokens and points.`
-      : `Level ${report.level} failed. Collected test tokens and kill points are kept.`;
+      ? `Level ${report.level} cleared. Only collected gift crates count.`
+      : `Level ${report.level} failed. Collected test tokens and points are kept.`;
     $('result-list').innerHTML = `
       <li>Kills: ${report.kills}</li>
       <li>Points earned: ${points}</li>
-      <li>Gift crates collected: ${formatTokens(tokens)}</li>
-      <li>Test balance: ${formatTokens(save.testBalance)}</li>
+      <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
+      <li>Test tokens collected: ${formatTokens(tokens)}</li>
     `;
+    $('btn-result-again').textContent = 'Continue';
     show('result');
   },
 });
