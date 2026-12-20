@@ -1,3 +1,7 @@
+const MENU_MELODY = [392, 494, 587, 494, 440, 523, 659, 523, 392, 440, 494, 587, 659, 587, 523, 440];
+const COMBAT_MELODY = [330, 392, 494, 392, 440, 523, 587, 523, 330, 370, 440, 494, 587, 659, 587, 494];
+const BASS = [98, 98, 110, 110, 123, 123, 87, 87];
+
 export class Sfx {
   constructor() {
     this.ctx = null;
@@ -47,4 +51,94 @@ export class Sfx {
   }
   lose() { this.tone(220, 0.35, 'sawtooth', 0.06, -140); }
   checkin() { this.tone(640, 0.1, 'triangle', 0.05, 160); }
+}
+
+export class Music {
+  constructor(sfx) {
+    this.sfx = sfx;
+    this.enabled = true;
+    this.mode = 'menu';
+    this.timer = null;
+    this.step = 0;
+    this.master = null;
+  }
+
+  setEnabled(on) {
+    this.enabled = on;
+    if (!on) this.stop();
+    else this.start(this.mode);
+  }
+
+  ensureMaster() {
+    const ctx = this.sfx.ensure();
+    if (!ctx) return null;
+    if (!this.master || this.master.context !== ctx) {
+      this.master = ctx.createGain();
+      this.master.gain.value = 0.045;
+      this.master.connect(ctx.destination);
+    }
+    return ctx;
+  }
+
+  voice(freq, dur, type, gain, when) {
+    const ctx = this.sfx.ctx;
+    if (!ctx || !this.master) return;
+    const osc = ctx.createOscillator();
+    const amp = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, when);
+    amp.gain.setValueAtTime(0.0001, when);
+    amp.gain.exponentialRampToValueAtTime(gain, when + 0.03);
+    amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc.connect(amp).connect(this.master);
+    osc.start(when);
+    osc.stop(when + dur + 0.02);
+  }
+
+  tick() {
+    if (!this.enabled) return;
+    const ctx = this.ensureMaster();
+    if (!ctx) return;
+    const combat = this.mode === 'combat';
+    const melody = combat ? COMBAT_MELODY : MENU_MELODY;
+    const beat = combat ? 0.22 : 0.34;
+    const now = ctx.currentTime + 0.02;
+    const note = melody[this.step % melody.length];
+    const bass = BASS[Math.floor(this.step / 2) % BASS.length];
+    this.voice(note, beat * 0.9, combat ? 'triangle' : 'sine', combat ? 0.7 : 0.55, now);
+    if (this.step % 2 === 0) this.voice(bass, beat * 1.6, 'sine', 0.8, now);
+    if (combat && this.step % 4 === 0) this.voice(note * 1.5, beat * 0.4, 'square', 0.12, now);
+    this.step += 1;
+  }
+
+  start(mode = this.mode) {
+    this.mode = mode;
+    if (!this.enabled) return;
+    this.ensureMaster();
+    if (this.timer) return;
+    this.tick();
+    const interval = () => (this.mode === 'combat' ? 220 : 340);
+    const loop = () => {
+      if (!this.enabled) {
+        this.timer = null;
+        return;
+      }
+      this.tick();
+      this.timer = setTimeout(loop, interval());
+    };
+    this.timer = setTimeout(loop, interval());
+  }
+
+  stop() {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    if (this.enabled) {
+      this.stop();
+      this.start(mode);
+    }
+  }
 }
