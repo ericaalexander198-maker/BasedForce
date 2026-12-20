@@ -1,1 +1,40 @@
 # BasedForce
+
+BasedForce is a 3D vertical shooter that runs in the browser. Drag or swipe to fly, guns fire automatically, and waves of original enemy craft come from the top of the screen.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open the URL Vite prints (usually `http://127.0.0.1:5173`).
+
+Production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## How to play
+
+1. Use **Daily check-in** on the menu. A level cannot start until you have checked in that day.
+2. Open **Play**, pick an unlocked level (1–100), and confirm the entry.
+3. Drag with mouse or touch to move. Collect gold gift crates and power-ups.
+4. Clear every wave and the Overseer to win. Spend points in the **Hangar** on fighter skins and abilities.
+
+Progress, points, skins, and the test balance are stored in the browser (`localStorage`).
+
+## Test economy only
+
+This is a **testing phase**.
+
+- Starting a level deducts **5.00 test tokens** from a local test balance.
+- Gift crates drop test tokens during the level (about 4–5 test tokens combined on low levels, scaling up later).
+- Daily check-in adds 5.00 test tokens to the same local balance.
+- Optional **Connect wallet** only reads an injected browser wallet address. It does not send a transaction.
+- No real money is charged, no token is deployed, and no live payment processor is integrated.
+
+Play works without a funded wallet.

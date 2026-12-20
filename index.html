@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#050814" />
+    <title>BasedForce</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23050814'/><path d='M32 8 L52 48 L32 40 L12 48 Z' fill='%233de0ff'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="view"></canvas>
+
+      <header id="topbar" class="hidden">
+        <div class="brand">BasedForce</div>
+        <div class="stats">
+          <span id="stat-tokens" title="Test tokens — not real money">0.00 test tokens</span>
+          <span id="stat-points">0 pts</span>
+        </div>
+      </header>
+
+      <section id="menu" class="screen">
+        <div class="panel hero">
+          <p class="eyebrow">3D vertical shooter · testing phase</p>
+          <h1>BasedForce</h1>
+          <p class="lead">Drag to fly. Guns fire on their own. Clear waves, collect gift crates, and upgrade your fighter.</p>
+          <p class="test-banner">Test economy only. Tokens and the 5-cent entry are simulated locally. No real money is charged.</p>
+          <div class="row">
+            <button id="btn-checkin" class="primary">Daily check-in</button>
+            <button id="btn-play" class="primary">Play</button>
+          </div>
+          <div class="row">
+            <button id="btn-hangar">Hangar</button>
+            <button id="btn-wallet">Connect wallet</button>
+            <button id="btn-sound">Sound: on</button>
+          </div>
+          <p id="wallet-status" class="muted">Wallet optional. Play works without a funded wallet.</p>
+          <p id="checkin-status" class="muted">Check in today before starting a level.</p>
+        </div>
+      </section>
+
+      <section id="levels" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-head">
+            <h2>Select level</h2>
+            <button id="btn-levels-back" class="ghost">Back</button>
+          </div>
+          <p class="muted">Each start costs 5.00 test tokens. Higher levels send denser waves and heavier fire.</p>
+          <div id="level-grid" class="level-grid"></div>
+        </div>
+      </section>
+
+      <section id="hangar" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-head">
+            <h2>Hangar</h2>
+            <button id="btn-hangar-back" class="ghost">Back</button>
+          </div>
+          <p class="muted">Spend points from play to unlock skins and upgrade abilities.</p>
+          <h3>Fighter skins</h3>
+          <div id="skin-list" class="card-list"></div>
+          <h3>Abilities</h3>
+          <div id="ability-list" class="card-list"></div>
+        </div>
+      </section>
+
+      <section id="hud" class="hud hidden">
+        <div class="hud-top">
+          <div>
+            <div id="hud-level">Level 1</div>
+            <div id="hud-wave" class="muted">Wave 1</div>
+          </div>
+          <div class="hud-right">
+            <div id="hud-hp">Hull 5 / 5</div>
+            <div id="hud-gifts">Gifts 0.00 test tokens</div>
+          </div>
+        </div>
+        <div id="wave-banner" class="wave-banner hidden">WAVE 1</div>
+        <div id="floaters"></div>
+      </section>
+
+      <section id="result" class="screen hidden">
+        <div class="panel">
+          <p id="result-kicker" class="eyebrow">Mission report</p>
+          <h2 id="result-title">Victory</h2>
+          <p id="result-body" class="lead"></p>
+          <ul id="result-list" class="reward-list"></ul>
+          <div class="row">
+            <button id="btn-result-again" class="primary">Play again</button>
+            <button id="btn-result-menu">Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast hidden"></div>
+      <div id="confirm" class="screen hidden">
+        <div class="panel">
+          <h2 id="confirm-title">Start level</h2>
+          <p id="confirm-body"></p>
+          <div class="row">
+            <button id="btn-confirm-yes" class="primary">Start</button>
+            <button id="btn-confirm-no">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
