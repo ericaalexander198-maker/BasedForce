@@ -30,6 +30,24 @@ export const ENEMY_ART = {
   talon: { body: '#ff7a3a', trim: '#ffd2b0', r: 19 },
   cobra: { body: '#7dff6a', trim: '#e4ffd8', r: 20 },
   rook: { body: '#9aa7ff', trim: '#e4e8ff', r: 21 },
+  falcon: { body: '#ff9f43', trim: '#ffe0b8', r: 18 },
+  hornet: { body: '#ffd000', trim: '#fff4b0', r: 16 },
+  phantom: { body: '#6b5cff', trim: '#d8d2ff', r: 18 },
+  striker: { body: '#3ec6ff', trim: '#d4f6ff', r: 19 },
+  lynx: { body: '#ff6b9a', trim: '#ffd6e6', r: 17 },
+  kestrel: { body: '#7dffb0', trim: '#e0ffe9', r: 17 },
+  mantis: { body: '#b6ff4a', trim: '#f0ffc8', r: 18 },
+  spectre: { body: '#8ad4ff', trim: '#e8f7ff', r: 18 },
+  raptor: { body: '#ff4d2e', trim: '#ffd0c4', r: 19 },
+  scythe: { body: '#d46bff', trim: '#f3d8ff', r: 18 },
+  bomber: { body: '#c4a06a', trim: '#ffe6c2', r: 24 },
+  vortex: { body: '#4d7cff', trim: '#d6e2ff', r: 18 },
+  needle: { body: '#f4f7ff', trim: '#9af4ff', r: 15 },
+  forge: { body: '#ff8a3a', trim: '#ffd2b0', r: 22 },
+  mirage: { body: '#7af0e0', trim: '#d8fff8', r: 18 },
+  harrier: { body: '#5aa0ff', trim: '#dcecff', r: 20 },
+  gale: { body: '#5ce1ff', trim: '#e7fbff', r: 18 },
+  obsidian: { body: '#2a2438', trim: '#ffd36a', r: 20 },
   overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
   warden: { body: '#6aa8ff', trim: '#dcecff', r: 42 },
   hydra: { body: '#39d6a6', trim: '#d7fff2', r: 42 },
@@ -694,6 +712,215 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
     ctx.fillRect(8, -16, 6, 10);
     ctx.fillStyle = body;
     ctx.fillRect(-16, 8, 32, 6);
+  } else if (type === 'falcon') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-4, -2], [-26, 6], [-18, 12], [-6, 6]]);
+    poly(ctx, [[4, -2], [26, 6], [18, 12], [6, 6]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 18], [6, 2], [4, -16], [0, -22], [-4, -16], [-6, 2]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-10, 10, 5, 3);
+    ctx.fillRect(5, 10, 5, 3);
+  } else if (type === 'hornet') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-3, 0], [-18, -10], [-12, 8]]);
+    poly(ctx, [[3, 0], [18, -10], [12, 8]]);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 6.5, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1020';
+    ctx.fillRect(-5, -4, 10, 2);
+    ctx.fillRect(-5, 2, 10, 2);
+    ctx.fillRect(-5, 8, 10, 2);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 15], [3, 23], [-3, 23]]);
+  } else if (type === 'phantom') {
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, -8], [24, 2], [14, 8], [0, 2], [-14, 8], [-24, 2]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -20], [5, -4], [4, 14], [0, 18], [-4, 14], [-5, -4]]);
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-8, 4);
+    ctx.lineTo(-16, 12);
+    ctx.moveTo(8, 4);
+    ctx.lineTo(16, 12);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  } else if (type === 'striker') {
+    ctx.fillStyle = trim;
+    ctx.fillRect(-22, -2, 8, 18);
+    ctx.fillRect(14, -2, 8, 18);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -20], [7, -6], [8, 12], [0, 16], [-8, 12], [-7, -6]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-16, 4, 32, 3);
+    ctx.fillStyle = '#ffb15a';
+    ctx.fillRect(-20, 14, 4, 6);
+    ctx.fillRect(16, 14, 4, 6);
+  } else if (type === 'lynx') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-5, 0], [-20, -6], [-14, 10], [-6, 6]]);
+    poly(ctx, [[5, 0], [20, -6], [14, 10], [6, 6]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 16], [5, 0], [3, -14], [0, -20], [-3, -14], [-5, 0]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-8, -10], [-12, -18], [-3, -12]]);
+    poly(ctx, [[8, -10], [12, -18], [3, -12]]);
+  } else if (type === 'kestrel') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-3, -6], [-24, -10], [-20, 2], [-6, 0]]);
+    poly(ctx, [[3, -6], [24, -10], [20, 2], [6, 0]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 17], [5, 0], [4, -14], [0, -18], [-4, -14], [-5, 0]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-2, 12, 4, 8);
+  } else if (type === 'mantis') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-4, -4], [-18, -16], [-10, 2]]);
+    poly(ctx, [[4, -4], [18, -16], [10, 2]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 20], [4, 4], [3, -18], [0, -24], [-3, -18], [-4, 4]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-6, 8], [-14, 16], [-4, 12]]);
+    poly(ctx, [[6, 8], [14, 16], [4, 12]]);
+  } else if (type === 'spectre') {
+    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 14, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, -18], [6, -8], [-6, -8]]);
+  } else if (type === 'raptor') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-4, -2], [-22, 10], [-8, 8], [0, 0]]);
+    poly(ctx, [[4, -2], [22, 10], [8, 8], [0, 0]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 18], [7, 2], [5, -12], [0, -22], [-5, -12], [-7, 2]]);
+    ctx.fillStyle = '#1a0608';
+    ctx.fillRect(-3, -6, 6, 3);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-5, 14], [0, 22], [5, 14]]);
+  } else if (type === 'scythe') {
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.quadraticCurveTo(22, -4, 8, 16);
+    ctx.quadraticCurveTo(0, 8, -8, 16);
+    ctx.quadraticCurveTo(-22, -4, 0, -18);
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0.4, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 4, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'bomber') {
+    ctx.fillStyle = body;
+    ctx.fillRect(-24, -8, 48, 18);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-12, -4, 24, 8);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -16], [8, -8], [-8, -8]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-28, 0, 6, 10);
+    ctx.fillRect(22, 0, 6, 10);
+    ctx.fillStyle = '#ffb15a';
+    ctx.fillRect(-8, 10, 5, 6);
+    ctx.fillRect(3, 10, 5, 6);
+  } else if (type === 'vortex') {
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0.3, Math.PI * 1.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 7, Math.PI * 0.8, Math.PI * 2.1);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, -18], [4, -10], [-4, -10]]);
+  } else if (type === 'needle') {
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 18], [3, -6], [0, -22], [-3, -6]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 2], [12, 8], [0, 6], [-12, 8]]);
+    ctx.fillStyle = '#9af4ff';
+    ctx.fillRect(-1, -16, 2, 10);
+  } else if (type === 'forge') {
+    ctx.fillStyle = body;
+    poly(ctx, [[-10, -14], [10, -14], [14, 10], [0, 16], [-14, 10]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-18, -2, 8, 12);
+    ctx.fillRect(10, -2, 8, 12);
+    ctx.fillStyle = '#1a1020';
+    ctx.fillRect(-6, -6, 12, 8);
+    ctx.fillStyle = '#ffd36a';
+    ctx.fillRect(-3, 10, 6, 6);
+  } else if (type === 'mirage') {
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -18], [16, 4], [8, 16], [-8, 16], [-16, 4]]);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.6;
+    strokePoly(ctx, [[0, -18], [16, 4], [8, 16], [-8, 16], [-16, 4]]);
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.arc(0, 2, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'harrier') {
+    ctx.fillStyle = trim;
+    ctx.fillRect(-26, -4, 52, 8);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -18], [8, -4], [7, 14], [0, 18], [-7, 14], [-8, -4]]);
+    ctx.fillStyle = '#ffb15a';
+    ctx.beginPath();
+    ctx.ellipse(-16, 8, 4, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(16, 8, 4, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = trim;
+    ctx.fillRect(-3, 14, 6, 6);
+  } else if (type === 'gale') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-2, -4], [-22, -2], [-16, 10], [-6, 6]]);
+    poly(ctx, [[2, -4], [22, -2], [16, 10], [6, 6]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 17], [6, 0], [4, -14], [0, -20], [-4, -14], [-6, 0]]);
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-10, 2);
+    ctx.quadraticCurveTo(0, 10, 10, 2);
+    ctx.stroke();
+  } else if (type === 'obsidian') {
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -20], [10, -6], [12, 12], [0, 18], [-12, 12], [-10, -6]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-6, -2], [-24, 6], [-16, 12], [-8, 6]]);
+    poly(ctx, [[6, -2], [24, 6], [16, 12], [8, 6]]);
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 1.4;
+    strokePoly(ctx, [[0, -18], [8, -5], [10, 11], [0, 16], [-10, 11], [-8, -5]]);
+    ctx.fillStyle = '#ffd36a';
+    ctx.fillRect(-2, 8, 4, 6);
   } else if (type === 'overseer') {
     drawOverseer(ctx, body, trim);
   } else if (type === 'hydra') {
@@ -765,7 +992,20 @@ export function drawPowerup(ctx, kind, x, y) {
   ctx.restore();
 }
 
-export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.PI / 2) {
+export const BULLET_STYLES = {
+  orb: { shape: 'orb', color: '#ff7a45', r: 5 },
+  dart: { shape: 'dart', color: '#ffe14a', r: 5 },
+  diamond: { shape: 'diamond', color: '#7af0ff', r: 5.4 },
+  ring: { shape: 'ring', color: '#c9a6ff', r: 6 },
+  pellet: { shape: 'pellet', color: '#ff9ad2', r: 3.4 },
+  beam: { shape: 'beam', color: '#9af4ff', r: 4 },
+  star: { shape: 'star', color: '#ffd36a', r: 6 },
+  shard: { shape: 'shard', color: '#7dffb0', r: 5.2 },
+  needle: { shape: 'needle', color: '#f4f7ff', r: 4 },
+  pulse: { shape: 'pulse', color: '#ff6b9a', r: 5.6 },
+};
+
+export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.PI / 2, kind = 'orb') {
   if (enemy) {
     if (aimed) {
       ctx.save();
@@ -780,15 +1020,83 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
       ctx.closePath();
       ctx.fill();
       ctx.strokeStyle = '#ff3355';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
       ctx.restore();
-    } else {
-      ctx.fillStyle = color;
+      return;
+    }
+    const style = BULLET_STYLES[kind] || BULLET_STYLES.orb;
+    const fill = color || style.color;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = fill;
+    if (style.shape === 'dart') {
       ctx.beginPath();
-      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.moveTo(0, 8);
+      ctx.lineTo(3.6, -3);
+      ctx.lineTo(0, -7);
+      ctx.lineTo(-3.6, -3);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style.shape === 'diamond') {
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(0, -7);
+      ctx.lineTo(-5, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style.shape === 'ring') {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style.shape === 'pellet') {
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style.shape === 'beam') {
+      ctx.fillRect(-1.6, -9, 3.2, 16);
+    } else if (style.shape === 'star') {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i += 1) {
+        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+        const b = a + Math.PI / 5;
+        ctx.lineTo(Math.cos(a) * 6.2, Math.sin(a) * 6.2);
+        ctx.lineTo(Math.cos(b) * 2.6, Math.sin(b) * 2.6);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (style.shape === 'shard') {
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.lineTo(4.4, 1);
+      ctx.lineTo(1.4, -7);
+      ctx.lineTo(-4.2, -1);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style.shape === 'needle') {
+      ctx.fillRect(-1.1, -10, 2.2, 18);
+    } else if (style.shape === 'pulse') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.2, 6.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6.4, 8.4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
   } else {
     ctx.fillStyle = color;
     ctx.fillRect(x - 2, y - 8, 4, 14);

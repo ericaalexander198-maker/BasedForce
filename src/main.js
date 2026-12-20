@@ -12,7 +12,14 @@ import {
   todayKey,
   writeSave,
 } from './save.js';
-import { connectInjectedWallet, shortAddress } from './wallet.js';
+import {
+  hasInjectedWallet,
+  isBaseChain,
+  loginWithBase,
+  shortAddress,
+  switchToBase,
+  watchWallet,
+} from './wallet.js';
 
 const $ = (id) => document.getElementById(id);
 const save = loadSave();
@@ -29,6 +36,7 @@ const ui = {
   hud: $('hud'),
   result: $('result'),
   confirm: $('confirm'),
+  chain: $('chain-prompt'),
 };
 
 let pendingLevel = 1;
@@ -40,10 +48,25 @@ function persist() { writeSave(save); }
 
 function toast(msg) {
   const el = $('toast');
+  const menuOpen = !$('menu').classList.contains('hidden');
   el.textContent = msg;
   el.classList.remove('hidden');
+  el.classList.toggle('toast-inline', menuOpen);
+  if (menuOpen) {
+    document.querySelector('.menu-shell').insertBefore(el, document.querySelector('.menu-hero'));
+  } else if (el.parentElement !== document.getElementById('app')) {
+    document.getElementById('app').appendChild(el);
+  }
+  document.getElementById('app').classList.add('toast-open');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+  toast._t = setTimeout(() => {
+    el.classList.add('hidden');
+    el.classList.remove('toast-inline');
+    if (el.parentElement !== document.getElementById('app')) {
+      document.getElementById('app').appendChild(el);
+    }
+    document.getElementById('app').classList.remove('toast-open');
+  }, 2200);
 }
 
 function show(name) {
@@ -59,6 +82,7 @@ function show(name) {
     ui.options.classList.add('hidden');
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
+    ui.chain.classList.add('hidden');
     music.setMode('combat');
   } else {
     music.setMode('menu');
@@ -90,9 +114,24 @@ function refreshStats() {
     : 'Check in today before starting a level.';
   $('btn-checkin').disabled = checked;
   $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
-  if (save.wallet) {
-    $('wallet-status').textContent = `Wallet connected: ${shortAddress(save.wallet)}. Play still uses the local test balance.`;
-    $('btn-wallet').textContent = 'Linked';
+  const loginBtn = $('btn-login');
+  const disconnectBtn = $('btn-disconnect');
+  if (save.wallet && isBaseChain(save.walletChainId)) {
+    $('wallet-status').textContent = `Logged in on Base: ${shortAddress(save.wallet)}. Play still uses the local test balance.`;
+    loginBtn.textContent = shortAddress(save.wallet);
+    disconnectBtn.classList.remove('hidden');
+  } else if (save.wallet) {
+    $('wallet-status').textContent = `Wallet ${shortAddress(save.wallet)} needs Base (chain 8453) to finish login.`;
+    loginBtn.textContent = 'Switch to Base';
+    disconnectBtn.classList.remove('hidden');
+  } else if (!hasInjectedWallet()) {
+    $('wallet-status').textContent = 'No wallet found. You can still play. Login with Base when a wallet is available.';
+    loginBtn.textContent = 'Login with Base';
+    disconnectBtn.classList.add('hidden');
+  } else {
+    $('wallet-status').textContent = 'Connect a wallet on Base. Play still works without a wallet.';
+    loginBtn.textContent = 'Login with Base';
+    disconnectBtn.classList.add('hidden');
   }
   drawMenuShip();
 }
@@ -247,6 +286,47 @@ function unlockAudio() {
   if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
 }
 
+function finishLogin(result, announce = true) {
+  save.wallet = result.address;
+  save.walletChainId = result.chainId;
+  persist();
+  refreshStats();
+  if (announce) toast(`Logged in on Base as ${shortAddress(result.address)}. No transaction was sent.`);
+}
+
+function clearLogin() {
+  save.wallet = null;
+  save.walletChainId = null;
+  persist();
+  refreshStats();
+}
+
+function showChainPrompt(reason) {
+  $('chain-prompt-body').textContent = reason || 'Login requires the Base network (chain 8453). Switch your wallet to Base to continue.';
+  ui.chain.classList.remove('hidden');
+}
+
+async function attemptLogin(prompt) {
+  const result = await loginWithBase({ prompt });
+  if (result.ok) {
+    finishLogin(result, prompt);
+    return result;
+  }
+  if (result.needsSwitch) {
+    if (result.address) {
+      save.wallet = result.address;
+      save.walletChainId = result.chainId || null;
+      persist();
+      refreshStats();
+    }
+    if (prompt) showChainPrompt(result.reason);
+    else toast(result.reason);
+    return result;
+  }
+  if (prompt || !result.silent) toast(result.reason);
+  return result;
+}
+
 function bind() {
   document.body.addEventListener('pointerdown', unlockAudio, { once: false });
   $('btn-checkin').addEventListener('click', () => {
@@ -289,17 +369,34 @@ function bind() {
     save.settings.difficulty = e.target.value;
     applySettings();
   });
-  $('btn-wallet').addEventListener('click', async () => {
+  $('btn-login').addEventListener('click', async () => {
     sfx.ui();
-    const result = await connectInjectedWallet();
-    if (!result.ok) {
-      toast(result.reason);
+    if (save.wallet && isBaseChain(save.walletChainId)) {
+      toast(`Already logged in as ${shortAddress(save.wallet)} on Base.`);
       return;
     }
-    save.wallet = result.address;
-    persist();
-    refreshStats();
-    toast('Wallet connected. No transaction was sent.');
+    await attemptLogin(true);
+  });
+  $('btn-disconnect').addEventListener('click', () => {
+    sfx.ui();
+    clearLogin();
+    toast('Disconnected. Local progress is unchanged.');
+  });
+  $('btn-switch-cancel').addEventListener('click', () => {
+    ui.chain.classList.add('hidden');
+  });
+  $('btn-switch-base').addEventListener('click', async () => {
+    sfx.ui();
+    const switched = await switchToBase();
+    if (!switched.ok) {
+      toast(switched.reason);
+      return;
+    }
+    ui.chain.classList.add('hidden');
+    await attemptLogin(false);
+    if (save.wallet && isBaseChain(save.walletChainId)) {
+      toast(`Logged in on Base as ${shortAddress(save.wallet)}. No transaction was sent.`);
+    }
   });
   $('btn-confirm-no').addEventListener('click', () => {
     ui.confirm.classList.add('hidden');
@@ -391,10 +488,61 @@ game = new Game($('view'), {
 bind();
 applySettings();
 show('menu');
+watchWallet({
+  onAccounts(accounts) {
+    if (!accounts.length) {
+      if (save.wallet) {
+        clearLogin();
+        toast('Wallet disconnected.');
+      }
+      return;
+    }
+    if (save.wallet && accounts[0] && accounts[0].toLowerCase() !== save.wallet.toLowerCase()) {
+      save.wallet = accounts[0];
+      persist();
+    }
+    if (save.wallet) attemptLogin(false);
+  },
+  onChain(chainId) {
+    if (!save.wallet) return;
+    save.walletChainId = chainId;
+    persist();
+    if (!isBaseChain(chainId)) {
+      refreshStats();
+      showChainPrompt('Wallet left Base. Switch back to Base (chain 8453) to stay logged in.');
+      return;
+    }
+    attemptLogin(false);
+  },
+});
+if (save.wallet) attemptLogin(false);
 setInterval(() => {
   if (!$('hangar').classList.contains('hidden')) {
     previewTick += 0.12;
     drawHangarPreview();
   }
 }, 50);
-window.__basedforce = { save, game, music, startLevel, askStart };
+window.__basedforce = {
+  save,
+  game,
+  music,
+  startLevel,
+  askStart,
+  spawnShowcase() {
+    if (!game.playing) return [];
+    const types = ['falcon', 'hornet', 'phantom', 'striker', 'lynx', 'kestrel', 'mantis', 'spectre', 'raptor', 'scythe', 'bomber', 'vortex', 'needle', 'forge', 'mirage', 'harrier', 'gale', 'obsidian'];
+    game.enemies = [];
+    game.spawning = false;
+    game.spawnQueue = [];
+    types.forEach((type, i) => {
+      const col = i % 6;
+      const row = Math.floor(i / 6);
+      game.spawnEnemy(type, 36 + col * ((game.w - 72) / 5), game.hudSafeTop() + 36 + row * 70);
+    });
+    game.enemies.forEach((enemy) => {
+      enemy.holdY = enemy.y;
+      enemy.fire = 0.05;
+    });
+    return types;
+  },
+};
