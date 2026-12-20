@@ -74,6 +74,15 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .level-grid button.cleared { border-color: var(--ok); color: var(--ok); }
 .level-grid button.locked { opacity: 0.35; }
 
+.hangar-preview-wrap {
+  margin: 10px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #163454, #07101c 70%);
+}
+#hangar-preview { width: 100%; height: 240px; display: block; }
+#hangar-skin-name { margin: 0; padding: 0 12px 10px; text-align: center; }
 .card-list { display: grid; gap: 8px; }
 .card {
   display: flex; justify-content: space-between; gap: 10px; align-items: center;
@@ -87,6 +96,11 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   display: flex; justify-content: space-between; padding: 48px 16px 0;
   text-shadow: 0 2px 8px #000;
 }
+.hud-top > div {
+  background: rgba(4, 8, 18, 0.55);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
 .hud-right { text-align: right; }
 .wave-banner {
   position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%);
@@ -96,13 +110,14 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 #floaters { position: absolute; inset: 0; }
 .floater {
-  position: absolute; transform: translate(-50%, -50%);
-  font-weight: 700; color: var(--gold); text-shadow: 0 2px 8px #000;
+  position: absolute; transform: translate(-50%, -120%);
+  font-weight: 800; color: #ffe7a0; text-shadow: 0 0 6px #000, 0 2px 8px #000, 1px 1px 0 #000;
   animation: rise 0.9s ease-out forwards;
+  white-space: nowrap;
 }
 @keyframes rise {
-  from { opacity: 1; transform: translate(-50%, -40%); }
-  to { opacity: 0; transform: translate(-50%, -120%); }
+  from { opacity: 1; transform: translate(-50%, -140%); }
+  to { opacity: 0; transform: translate(-50%, -220%); }
 }
 
 .reward-list { text-align: left; padding-left: 18px; color: var(--text); }

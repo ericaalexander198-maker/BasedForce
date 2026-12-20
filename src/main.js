@@ -1,5 +1,6 @@
 import { Sfx } from './audio.js';
 import { Game } from './game.js';
+import { HangarPreview } from './hangar.js';
 import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
 import {
   ABILITIES,
@@ -30,6 +31,7 @@ const ui = {
 let pendingLevel = 1;
 let lastLevel = 1;
 let game;
+const hangarPreview = new HangarPreview($('hangar-preview'));
 
 function persist() { writeSave(save); }
 
@@ -55,6 +57,7 @@ function show(name) {
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
   }
+  hangarPreview.setActive(name === 'hangar');
 }
 
 function refreshStats() {
@@ -89,6 +92,10 @@ function renderLevels() {
 }
 
 function renderHangar() {
+  const equipped = SKINS.find((skin) => skin.id === save.selectedSkin) || SKINS[0];
+  hangarPreview.setSkin(equipped.id);
+  hangarPreview.setActive(true);
+  $('hangar-skin-name').textContent = `Equipped: ${equipped.name}`;
   const skins = $('skin-list');
   skins.innerHTML = '';
   SKINS.forEach((skin) => {
@@ -177,12 +184,26 @@ function startLevel(level) {
 }
 
 function projectFloater(text, pos) {
-  const v = pos.clone().project(game.camera);
+  const lifted = pos.clone();
+  lifted.y += 1.4;
+  lifted.z -= 0.8;
+  const v = lifted.project(game.camera);
   const el = document.createElement('div');
   el.className = 'floater';
   el.textContent = text;
-  el.style.left = `${(v.x * 0.5 + 0.5) * 100}%`;
-  el.style.top = `${(-v.y * 0.5 + 0.5) * 100}%`;
+  let left = (v.x * 0.5 + 0.5) * 100;
+  let top = (-v.y * 0.5 + 0.5) * 100 - 6;
+  if (game.player) {
+    const p = game.player.position.clone().project(game.camera);
+    const px = (p.x * 0.5 + 0.5) * 100;
+    const py = (-p.y * 0.5 + 0.5) * 100;
+    if (Math.hypot(left - px, top - py) < 10) {
+      top = py - 14;
+      left = px + (left >= px ? 8 : -8);
+    }
+  }
+  el.style.left = `${Math.max(12, Math.min(88, left))}%`;
+  el.style.top = `${Math.max(14, Math.min(72, top))}%`;
   $('floaters').appendChild(el);
   setTimeout(() => el.remove(), 900);
 }
