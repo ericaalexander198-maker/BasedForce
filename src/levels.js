@@ -24,15 +24,21 @@ export function levelConfig(level) {
   };
 }
 
+export const NEW_ENEMY_TYPES = [
+  'falcon', 'hornet', 'phantom', 'striker', 'lynx', 'kestrel',
+  'mantis', 'spectre', 'raptor', 'scythe', 'bomber', 'vortex',
+  'needle', 'forge', 'mirage', 'harrier', 'gale', 'obsidian',
+];
+
 export function enemyPoolForLevel(level) {
-  if (level <= 6) return ['skitter', 'lance', 'razor'];
-  if (level <= 14) return ['skitter', 'lance', 'dart', 'razor', 'wasp'];
-  if (level <= 24) return ['skitter', 'lance', 'dart', 'weaver', 'wasp', 'viper'];
-  if (level <= 36) return ['lance', 'dart', 'weaver', 'spiral', 'mine', 'viper', 'talon'];
-  if (level <= 50) return ['weaver', 'spiral', 'mine', 'bulwark', 'prism', 'talon', 'cobra'];
-  if (level <= 68) return ['spiral', 'bulwark', 'prism', 'hexwing', 'howler', 'cobra', 'rook'];
-  if (level <= 84) return ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel', 'rook', 'talon'];
-  return ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine', 'cobra', 'viper', 'rook'];
+  if (level <= 6) return ['skitter', 'lance', 'razor', 'falcon', 'needle'];
+  if (level <= 14) return ['skitter', 'lance', 'dart', 'razor', 'wasp', 'hornet', 'kestrel', 'falcon'];
+  if (level <= 24) return ['skitter', 'lance', 'dart', 'weaver', 'wasp', 'viper', 'lynx', 'mantis', 'hornet'];
+  if (level <= 36) return ['lance', 'dart', 'weaver', 'spiral', 'mine', 'viper', 'talon', 'striker', 'scythe', 'phantom'];
+  if (level <= 50) return ['weaver', 'spiral', 'mine', 'bulwark', 'prism', 'talon', 'cobra', 'raptor', 'vortex', 'spectre'];
+  if (level <= 68) return ['spiral', 'bulwark', 'prism', 'hexwing', 'howler', 'cobra', 'rook', 'bomber', 'forge', 'mirage'];
+  if (level <= 84) return ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel', 'rook', 'talon', 'harrier', 'gale', 'obsidian'];
+  return ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine', 'cobra', 'viper', 'rook', 'raptor', 'gale', 'obsidian', 'harrier', 'bomber'];
 }
 
 export const BOSSES = [

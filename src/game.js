@@ -1,16 +1,61 @@
-import { drawBullet, drawEnemy, drawFighter, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
+import { BULLET_STYLES, drawBullet, drawEnemy, drawFighter, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
 
 const SAM_COLORS = {
   wasp: '#ffe14a',
   cobra: '#7dff6a',
   rook: '#9aa7ff',
   talon: '#ff9a4a',
+  falcon: '#ff9f43',
+  raptor: '#ff4d2e',
+  harrier: '#5aa0ff',
+  gale: '#5ce1ff',
+  obsidian: '#ffd36a',
+  bomber: '#c4a06a',
   warden: '#6ad0ff',
   tempest: '#5ce1ff',
   queen: '#e0a0ff',
   dread: '#ff8a3a',
   omen: '#ff6b9a',
   apex: '#f4f7ff',
+};
+
+const ENEMY_SHOTS = {
+  skitter: { kind: 'orb', color: '#ff5d73', speed: 0.75 },
+  lance: { kind: 'beam', color: '#ff8a3a', speed: 0.82 },
+  dart: { kind: 'dart', color: '#ffe14a', speed: 0.88 },
+  weaver: { kind: 'diamond', color: '#f0c14a', speed: 0.8 },
+  spiral: { kind: 'ring', color: '#b57bff', speed: 0.72 },
+  mine: { kind: 'star', color: '#ff6b4a', speed: 0.55 },
+  bulwark: { kind: 'orb', color: '#8ea4bb', speed: 0.75 },
+  prism: { kind: 'diamond', color: '#5ce1ff', speed: 0.7 },
+  hexwing: { kind: 'shard', color: '#ff4fd8', speed: 0.7 },
+  howler: { kind: 'pulse', color: '#ff7a45', speed: 0.8 },
+  carrier: { kind: 'orb', color: '#2fd6a8', speed: 0.78 },
+  sentinel: { kind: 'beam', color: '#7aa2ff', speed: 0.82 },
+  razor: { kind: 'shard', color: '#ff4d6d', speed: 0.85 },
+  wasp: { kind: 'pellet', color: '#ffd23a', speed: 0.95 },
+  viper: { kind: 'dart', color: '#3dffb0', speed: 0.78 },
+  talon: { kind: 'shard', color: '#ff7a3a', speed: 0.7 },
+  cobra: { kind: 'pulse', color: '#7dff6a', speed: 0.75 },
+  rook: { kind: 'diamond', color: '#9aa7ff', speed: 0.78 },
+  falcon: { kind: 'dart', color: '#ff9f43', speed: 0.9 },
+  hornet: { kind: 'pellet', color: '#ffd000', speed: 1.02 },
+  phantom: { kind: 'needle', color: '#c9b8ff', speed: 0.86 },
+  striker: { kind: 'beam', color: '#3ec6ff', speed: 0.84 },
+  lynx: { kind: 'shard', color: '#ff6b9a', speed: 0.88 },
+  kestrel: { kind: 'dart', color: '#7dffb0', speed: 0.92 },
+  mantis: { kind: 'needle', color: '#b6ff4a', speed: 0.8 },
+  spectre: { kind: 'ring', color: '#8ad4ff', speed: 0.68 },
+  raptor: { kind: 'shard', color: '#ff4d2e', speed: 0.86 },
+  scythe: { kind: 'star', color: '#d46bff', speed: 0.74 },
+  bomber: { kind: 'orb', color: '#c4a06a', speed: 0.62 },
+  vortex: { kind: 'ring', color: '#4d7cff', speed: 0.7 },
+  needle: { kind: 'needle', color: '#f4f7ff', speed: 1.08 },
+  forge: { kind: 'diamond', color: '#ff8a3a', speed: 0.72 },
+  mirage: { kind: 'pulse', color: '#7af0e0', speed: 0.76 },
+  harrier: { kind: 'beam', color: '#5aa0ff', speed: 0.8 },
+  gale: { kind: 'pellet', color: '#5ce1ff', speed: 0.98 },
+  obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget } from './levels.js';
 import { skinById } from './save.js';
@@ -344,53 +389,58 @@ export class Game {
   pushEnemyShot(enemy, vx, vy, aimed) {
     this.shotStats.total += 1;
     if (aimed) this.shotStats.aimed += 1;
+    const spec = ENEMY_SHOTS[enemy.type] || ENEMY_SHOTS.skitter;
+    const style = BULLET_STYLES[spec.kind] || BULLET_STYLES.orb;
     this.eBullets.push({
       x: enemy.x,
       y: enemy.y + 8,
       vx,
       vy,
-      r: 5,
+      r: aimed ? 5 : style.r,
       aimed: Boolean(aimed),
+      kind: aimed ? 'dart' : spec.kind,
+      color: aimed ? '#fff4b0' : spec.color,
     });
   }
 
   enemyFire(enemy) {
-    const spd = this.cfg.bulletSpeed * this.diff.speed;
+    const spec = ENEMY_SHOTS[enemy.type] || ENEMY_SHOTS.skitter;
+    const spd = this.cfg.bulletSpeed * this.diff.speed * (spec.speed || 1);
     const planned = [];
     const add = (vx, vy) => planned.push({ vx, vy });
     const t = enemy.type;
-    if (t === 'skitter' || t === 'dart') add(0, spd * 0.75);
-    else if (t === 'lance' || t === 'sentinel') add(0, spd * 0.82);
-    else if (t === 'weaver' || t === 'howler') {
+    if (t === 'skitter' || t === 'dart' || t === 'falcon' || t === 'needle') add(0, spd * 0.78);
+    else if (t === 'lance' || t === 'sentinel' || t === 'striker' || t === 'kestrel') add(0, spd * 0.84);
+    else if (t === 'weaver' || t === 'howler' || t === 'lynx' || t === 'gale') {
       add(-70, spd * 0.8);
       add(70, spd * 0.8);
-    } else if (t === 'spiral' || t === 'prism') {
+    } else if (t === 'spiral' || t === 'prism' || t === 'vortex' || t === 'spectre') {
       add(Math.cos(enemy.phase) * spd * 0.7, Math.sin(enemy.phase) * spd * 0.45 + spd * 0.45);
       add(Math.cos(enemy.phase + Math.PI) * spd * 0.7, Math.sin(enemy.phase + Math.PI) * spd * 0.45 + spd * 0.45);
-    } else if (t === 'mine') {
+    } else if (t === 'mine' || t === 'scythe') {
       for (let i = 0; i < 6; i += 1) {
         const a = enemy.phase + (i * Math.PI) / 3;
         add(Math.cos(a) * spd * 0.55, Math.abs(Math.sin(a)) * spd * 0.45 + 80);
       }
-    } else if (t === 'bulwark') {
+    } else if (t === 'bulwark' || t === 'forge' || t === 'bomber') {
       add(-80, spd * 0.75);
       add(0, spd * 0.8);
       add(80, spd * 0.75);
-    } else if (t === 'hexwing') {
+    } else if (t === 'hexwing' || t === 'obsidian') {
       for (let i = 0; i < 5; i += 1) add((i - 2) * 55, spd * 0.7);
-    } else if (t === 'carrier' || t === 'rook') add(0, spd * 0.78);
-    else if (t === 'razor') {
+    } else if (t === 'carrier' || t === 'rook' || t === 'harrier') add(0, spd * 0.78);
+    else if (t === 'razor' || t === 'raptor') {
       add(-40, spd * 0.85);
       add(40, spd * 0.85);
-    } else if (t === 'wasp') add(Math.sin(enemy.phase) * 50, spd * 0.9);
-    else if (t === 'viper') {
+    } else if (t === 'wasp' || t === 'hornet') add(Math.sin(enemy.phase) * 50, spd * 0.9);
+    else if (t === 'viper' || t === 'mantis') {
       add(-55, spd * 0.7);
       add(0, spd * 0.82);
       add(55, spd * 0.7);
     } else if (t === 'talon') {
       add(-90, spd * 0.65);
       add(90, spd * 0.65);
-    } else if (t === 'cobra') {
+    } else if (t === 'cobra' || t === 'mirage' || t === 'phantom') {
       add(Math.cos(enemy.phase) * 80, spd * 0.75);
     } else {
       const n = t === 'crown' ? 10 : t === 'queen' ? 8 : 6;
@@ -656,11 +706,14 @@ export class Game {
       enemy.flash = Math.max(0, enemy.flash - dt);
       const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
       if (enemy.y < enemy.holdY) enemy.y += fall * dt;
-      if (enemy.type === 'weaver' || enemy.type === 'skitter' || enemy.type === 'dart' || enemy.type === 'wasp' || enemy.type === 'viper') {
+      if (['weaver', 'skitter', 'dart', 'wasp', 'viper', 'hornet', 'kestrel', 'spectre', 'gale', 'mirage'].includes(enemy.type)) {
         enemy.x += Math.sin(enemy.phase) * 70 * dt;
       }
-      if (enemy.type === 'razor' || enemy.type === 'talon') {
+      if (['razor', 'talon', 'falcon', 'lynx', 'raptor', 'needle', 'phantom'].includes(enemy.type)) {
         enemy.x += Math.sin(enemy.phase * 1.8) * 90 * dt;
+      }
+      if (['vortex', 'scythe', 'mantis'].includes(enemy.type)) {
+        enemy.x += Math.cos(enemy.phase * 1.3) * 64 * dt;
       }
       if (enemy.r > 30) {
         const half = 64 * (enemy.scale || 1);
@@ -823,7 +876,7 @@ export class Game {
 
     this.eBullets.forEach((b) => {
       if (!this.player || this.ended) return;
-      if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < this.player.r + 6) {
+      if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < this.player.r + (b.r || 5) + 1) {
         b.dead = true;
         this.hitPlayer();
       }
@@ -930,7 +983,7 @@ export class Game {
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, this.overdrive > 0 ? '#ffe08a' : '#b8ffff', false));
-    this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2));
+    this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'orb'));
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
     this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     if (this.player && this.playing) {
@@ -985,16 +1038,20 @@ export class Game {
       ctx.fillRect(p.x, p.y, 3, 3);
     });
     ctx.globalAlpha = 1;
-    ctx.font = '800 18px Segoe UI, sans-serif';
+    const floaterSize = Math.max(13, Math.min(18, this.w * 0.042));
+    ctx.font = `800 ${floaterSize}px Segoe UI, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#041018';
+    ctx.textBaseline = 'middle';
     this.floaters.forEach((f) => {
       ctx.globalAlpha = Math.max(0, f.life);
-      ctx.strokeText(f.text, f.x, f.y);
+      const width = ctx.measureText(f.text).width;
+      const x = clamp(f.x, width * 0.5 + 10, this.w - width * 0.5 - 10);
+      ctx.fillStyle = 'rgba(4, 16, 24, 0.72)';
+      ctx.fillRect(x - width * 0.5 - 6, f.y - floaterSize * 0.7, width + 12, floaterSize * 1.4);
       ctx.fillStyle = '#ffe7a0';
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(f.text, x, f.y);
     });
+    ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = 1;
     if (this.paused) {
       ctx.fillStyle = 'rgba(4,8,18,0.45)';

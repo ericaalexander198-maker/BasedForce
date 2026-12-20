@@ -25,21 +25,27 @@
             </div>
           </div>
 
-          <div class="menu-stage">
-            <div class="side-rail left">
-              <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
-              <button id="btn-music" class="icon-btn" aria-label="Music">Music</button>
-              <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
-              <button id="btn-wallet" class="icon-btn" aria-label="Wallet">Wallet</button>
+          <div class="login-card" id="login-card">
+            <div class="login-copy">
+              <p class="eyebrow">Base login</p>
+              <p id="wallet-status" class="login-status">Connect a wallet on Base. Play still works without a wallet.</p>
             </div>
-            <div class="menu-hero">
-              <p class="eyebrow">Testing phase</p>
-              <h1>BasedForce</h1>
-              <p class="test-banner">Test economy only. The 5 test-token entry is simulated. No real money is charged.</p>
+            <div class="login-actions">
+              <button id="btn-login" class="login-btn">Login with Base</button>
+              <button id="btn-disconnect" class="ghost hidden">Disconnect</button>
             </div>
-            <div class="side-rail right">
-              <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
-            </div>
+          </div>
+
+          <div class="menu-hero">
+            <p class="eyebrow">Testing phase</p>
+            <h1>BasedForce</h1>
+            <p class="test-banner">Test economy only. The 5 test-token entry is simulated. No real money is charged.</p>
+          </div>
+          <div class="menu-tools">
+            <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
+            <button id="btn-music" class="icon-btn" aria-label="Music">Music</button>
+            <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
+            <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
           </div>
 
           <div class="menu-actions">
@@ -49,7 +55,6 @@
               <span>Hangar</span>
             </button>
           </div>
-          <p id="wallet-status" class="muted">Wallet optional. Play works without a funded wallet.</p>
           <p id="checkin-status" class="muted">Check in today before starting a level.</p>
         </div>
       </section>
@@ -168,6 +173,18 @@
           <div class="row">
             <button id="btn-confirm-yes" class="primary">Start</button>
             <button id="btn-confirm-no">Cancel</button>
+          </div>
+        </div>
+      </div>
+      <div id="chain-prompt" class="screen hidden">
+        <div class="panel">
+          <p class="eyebrow">Network</p>
+          <h2>Switch to Base</h2>
+          <p id="chain-prompt-body">Login requires the Base network (chain 8453). Switch your wallet to Base to continue.</p>
+          <p class="muted">This login only reads your address. No token, mint, or payment is requested.</p>
+          <div class="row">
+            <button id="btn-switch-base" class="primary">Switch to Base</button>
+            <button id="btn-switch-cancel">Cancel</button>
           </div>
         </div>
       </div>

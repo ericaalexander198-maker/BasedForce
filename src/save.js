@@ -3,15 +3,15 @@ const LEGACY = 'basedforce.save.v1';
 
 export const SKINS = [
   { id: 'scout', name: 'Scout', cost: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
-  { id: 'vanguard', name: 'Vanguard', cost: 160, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
-  { id: 'eclipse', name: 'Eclipse', cost: 280, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
-  { id: 'aurora', name: 'Aurora', cost: 420, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
-  { id: 'titan', name: 'Titan', cost: 600, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
-  { id: 'nova', name: 'Nova', cost: 780, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
-  { id: 'wraith', name: 'Wraith', cost: 960, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
-  { id: 'helios', name: 'Helios', cost: 1180, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
-  { id: 'bastion', name: 'Bastion', cost: 1400, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
-  { id: 'comet', name: 'Comet', cost: 1680, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
+  { id: 'vanguard', name: 'Vanguard', cost: 320, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
+  { id: 'eclipse', name: 'Eclipse', cost: 580, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
+  { id: 'aurora', name: 'Aurora', cost: 900, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
+  { id: 'titan', name: 'Titan', cost: 1320, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
+  { id: 'nova', name: 'Nova', cost: 1840, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
+  { id: 'wraith', name: 'Wraith', cost: 2460, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
+  { id: 'helios', name: 'Helios', cost: 3180, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
+  { id: 'bastion', name: 'Bastion', cost: 4000, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
+  { id: 'comet', name: 'Comet', cost: 4920, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
 ];
 
 export const ABILITIES = [
@@ -46,6 +46,7 @@ function defaults() {
     sound: true,
     music: true,
     wallet: null,
+    walletChainId: null,
     settings: {
       graphics: 'medium',
       difficulty: 'standard',
@@ -66,6 +67,8 @@ function migrate(raw) {
     settings: { ...base.settings, ...(raw.settings || {}) },
     sound: raw.sound !== false,
     music: raw.music !== false,
+    wallet: raw.wallet || null,
+    walletChainId: raw.walletChainId ?? null,
   };
 }
 
@@ -86,7 +89,7 @@ export function writeSave(state) {
 }
 
 export function abilityCost(level) {
-  return 60 + level * 40;
+  return 140 + level * 90;
 }
 
 export function formatTokens(value) {
