@@ -94,7 +94,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .card > div { flex: 1; text-align: left; }
 .card strong { display: block; }
 .card small { color: var(--muted); }
-.swatch { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); flex: 0 0 auto; }
+.swatch { width: 44px; height: 44px; flex: 0 0 auto; }
 
 .hud { position: absolute; inset: 0; pointer-events: none; }
 .hud-top {

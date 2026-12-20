@@ -163,21 +163,35 @@ export class Game {
     this.hooks.onHud(this.hud());
   }
 
+  hudSafeTop() {
+    const hud = document.getElementById('hud');
+    if (!hud || hud.classList.contains('hidden')) return 12;
+    let bottom = 12;
+    hud.querySelectorAll('.hud-top > div').forEach((el) => {
+      bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
+    });
+    return bottom + 10;
+  }
+
   spawnEnemy(type, x, y) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const base = type === 'crown' ? 70 : type === 'queen' ? 58 : type === 'hydra' ? 48 : type === 'overseer' ? 36 : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
+    const scale = art.r > 30 ? 1.15 : 1.28;
+    const minY = this.hudSafeTop() + art.r * scale + 6;
+    const boss = type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown';
     this.enemies.push({
       type,
       x,
-      y,
+      y: Math.max(y, minY),
       r: art.r,
       hp,
       maxHp: hp,
       fire: 0.35 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdY: type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown' ? 118 : 150 + Math.random() * 70,
+      holdY: Math.max(minY + 8, boss ? minY + 18 : minY + 24 + Math.random() * 50),
       flash: 0,
+      scale,
     });
   }
 
@@ -350,6 +364,8 @@ export class Game {
       }
       if (enemy.r > 30) enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * Math.min(120, this.w * 0.28);
       enemy.x = clamp(enemy.x, 20, this.w - 20);
+      const floorY = this.hudSafeTop() + enemy.r * (enemy.scale || 1.28) + 4;
+      if (enemy.y < floorY) enemy.y = floorY;
       enemy.fire -= dt;
       if (enemy.fire <= 0 && enemy.y > 20) {
         enemy.fire = (this.cfg.fireInterval * this.diff.fire) * (enemy.r > 30 ? 0.55 : 0.9 + Math.random() * 0.35);
@@ -407,7 +423,13 @@ export class Game {
     take(this.gifts, (gift) => {
       this.collected = Number((this.collected + gift.value).toFixed(2));
       this.burst(gift.x, gift.y, '#ffd36a', 10);
-      this.floaters.push({ x: gift.x, y: gift.y - 36, text: `+${gift.value.toFixed(2)} test tokens`, life: 0.9 });
+      const side = this.player.x > this.w * 0.55 ? -78 : 78;
+      this.floaters.push({
+        x: clamp(this.player.x + side, 70, this.w - 70),
+        y: Math.max(this.hudSafeTop() + 24, this.player.y - 86),
+        text: `+${gift.value.toFixed(2)} test tokens`,
+        life: 0.95,
+      });
       this.hooks.onSfx('gift');
       this.hooks.onHud(this.hud());
     });
@@ -421,7 +443,12 @@ export class Game {
         this.eBullets = [];
       }
       this.burst(p.x, p.y, '#3de0ff', 10);
-      this.floaters.push({ x: p.x, y: p.y - 24, text: p.kind, life: 0.7 });
+      this.floaters.push({
+        x: clamp(this.player.x + (this.player.x > this.w * 0.55 ? -70 : 70), 56, this.w - 56),
+        y: Math.max(this.hudSafeTop() + 24, this.player.y - 78),
+        text: p.kind,
+        life: 0.75,
+      });
       this.hooks.onSfx('gift');
       this.hooks.onHud(this.hud());
     });
@@ -485,7 +512,7 @@ export class Game {
 
     this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
-    this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.r > 30 ? 1.15 : 1.28, enemy.flash > 0));
+    this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#b8ffff', false));
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true));
     if (this.player && this.playing) {

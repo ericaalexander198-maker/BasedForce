@@ -1,4 +1,4 @@
-import { drawFighter, SKIN_ART } from './art.js';
+import { drawFighter, drawSkinIcon } from './art.js';
 import { Sfx } from './audio.js';
 import { Game } from './game.js';
 import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
@@ -128,9 +128,11 @@ function renderHangar() {
     const owned = save.unlockedSkins.includes(skin.id);
     const card = document.createElement('div');
     card.className = 'card';
-    const swatch = document.createElement('span');
+    const swatch = document.createElement('canvas');
     swatch.className = 'swatch';
-    swatch.style.background = (SKIN_ART[skin.id] || SKIN_ART.scout).body;
+    swatch.width = 44;
+    swatch.height = 44;
+    drawSkinIcon(swatch, skin.id);
     const info = document.createElement('div');
     info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
     const btn = document.createElement('button');
