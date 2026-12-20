@@ -4,6 +4,20 @@ import { skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+function randomGiftTimes(count, waves) {
+  const start = 6;
+  const end = 24 + waves * 7;
+  const times = [];
+  let guard = 0;
+  while (times.length < count && guard < 80) {
+    guard += 1;
+    const t = start + Math.random() * (end - start);
+    if (times.every((other) => Math.abs(other - t) >= 3.2)) times.push(t);
+  }
+  while (times.length < count) times.push(start + (times.length + 1) * ((end - start) / (count + 1)));
+  return times.sort((a, b) => a - b);
+}
+
 export class Game {
   constructor(canvas, hooks) {
     this.canvas = canvas;
@@ -90,9 +104,10 @@ export class Game {
     this.collected = 0;
     const giftCount = this.cfg.level < 40 ? 5 : 4;
     const giftValues = splitGiftBudget(this.cfg.giftBudget, giftCount);
+    const dropTimes = randomGiftTimes(giftCount, this.cfg.waves);
     this.giftPlan = giftValues.map((value, i) => ({
       value,
-      at: 7 + i * 8 + Math.random() * 3.5,
+      at: dropTimes[i],
       dropped: false,
     }));
     this.giftTotal = giftCount;

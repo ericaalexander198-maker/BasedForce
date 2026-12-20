@@ -78,7 +78,10 @@ h1 {
 .menu-hero { min-width: 0; }
 h2 { margin: 0 0 8px; }
 h3 { margin: 16px 0 8px; color: var(--cyan); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
-.eyebrow { margin: 0; color: var(--cyan); letter-spacing: 0.14em; text-transform: uppercase; font-size: 11px; }
+.eyebrow {
+  margin: 0; color: var(--cyan); letter-spacing: 0.12em; text-transform: uppercase; font-size: 11px;
+  white-space: nowrap;
+}
 .muted { color: var(--muted); font-size: 13px; line-height: 1.4; text-align: center; }
 .test-banner {
   background: rgba(255, 211, 106, 0.12);
