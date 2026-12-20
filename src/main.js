@@ -1,9 +1,10 @@
 import { drawFighter, drawSkinIcon } from './art.js';
-import { Sfx } from './audio.js';
+import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
 import {
   ABILITIES,
+  DRONE_COST,
   SKINS,
   abilityCost,
   formatTokens,
@@ -17,7 +18,9 @@ import { connectInjectedWallet, shortAddress } from './wallet.js';
 const $ = (id) => document.getElementById(id);
 const save = loadSave();
 const sfx = new Sfx();
+const music = new Music(sfx);
 sfx.setEnabled(save.sound);
+music.enabled = save.music !== false;
 
 const ui = {
   menu: $('menu'),
@@ -31,6 +34,7 @@ const ui = {
 
 let pendingLevel = 1;
 let lastLevel = 1;
+let droneArmed = false;
 let game;
 let previewTick = 0;
 
@@ -57,6 +61,9 @@ function show(name) {
     ui.options.classList.add('hidden');
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
+    music.setMode('combat');
+  } else {
+    music.setMode('menu');
   }
 }
 
@@ -64,7 +71,22 @@ function drawMenuShip() {
   const canvas = $('menu-ship');
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 72, 72);
-  drawFighter(ctx, save.selectedSkin, 36, 38, 1.15);
+  drawFighter(ctx, save.selectedSkin, 36, 38, 1.12);
+}
+
+function refreshDroneButton() {
+  const btn = $('btn-drone');
+  const canBuy = save.points >= DRONE_COST;
+  btn.disabled = !canBuy && !droneArmed;
+  btn.classList.toggle('armed', droneArmed);
+  btn.textContent = droneArmed
+    ? 'Drone attached for this round'
+    : canBuy
+      ? `Attach drone · ${DRONE_COST} pts`
+      : `Need ${DRONE_COST} pts for drone`;
+  $('drone-status').textContent = droneArmed
+    ? 'Wing drone ready. Shots are lighter and home toward enemies.'
+    : 'Optional. Costs points each round. Shots deal less damage and home like missiles.';
 }
 
 function refreshStats() {
@@ -73,6 +95,8 @@ function refreshStats() {
   $('stat-best').textContent = `Level ${save.highestCleared}`;
   $('btn-sound').textContent = save.sound ? 'Sound on' : 'Sound off';
   $('btn-sound-options').textContent = save.sound ? 'On' : 'Off';
+  $('btn-music').textContent = save.music ? 'Music on' : 'Music off';
+  $('btn-music-options').textContent = save.music ? 'On' : 'Off';
   $('btn-shake').textContent = save.settings.shake ? 'On' : 'Off';
   $('btn-fps').textContent = save.settings.showFps ? 'On' : 'Off';
   $('opt-graphics').value = save.settings.graphics;
@@ -88,10 +112,12 @@ function refreshStats() {
     $('btn-wallet').textContent = 'Linked';
   }
   drawMenuShip();
+  refreshDroneButton();
 }
 
 function applySettings() {
   sfx.setEnabled(save.sound);
+  music.setEnabled(save.music !== false);
   game.setSettings(save.settings);
   persist();
   refreshStats();
@@ -122,7 +148,7 @@ function drawHangarPreview() {
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.1);
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.15);
 }
 
 function renderHangar() {
@@ -206,20 +232,32 @@ function askStart(level) {
     return;
   }
   pendingLevel = level;
+  droneArmed = false;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Start level ${level}`;
   $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth about ${formatTokens(cfg.giftBudget)} in total, dropped across the fight. Test only. No real money is charged.`;
+  refreshDroneButton();
   ui.confirm.classList.remove('hidden');
 }
 
 function startLevel(level) {
+  if (droneArmed) {
+    if (save.points < DRONE_COST) {
+      toast('Not enough points to attach the drone.');
+      droneArmed = false;
+      refreshDroneButton();
+      return;
+    }
+    save.points -= DRONE_COST;
+  }
   save.testBalance = Number((save.testBalance - ENTRY_COST).toFixed(2));
   persist();
   refreshStats();
   lastLevel = level;
   show('play');
   $('btn-pause').textContent = '❚❚';
-  game.startLevel(level, JSON.parse(JSON.stringify(save)));
+  game.startLevel(level, JSON.parse(JSON.stringify(save)), { drone: droneArmed });
+  droneArmed = false;
 }
 
 function toggleSound() {
@@ -228,9 +266,21 @@ function toggleSound() {
   sfx.ui();
 }
 
+function toggleMusic() {
+  save.music = !save.music;
+  applySettings();
+  sfx.ui();
+}
+
+function unlockAudio() {
+  sfx.ensure();
+  if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
+}
+
 function bind() {
+  document.body.addEventListener('pointerdown', unlockAudio, { once: false });
   $('btn-checkin').addEventListener('click', () => {
-    sfx.ensure();
+    unlockAudio();
     const today = todayKey();
     if (save.lastCheckIn === today) return;
     const yesterday = new Date();
@@ -251,6 +301,8 @@ function bind() {
   $('btn-options-back').addEventListener('click', () => show('menu'));
   $('btn-sound').addEventListener('click', toggleSound);
   $('btn-sound-options').addEventListener('click', toggleSound);
+  $('btn-music').addEventListener('click', toggleMusic);
+  $('btn-music-options').addEventListener('click', toggleMusic);
   $('btn-shake').addEventListener('click', () => {
     save.settings.shake = !save.settings.shake;
     applySettings();
@@ -279,7 +331,21 @@ function bind() {
     refreshStats();
     toast('Wallet connected. No transaction was sent.');
   });
-  $('btn-confirm-no').addEventListener('click', () => ui.confirm.classList.add('hidden'));
+  $('btn-drone').addEventListener('click', () => {
+    if (droneArmed) {
+      droneArmed = false;
+    } else if (save.points >= DRONE_COST) {
+      droneArmed = true;
+    } else {
+      toast(`Need ${DRONE_COST} points to attach the drone.`);
+    }
+    sfx.ui();
+    refreshDroneButton();
+  });
+  $('btn-confirm-no').addEventListener('click', () => {
+    droneArmed = false;
+    ui.confirm.classList.add('hidden');
+  });
   $('btn-confirm-yes').addEventListener('click', () => {
     ui.confirm.classList.add('hidden');
     startLevel(pendingLevel);
@@ -314,6 +380,7 @@ game = new Game($('view'), {
     $('hud-hp').textContent = `${Math.max(0, state.hp)}/${state.maxHp}`;
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
+    $('hud-drone').classList.toggle('hidden', !state.drone);
     $('move-hint').classList.toggle('hidden', !state.hint);
   },
   onWave(label) {
@@ -342,11 +409,14 @@ game = new Game($('view'), {
     $('result-body').textContent = report.won
       ? `Level ${report.level} cleared. Only collected gift crates count.`
       : `Level ${report.level} failed. Collected test tokens and points are kept.`;
+    const shots = report.shotStats || { total: 0, aimed: 0 };
+    const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
     $('result-list').innerHTML = `
       <li>Kills: ${report.kills}</li>
       <li>Points earned: ${points}</li>
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
       <li>Test tokens collected: ${formatTokens(tokens)}</li>
+      <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
     `;
     $('btn-result-again').textContent = 'Continue';
     show('result');
@@ -362,4 +432,4 @@ setInterval(() => {
     drawHangarPreview();
   }
 }, 50);
-window.__basedforce = { save, game, startLevel, askStart };
+window.__basedforce = { save, game, music, startLevel, askStart };

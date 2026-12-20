@@ -1,14 +1,14 @@
 export const SKIN_ART = {
-  scout: { body: '#3de0ff', wing: '#d7fbff', engine: '#9af6ff', accent: '#147a96' },
-  vanguard: { body: '#6d8dff', wing: '#e4ebff', engine: '#b7c8ff', accent: '#2a3f8f' },
-  eclipse: { body: '#2a2444', wing: '#c9a6ff', engine: '#e0c6ff', accent: '#6d4dff' },
-  aurora: { body: '#2ad4a4', wing: '#ffe7a3', engine: '#8dffd8', accent: '#0d6e58' },
-  titan: { body: '#d4a24a', wing: '#ffefc8', engine: '#ffb347', accent: '#6d4a1c' },
-  nova: { body: '#ff8a3a', wing: '#ffe0b0', engine: '#ffd27a', accent: '#a34a12' },
-  wraith: { body: '#ff4fd8', wing: '#ffd0f4', engine: '#ff9aee', accent: '#7a1d68' },
-  helios: { body: '#ffe08a', wing: '#fff6d2', engine: '#fff1a8', accent: '#b8860b' },
-  bastion: { body: '#4ec4d9', wing: '#d5f6ff', engine: '#9fe8f5', accent: '#1d5d6b' },
-  comet: { body: '#ff5d73', wing: '#ffd0d8', engine: '#ff9aa8', accent: '#8a2030' },
+  scout: { body: '#3de0ff', wing: '#d7fbff', engine: '#9af6ff', accent: '#147a96', glow: '#7af0ff' },
+  vanguard: { body: '#6d8dff', wing: '#e4ebff', engine: '#b7c8ff', accent: '#2a3f8f', glow: '#9eb4ff' },
+  eclipse: { body: '#2a2444', wing: '#c9a6ff', engine: '#e0c6ff', accent: '#6d4dff', glow: '#c9a6ff' },
+  aurora: { body: '#2ad4a4', wing: '#ffe7a3', engine: '#8dffd8', accent: '#0d6e58', glow: '#7dffd0' },
+  titan: { body: '#d4a24a', wing: '#ffefc8', engine: '#ffb347', accent: '#6d4a1c', glow: '#ffd27a' },
+  nova: { body: '#ff8a3a', wing: '#ffe0b0', engine: '#ffd27a', accent: '#a34a12', glow: '#ffb060' },
+  wraith: { body: '#ff4fd8', wing: '#ffd0f4', engine: '#ff9aee', accent: '#7a1d68', glow: '#ff8ae8' },
+  helios: { body: '#ffe08a', wing: '#fff6d2', engine: '#fff1a8', accent: '#b8860b', glow: '#ffe7a0' },
+  bastion: { body: '#4ec4d9', wing: '#d5f6ff', engine: '#9fe8f5', accent: '#1d5d6b', glow: '#8eecff' },
+  comet: { body: '#ff5d73', wing: '#ffd0d8', engine: '#ff9aa8', accent: '#8a2030', glow: '#ff8a9a' },
 };
 
 export const ENEMY_ART = {
@@ -24,11 +24,13 @@ export const ENEMY_ART = {
   howler: { body: '#ff7a45', trim: '#ffd2b8', r: 20 },
   carrier: { body: '#2fd6a8', trim: '#c8ffe9', r: 26 },
   sentinel: { body: '#7aa2ff', trim: '#dce6ff', r: 22 },
-  overseer: { body: '#ff3355', trim: '#ffd36a', r: 36 },
-  hydra: { body: '#39d6a6', trim: '#d7fff2', r: 38 },
-  queen: { body: '#c084ff', trim: '#f3e8ff', r: 40 },
-  crown: { body: '#ffd36a', trim: '#fff4cc', r: 42 },
+  overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
+  hydra: { body: '#39d6a6', trim: '#d7fff2', r: 42 },
+  queen: { body: '#c084ff', trim: '#f3e8ff', r: 44 },
+  crown: { body: '#ffd36a', trim: '#fff4cc', r: 46 },
 };
+
+const BOSS_TYPES = new Set(['overseer', 'hydra', 'queen', 'crown']);
 
 function poly(ctx, points) {
   ctx.beginPath();
@@ -36,6 +38,14 @@ function poly(ctx, points) {
   for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
   ctx.closePath();
   ctx.fill();
+}
+
+function strokePoly(ctx, points) {
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.closePath();
+  ctx.stroke();
 }
 
 function engines(ctx, color, spots) {
@@ -47,122 +57,369 @@ function engines(ctx, color, spots) {
   });
 }
 
-export function drawFighter(ctx, skinId, x, y, scale = 1, flash = false) {
+function canopy(ctx, y = -8) {
+  const glass = ctx.createLinearGradient(0, y - 5, 0, y + 5);
+  glass.addColorStop(0, '#ffffff');
+  glass.addColorStop(0.45, '#b8f4ff');
+  glass.addColorStop(1, '#3a8aaa');
+  ctx.fillStyle = glass;
+  ctx.beginPath();
+  ctx.ellipse(0, y, 3.4, 5.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-1, y - 1.4, 1.1, 1.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function thrusterTrail(ctx, color, spots) {
+  spots.forEach(([x, y]) => {
+    const trail = ctx.createLinearGradient(x, y, x, y + 16);
+    trail.addColorStop(0, color);
+    trail.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = trail;
+    ctx.beginPath();
+    ctx.moveTo(x - 2.2, y);
+    ctx.lineTo(x + 2.2, y);
+    ctx.lineTo(x + 0.6, y + 15);
+    ctx.lineTo(x - 0.6, y + 15);
+    ctx.closePath();
+    ctx.fill();
+  });
+}
+
+export function drawFighter(ctx, skinId, x, y, scale = 1, flash = false, drone = false) {
   const art = SKIN_ART[skinId] || SKIN_ART.scout;
   const body = flash ? '#ffffff' : art.body;
   const wing = flash ? '#ffffff' : art.wing;
   const engine = flash ? '#ffffff' : art.engine;
+  const accent = flash ? '#ffffff' : art.accent;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
+  ctx.shadowColor = flash ? '#ffffff' : art.glow;
+  ctx.shadowBlur = flash ? 10 : 8;
+
   if (skinId === 'vanguard') {
-    engines(ctx, engine, [[-12, 16, 3, 7], [0, 18, 3.4, 8], [12, 16, 3, 7]]);
+    thrusterTrail(ctx, engine, [[-12, 18], [0, 20], [12, 18]]);
+    engines(ctx, engine, [[-12, 16, 3.2, 6.4], [0, 18, 3.6, 7.2], [12, 16, 3.2, 6.4]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[-6, -2], [-26, 6], [-22, 14], [-8, 8], [8, 8], [22, 14], [26, 6], [6, -2]]);
+    poly(ctx, [[-4, -4], [-28, 4], [-24, 14], [-8, 8], [8, 8], [24, 14], [28, 4], [4, -4]]);
+    ctx.fillStyle = accent;
+    poly(ctx, [[-18, 4], [-12, 3], [-11, 12], [-16, 13]]);
+    poly(ctx, [[18, 4], [12, 3], [11, 12], [16, 13]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -22], [9, -4], [8, 14], [0, 18], [-8, 14], [-9, -4]]);
-    ctx.fillStyle = art.accent;
-    ctx.fillRect(-14, 2, 6, 10);
-    ctx.fillRect(8, 2, 6, 10);
-  } else if (skinId === 'eclipse') {
-    engines(ctx, engine, [[-5, 14, 2.4, 6], [5, 14, 2.4, 6]]);
-    ctx.fillStyle = wing;
-    poly(ctx, [[0, -8], [24, 2], [16, 6], [0, 0], [-16, 6], [-24, 2]]);
-    ctx.fillStyle = body;
-    poly(ctx, [[0, -24], [5, -2], [4, 12], [0, 16], [-4, 12], [-5, -2]]);
-    ctx.strokeStyle = art.accent;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-10, 2);
-    ctx.lineTo(-20, 4);
-    ctx.moveTo(10, 2);
-    ctx.lineTo(20, 4);
-    ctx.stroke();
-  } else if (skinId === 'aurora') {
-    engines(ctx, engine, [[-8, 16, 3, 7], [8, 16, 3, 7]]);
+    poly(ctx, [[0, -24], [8, -8], [9, 6], [6, 16], [0, 19], [-6, 16], [-9, 6], [-8, -8]]);
     ctx.strokeStyle = wing;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 16, Math.PI * 0.15, Math.PI * 0.85);
+    ctx.moveTo(0, -20);
+    ctx.lineTo(0, 14);
+    ctx.stroke();
+  } else if (skinId === 'eclipse') {
+    thrusterTrail(ctx, engine, [[-5, 16], [5, 16]]);
+    engines(ctx, engine, [[-5, 14, 2.4, 5.6], [5, 14, 2.4, 5.6]]);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = wing;
+    poly(ctx, [[0, -10], [26, 0], [18, 6], [0, 1], [-18, 6], [-26, 0]]);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-10, 1);
+    ctx.lineTo(-22, 3);
+    ctx.moveTo(10, 1);
+    ctx.lineTo(22, 3);
+    ctx.stroke();
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -26], [4.5, -8], [5, 8], [3, 15], [0, 17], [-3, 15], [-5, 8], [-4.5, -8]]);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-1.2, -4, 2.4, 12);
+  } else if (skinId === 'aurora') {
+    thrusterTrail(ctx, engine, [[-8, 18], [8, 18]]);
+    engines(ctx, engine, [[-8, 16, 3, 6.5], [8, 16, 3, 6.5]]);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = wing;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(0, 1, 17, Math.PI * 0.12, Math.PI * 0.88);
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 1, 12, Math.PI * 0.2, Math.PI * 0.8);
     ctx.stroke();
     ctx.fillStyle = wing;
-    poly(ctx, [[0, -2], [22, 12], [10, 8], [0, 4], [-10, 8], [-22, 12]]);
+    poly(ctx, [[0, -3], [23, 12], [10, 8], [0, 5], [-10, 8], [-23, 12]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -20], [7, -2], [6, 14], [0, 18], [-6, 14], [-7, -2]]);
+    poly(ctx, [[0, -22], [6.5, -6], [6, 12], [0, 18], [-6, 12], [-6.5, -6]]);
   } else if (skinId === 'titan') {
-    engines(ctx, engine, [[-10, 18, 4, 8], [10, 18, 4, 8]]);
+    thrusterTrail(ctx, engine, [[-10, 20], [10, 20]]);
+    engines(ctx, engine, [[-10, 18, 4, 7], [10, 18, 4, 7]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    ctx.fillRect(-26, 0, 52, 10);
+    ctx.fillRect(-28, -1, 56, 11);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-20, -5, 6, 16);
+    ctx.fillRect(14, -5, 6, 16);
     ctx.fillStyle = body;
-    ctx.fillRect(-10, -16, 20, 30);
-    ctx.fillStyle = art.accent;
-    ctx.fillRect(-18, -4, 5, 16);
-    ctx.fillRect(13, -4, 5, 16);
+    poly(ctx, [[-8, -16], [8, -16], [11, 12], [0, 17], [-11, 12]]);
     ctx.fillStyle = wing;
-    ctx.fillRect(-3, -22, 6, 8);
+    poly(ctx, [[-3, -22], [3, -22], [4, -14], [-4, -14]]);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-4, -6, 8, 8);
   } else if (skinId === 'nova') {
-    engines(ctx, engine, [[-7, 16, 3, 7], [7, 16, 3, 7]]);
+    thrusterTrail(ctx, engine, [[-7, 18], [7, 18]]);
+    engines(ctx, engine, [[-7, 16, 3, 6.5], [7, 16, 3, 6.5]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[0, -4], [8, 2], [24, -2], [12, 10], [16, 18], [0, 10], [-16, 18], [-12, 10], [-24, -2], [-8, 2]]);
+    poly(ctx, [[0, -5], [8, 1], [26, -4], [13, 10], [17, 18], [0, 10], [-17, 18], [-13, 10], [-26, -4], [-8, 1]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -20], [7, -2], [5, 12], [0, 16], [-5, 12], [-7, -2]]);
+    poly(ctx, [[0, -22], [6.5, -6], [5, 12], [0, 17], [-5, 12], [-6.5, -6]]);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(0, 2, 3, 0, Math.PI * 2);
+    ctx.fill();
   } else if (skinId === 'wraith') {
-    engines(ctx, engine, [[0, 16, 4, 8]]);
+    thrusterTrail(ctx, engine, [[0, 18]]);
+    engines(ctx, engine, [[0, 16, 4, 7]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[0, -6], [26, 4], [14, 16], [0, 6], [-14, 16], [-26, 4]]);
+    poly(ctx, [[0, -8], [28, 2], [16, 16], [0, 7], [-16, 16], [-28, 2]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -18], [6, 0], [10, 14], [0, 8], [-10, 14], [-6, 0]]);
+    poly(ctx, [[0, -20], [5, -2], [11, 14], [0, 8], [-11, 14], [-5, -2]]);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-8, 2);
+    ctx.lineTo(-18, 8);
+    ctx.moveTo(8, 2);
+    ctx.lineTo(18, 8);
+    ctx.stroke();
   } else if (skinId === 'helios') {
-    engines(ctx, engine, [[-6, 17, 3, 7], [6, 17, 3, 7]]);
+    thrusterTrail(ctx, engine, [[-6, 19], [6, 19]]);
+    engines(ctx, engine, [[-6, 17, 3, 6.5], [6, 17, 3, 6.5]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
     ctx.beginPath();
-    ctx.arc(0, 2, 14, 0, Math.PI * 2);
+    ctx.arc(0, 2, 15, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = body;
-    poly(ctx, [[0, -24], [6, -4], [5, 12], [0, 16], [-5, 12], [-6, -4]]);
-    ctx.strokeStyle = art.accent;
+    ctx.strokeStyle = accent;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 2, 18, 0, Math.PI * 2);
+    ctx.arc(0, 2, 19, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -26], [5.5, -8], [5, 12], [0, 17], [-5, 12], [-5.5, -8]]);
   } else if (skinId === 'bastion') {
-    engines(ctx, engine, [[-9, 16, 3.5, 7], [9, 16, 3.5, 7]]);
+    thrusterTrail(ctx, engine, [[-9, 18], [9, 18]]);
+    engines(ctx, engine, [[-9, 16, 3.4, 6.4], [9, 16, 3.4, 6.4]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[-4, -8], [22, -2], [26, 12], [10, 14], [-10, 14], [-26, 12], [-22, -2], [4, -8]]);
+    poly(ctx, [[-4, -9], [23, -3], [27, 12], [10, 15], [-10, 15], [-27, 12], [-23, -3], [4, -9]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -18], [12, -6], [12, 12], [0, 16], [-12, 12], [-12, -6]]);
-    ctx.fillStyle = art.accent;
-    ctx.fillRect(-6, -2, 12, 8);
+    poly(ctx, [[0, -20], [12, -7], [13, 11], [0, 17], [-13, 11], [-12, -7]]);
+    ctx.fillStyle = accent;
+    ctx.fillRect(-7, -3, 14, 9);
+    ctx.strokeStyle = wing;
+    ctx.lineWidth = 1.2;
+    strokePoly(ctx, [[0, -18], [10, -6], [11, 10], [0, 15], [-11, 10], [-10, -6]]);
   } else if (skinId === 'comet') {
+    ctx.shadowBlur = 6;
     ctx.strokeStyle = engine;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(0, 16);
-    ctx.lineTo(-4, 32);
-    ctx.moveTo(0, 16);
-    ctx.lineTo(4, 34);
+    ctx.moveTo(-2, 16);
+    ctx.lineTo(-6, 34);
+    ctx.moveTo(2, 16);
+    ctx.lineTo(6, 36);
     ctx.stroke();
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[0, 0], [18, 10], [6, 8], [0, 12], [-6, 8], [-18, 10]]);
+    poly(ctx, [[0, -1], [19, 10], [6, 8], [0, 13], [-6, 8], [-19, 10]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -22], [8, 2], [4, 16], [0, 20], [-4, 16], [-8, 2]]);
+    poly(ctx, [[0, -24], [7.5, -2], [4, 16], [0, 21], [-4, 16], [-7.5, -2]]);
   } else {
-    engines(ctx, engine, [[-7, 16, 3, 7], [7, 16, 3, 7]]);
+    thrusterTrail(ctx, engine, [[-7, 18], [7, 18]]);
+    engines(ctx, engine, [[-7, 16, 3, 6.5], [7, 16, 3, 6.5]]);
+    ctx.shadowBlur = 0;
     ctx.fillStyle = wing;
-    poly(ctx, [[0, -2], [20, 12], [8, 8], [0, 4], [-8, 8], [-20, 12]]);
+    poly(ctx, [[-2, -4], [22, 10], [10, 8], [2, 5], [-2, 5], [-10, 8], [-22, 10], [2, -4]]);
+    ctx.fillStyle = accent;
+    poly(ctx, [[-14, 8], [-8, 6], [-7, 12], [-12, 13]]);
+    poly(ctx, [[14, 8], [8, 6], [7, 12], [12, 13]]);
     ctx.fillStyle = body;
-    poly(ctx, [[0, -20], [7, -4], [6, 14], [0, 18], [-6, 14], [-7, -4]]);
+    poly(ctx, [[0, -22], [6.5, -8], [7, 8], [4, 16], [0, 19], [-4, 16], [-7, 8], [-6.5, -8]]);
     ctx.fillStyle = wing;
-    poly(ctx, [[-4, 8], [-8, 16], [-2, 12]]);
-    poly(ctx, [[4, 8], [8, 16], [2, 12]]);
+    poly(ctx, [[-4, 8], [-9, 17], [-2, 12]]);
+    poly(ctx, [[4, 8], [9, 17], [2, 12]]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(0, 12);
+    ctx.stroke();
   }
 
-  ctx.fillStyle = '#e8fbff';
+  ctx.shadowBlur = 0;
+  canopy(ctx, skinId === 'titan' ? -8 : -8);
+  ctx.fillStyle = accent;
+  ctx.fillRect(-5.5, 10, 3, 2);
+  ctx.fillRect(2.5, 10, 3, 2);
+
+  if (drone) drawAttachedDrone(ctx, 18, -2, art.glow);
+  ctx.restore();
+}
+
+export function drawAttachedDrone(ctx, x, y, glow = '#7af0ff') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#d7fbff';
   ctx.beginPath();
-  ctx.ellipse(0, -7, 3.2, 4.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 5.2, 3.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#147a96';
+  ctx.fillRect(-1.4, -1.2, 2.8, 2.4);
+  ctx.fillStyle = '#9af6ff';
+  ctx.fillRect(-7, -1, 2.2, 2);
+  ctx.fillRect(4.8, -1, 2.2, 2);
+  ctx.fillStyle = '#ffb15a';
+  ctx.fillRect(-0.8, 3.2, 1.6, 3.2);
+  ctx.restore();
+}
+
+function drawBossAura(ctx, color, radius) {
+  const pulse = 0.55 + Math.sin(Date.now() / 180) * 0.2;
+  ctx.save();
+  ctx.globalAlpha = 0.18 * pulse;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(0, 2, radius + 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+function drawBossEyes(ctx, spots, color = '#ffef9a') {
+  spots.forEach(([ex, ey, r]) => {
+    ctx.fillStyle = '#1a0608';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, r + 1.4, r + 0.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, r, r * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - r * 0.25, ey - r * 0.2, r * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function drawOverseer(ctx, body, trim) {
+  drawBossAura(ctx, '#ff3355', 36);
+  ctx.fillStyle = '#3a0a14';
+  poly(ctx, [[-16, -8], [-42, -22], [-34, 2], [-40, 16], [-22, 10], [-18, -2]]);
+  poly(ctx, [[16, -8], [42, -22], [34, 2], [40, 16], [22, 10], [18, -2]]);
+  ctx.fillStyle = '#ff6b4a';
+  poly(ctx, [[-34, -16], [-40, -24], [-28, -14]]);
+  poly(ctx, [[34, -16], [40, -24], [28, -14]]);
+  ctx.fillStyle = body;
+  poly(ctx, [[0, -22], [22, -10], [26, 8], [14, 24], [-14, 24], [-26, 8], [-22, -10]]);
+  ctx.fillStyle = '#5a1020';
+  poly(ctx, [[0, -12], [12, -4], [10, 12], [0, 18], [-10, 12], [-12, -4]]);
+  ctx.strokeStyle = trim;
+  ctx.lineWidth = 2.2;
+  strokePoly(ctx, [[0, -22], [22, -10], [26, 8], [14, 24], [-14, 24], [-26, 8], [-22, -10]]);
+  drawBossEyes(ctx, [[0, 0, 7]], '#ffe08a');
+  ctx.fillStyle = '#1a0608';
+  poly(ctx, [[-10, 14], [-6, 22], [-2, 14], [2, 14], [6, 22], [10, 14], [6, 18], [-6, 18]]);
+  ctx.fillStyle = '#ff8a3a';
+  ctx.fillRect(-20, 20, 8, 10);
+  ctx.fillRect(12, 20, 8, 10);
+  ctx.fillStyle = '#ffe08a';
+  ctx.fillRect(-18, 28, 4, 5);
+  ctx.fillRect(14, 28, 4, 5);
+  ctx.fillStyle = trim;
+  poly(ctx, [[-8, -20], [0, -34], [8, -20]]);
+}
+
+function drawHydra(ctx, body, trim) {
+  drawBossAura(ctx, '#39d6a6', 38);
+  ctx.fillStyle = '#0d2a22';
+  poly(ctx, [[-24, 4], [0, 18], [24, 4], [16, 22], [-16, 22]]);
+  [[-20, 0, -0.28], [0, -14, 0], [20, 0, 0.28]].forEach(([hx, hy, tilt]) => {
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(tilt);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -16], [12, -4], [10, 12], [0, 18], [-10, 12], [-12, -4]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-7, -10], [-14, -24], [-2, -12]]);
+    poly(ctx, [[7, -10], [14, -24], [2, -12]]);
+    ctx.fillStyle = '#071610';
+    poly(ctx, [[-7, 8], [-3, 16], [0, 10], [3, 16], [7, 8]]);
+    drawBossEyes(ctx, [[-3.6, -2, 2.4], [3.6, -2, 2.4]], '#ffe08a');
+    ctx.restore();
+  });
+  ctx.fillStyle = '#ff6b4a';
+  ctx.fillRect(-5, 20, 10, 6);
+}
+
+function drawQueen(ctx, body, trim) {
+  drawBossAura(ctx, '#c084ff', 40);
+  ctx.fillStyle = '#4a2068';
+  poly(ctx, [[-10, 0], [-40, -16], [-32, 8], [-42, 18], [-18, 12]]);
+  poly(ctx, [[10, 0], [40, -16], [32, 8], [42, 18], [18, 12]]);
+  ctx.fillStyle = body;
+  poly(ctx, [[0, -8], [18, 2], [16, 20], [0, 28], [-16, 20], [-18, 2]]);
+  ctx.fillStyle = '#2a1040';
+  poly(ctx, [[0, 2], [9, 8], [7, 18], [0, 22], [-7, 18], [-9, 8]]);
+  ctx.fillStyle = trim;
+  poly(ctx, [[-16, -6], [-12, -28], [-4, -12], [0, -34], [4, -12], [12, -28], [16, -6]]);
+  drawBossEyes(ctx, [[-5.5, 6, 2.8], [5.5, 6, 2.8]], '#ffd0ff');
+  ctx.fillStyle = '#ff4fd8';
+  ctx.fillRect(-4, 22, 8, 8);
+  ctx.strokeStyle = '#ffd0f4';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-18, 14);
+  ctx.lineTo(-30, 28);
+  ctx.moveTo(18, 14);
+  ctx.lineTo(30, 28);
+  ctx.stroke();
+}
+
+function drawCrown(ctx, body, trim) {
+  drawBossAura(ctx, '#ffb347', 42);
+  ctx.fillStyle = '#3a2208';
+  poly(ctx, [[-18, 0], [-44, -8], [-36, 14], [-42, 24], [-20, 16]]);
+  poly(ctx, [[18, 0], [44, -8], [36, 14], [42, 24], [20, 16]]);
+  ctx.fillStyle = body;
+  poly(ctx, [[0, -6], [24, 4], [22, 24], [0, 32], [-22, 24], [-24, 4]]);
+  ctx.fillStyle = '#4a280c';
+  poly(ctx, [[0, 4], [12, 10], [10, 22], [0, 26], [-10, 22], [-12, 10]]);
+  ctx.fillStyle = trim;
+  poly(ctx, [[-24, -2], [-20, -30], [-10, -8], [0, -38], [10, -8], [20, -30], [24, -2], [12, 2], [-12, 2]]);
+  ctx.fillStyle = '#ff5d73';
+  ctx.beginPath();
+  ctx.arc(-20, -28, 3, 0, Math.PI * 2);
+  ctx.arc(0, -36, 3.4, 0, Math.PI * 2);
+  ctx.arc(20, -28, 3, 0, Math.PI * 2);
+  ctx.fill();
+  drawBossEyes(ctx, [[-7, 10, 3.2], [7, 10, 3.2]], '#fff4cc');
+  ctx.fillStyle = '#1a0c04';
+  poly(ctx, [[-8, 20], [-4, 28], [0, 22], [4, 28], [8, 20]]);
+  ctx.fillStyle = '#ff8a3a';
+  ctx.fillRect(-22, 24, 9, 8);
+  ctx.fillRect(13, 24, 9, 8);
+  ctx.fillStyle = '#ffe08a';
+  ctx.fillRect(-20, 30, 5, 4);
+  ctx.fillRect(15, 30, 5, 4);
 }
 
 export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
@@ -280,54 +537,18 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
     ctx.fillStyle = body;
     poly(ctx, [[0, -22], [7, -14], [-7, -14]]);
   } else if (type === 'overseer') {
-    ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = trim;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = trim;
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
-    ctx.fill();
+    drawOverseer(ctx, body, trim);
   } else if (type === 'hydra') {
-    [[-16, 4], [0, -6], [16, 4]].forEach(([hx, hy]) => {
-      ctx.fillStyle = body;
-      ctx.beginPath();
-      ctx.ellipse(hx, hy, 10, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = trim;
-      ctx.beginPath();
-      ctx.arc(hx, hy + 2, 3, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    drawHydra(ctx, body, trim);
   } else if (type === 'queen') {
-    ctx.fillStyle = trim;
-    poly(ctx, [[-22, 4], [-8, -8], [0, 2], [8, -8], [22, 4], [10, 10], [-10, 10]]);
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.arc(0, 4, 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = trim;
-    poly(ctx, [[-10, -10], [-6, -22], [0, -12], [6, -22], [10, -10]]);
+    drawQueen(ctx, body, trim);
   } else if (type === 'crown') {
-    ctx.beginPath();
-    ctx.arc(0, 6, 24, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = trim;
-    poly(ctx, [[-20, -6], [-14, -24], [-6, -8], [0, -26], [6, -8], [14, -24], [20, -6]]);
-    ctx.strokeStyle = trim;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 6, 30, 0.2, Math.PI - 0.2);
-    ctx.stroke();
+    drawCrown(ctx, body, trim);
   } else {
     poly(ctx, [[0, art.r], [art.r * 0.7, -art.r * 0.2], [0, -art.r], [-art.r * 0.7, -art.r * 0.2]]);
   }
 
-  if (!['hydra', 'howler', 'overseer'].includes(type)) {
+  if (!BOSS_TYPES.has(type) && !['howler'].includes(type)) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, 3, 2.6, 0, Math.PI * 2);
@@ -347,29 +568,87 @@ export function drawGift(ctx, x, y) {
   ctx.restore();
 }
 
+const POWER_COLORS = {
+  shield: '#6dffb0',
+  repair: '#ff8aa0',
+  bomb: '#ffb347',
+  spread: '#3de0ff',
+  rapid: '#7af0ff',
+  speed: '#ffe08a',
+  pierce: '#c9a6ff',
+  cloak: '#9ad7ff',
+  overdrive: '#ff6b7a',
+  nova: '#ff9a3a',
+  magnet: '#8dffd8',
+};
+
 export function drawPowerup(ctx, kind, x, y) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.fillStyle = kind === 'shield' ? '#6dffb0' : kind === 'repair' ? '#ff8aa0' : kind === 'bomb' ? '#ffb347' : '#3de0ff';
+  ctx.fillStyle = POWER_COLORS[kind] || '#3de0ff';
   ctx.beginPath();
-  ctx.moveTo(0, -10);
-  ctx.lineTo(9, 0);
-  ctx.lineTo(0, 10);
-  ctx.lineTo(-9, 0);
+  ctx.moveTo(0, -11);
+  ctx.lineTo(10, 0);
+  ctx.lineTo(0, 11);
+  ctx.lineTo(-10, 0);
   ctx.closePath();
   ctx.fill();
+  ctx.fillStyle = '#041018';
+  ctx.font = '700 8px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const mark = {
+    shield: 'S', repair: '+', bomb: 'B', spread: 'W', rapid: 'R',
+    speed: '»', pierce: 'P', cloak: 'C', overdrive: 'X', nova: 'N', magnet: 'M',
+  }[kind] || '?';
+  ctx.fillText(mark, 0, 0.5);
   ctx.restore();
 }
 
-export function drawBullet(ctx, x, y, color, enemy) {
-  ctx.fillStyle = color;
+export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.PI / 2) {
   if (enemy) {
-    ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
-    ctx.fill();
+    if (aimed) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillStyle = '#fff4b0';
+      ctx.beginPath();
+      ctx.moveTo(0, 9);
+      ctx.lineTo(4.5, -2);
+      ctx.lineTo(0, -7);
+      ctx.lineTo(-4.5, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ff3355';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else {
+    ctx.fillStyle = color;
     ctx.fillRect(x - 2, y - 8, 4, 14);
   }
+}
+
+export function drawMissile(ctx, x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#ffd36a';
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(2.4, 5);
+  ctx.lineTo(-2.4, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ff8a3a';
+  ctx.fillRect(-1.2, 4, 2.4, 3);
+  ctx.restore();
 }
 
 export function drawSkinIcon(canvas, skinId) {
@@ -379,5 +658,5 @@ export function drawSkinIcon(canvas, skinId) {
   canvas.height = Math.floor(44 * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, 44, 44);
-  drawFighter(ctx, skinId, 22, 22, 0.85);
+  drawFighter(ctx, skinId, 22, 22, 0.82);
 }

@@ -24,9 +24,12 @@ npm run preview
 2. Open **Play**, pick an unlocked level (1–100), and confirm the entry.
 3. Drag with mouse or touch to move. Gift crates appear at different times during the level, so finish the fight to collect the full reward.
 4. Clear every wave and the level boss to win. Spend points in the **Hangar** on fighter skins and abilities.
-5. Use **Options** for sound, graphics quality, difficulty, screen shake, and an FPS readout.
+5. Before a round starts, you can spend 40 points to attach a wing drone. Its shots deal less damage and home toward enemies.
+6. Destroying enemies briefly speeds up the fighter. Some enemies also drop extra pickups such as pierce shots, cloak, overdrive, nova pulse, and magnet field.
+7. About 1 in 5 enemy shots aims at your jet. Aimed shots have a gold ring.
+8. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
 
-Progress, points, skins, settings, and the test balance are stored in the browser (`localStorage`).
+Progress, points, skins, settings, sound, music, and the test balance are stored in the browser (`localStorage`).
 
 ## Test economy only
 

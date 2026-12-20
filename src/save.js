@@ -43,6 +43,7 @@ function defaults() {
     unlockedSkins: ['scout'],
     abilities: { spread: 0, rapid: 0, aegis: 0, magnet: 0, hull: 0, afterburn: 0, repair: 0 },
     sound: true,
+    music: true,
     wallet: null,
     settings: {
       graphics: 'medium',
@@ -63,6 +64,7 @@ function migrate(raw) {
     abilities: { ...base.abilities, ...(raw.abilities || {}) },
     settings: { ...base.settings, ...(raw.settings || {}) },
     sound: raw.sound !== false,
+    music: raw.music !== false,
   };
 }
 
@@ -85,6 +87,8 @@ export function writeSave(state) {
 export function abilityCost(level) {
   return 60 + level * 40;
 }
+
+export const DRONE_COST = 40;
 
 export function formatTokens(value) {
   return `${Number(value).toFixed(2)} test tokens`;
