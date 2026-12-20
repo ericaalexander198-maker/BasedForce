@@ -48,10 +48,25 @@ function persist() { writeSave(save); }
 
 function toast(msg) {
   const el = $('toast');
+  const menuOpen = !$('menu').classList.contains('hidden');
   el.textContent = msg;
   el.classList.remove('hidden');
+  el.classList.toggle('toast-inline', menuOpen);
+  if (menuOpen) {
+    document.querySelector('.menu-shell').insertBefore(el, document.querySelector('.menu-hero'));
+  } else if (el.parentElement !== document.getElementById('app')) {
+    document.getElementById('app').appendChild(el);
+  }
+  document.getElementById('app').classList.add('toast-open');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+  toast._t = setTimeout(() => {
+    el.classList.add('hidden');
+    el.classList.remove('toast-inline');
+    if (el.parentElement !== document.getElementById('app')) {
+      document.getElementById('app').appendChild(el);
+    }
+    document.getElementById('app').classList.remove('toast-open');
+  }, 2200);
 }
 
 function show(name) {

@@ -30,7 +30,7 @@ html, body {
 
 .screen {
   position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: center;
+  display: flex; align-items: flex-start; justify-content: center;
   padding:
     calc(var(--pad) + var(--safe-top))
     calc(var(--pad) + var(--safe-right))
@@ -42,6 +42,7 @@ html, body {
     rgba(4, 8, 18, 0.5);
   background-size: 28px 28px, 28px 28px, auto;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .menu-screen {
   align-items: stretch;
@@ -178,8 +179,12 @@ h3 { margin: 16px 0 8px; color: var(--cyan); font-size: 13px; letter-spacing: 0.
   border-radius: 16px;
   padding: clamp(14px, 3.4vw, 18px) clamp(12px, 3.2vw, 16px);
   box-shadow: 0 18px 50px rgba(0,0,0,0.5), 0 0 28px rgba(61, 224, 255, 0.18), inset 0 0 0 1px rgba(122, 236, 255, 0.14);
-  max-height: 100%;
+  margin-top: auto;
+  margin-bottom: auto;
+  max-height: calc(100dvh - (2 * var(--pad)) - var(--safe-top) - var(--safe-bottom));
+  min-height: 0;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .panel.wide { width: min(740px, 100%); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -330,11 +335,31 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .reward-list { text-align: left; padding-left: 18px; overflow-wrap: anywhere; }
 .lead { line-height: 1.4; overflow-wrap: anywhere; }
 .toast {
-  position: absolute; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%);
-  background: rgba(8, 16, 36, 0.95); border: 1px solid var(--line);
-  padding: 10px 14px; border-radius: 10px; z-index: 20;
+  position: absolute;
+  left: 50%;
+  top: calc(8px + var(--safe-top));
+  bottom: auto;
+  transform: translateX(-50%);
+  background: rgba(8, 16, 36, 0.96); border: 1px solid var(--line);
+  padding: 10px 14px; border-radius: 10px; z-index: 30;
   max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
   overflow-wrap: anywhere; text-align: center;
+  pointer-events: none;
+}
+.toast.toast-inline {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: 100%;
+  max-width: 100%;
+  z-index: auto;
+}
+#app.toast-open .screen:not(.menu-screen) {
+  padding-top: calc(var(--pad) + var(--safe-top) + 64px);
+}
+#app.toast-open .screen:not(.menu-screen) .panel {
+  max-height: calc(100dvh - (2 * var(--pad)) - var(--safe-top) - var(--safe-bottom) - 64px);
 }
 
 @media (max-width: 420px) {
@@ -348,12 +373,34 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   h1 { font-size: clamp(24px, 8.4vw, 32px); letter-spacing: 0.04em; }
   .menu-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .menu-tools .icon-btn { min-width: 0; }
+  .menu-shell { gap: 6px; }
+  .login-card { padding: 6px 10px; }
+  .menu-hero { padding: 2px 0; }
+  #app.toast-open .test-banner { display: none; }
+  #app.toast-open .menu-hero { padding: 0; }
+  #app.toast-open .ship-btn { width: 68px; min-height: 68px; }
+  #app.toast-open #menu-ship { width: 40px; height: 40px; }
+  #app.toast-open .play-btn { min-height: 48px; }
+  #app.toast-open #checkin-status { display: none; }
+  #options .panel { padding: 10px; }
+  #options .opt { margin-top: 6px; gap: 4px; }
+  #options button, #options select { min-height: 40px; height: 40px; padding: 6px 10px; }
+  #options h2 { margin-bottom: 4px; }
+  #hangar .panel { padding: 10px; }
+  #hangar .muted { font-size: 12px; }
 }
 @media (max-height: 700px) {
   .menu-hero h1 { font-size: clamp(24px, 7.4vw, 40px); }
   .play-btn { min-height: 52px; }
   .ship-btn { width: 80px; min-height: 80px; }
   #menu-ship { width: 52px; height: 52px; }
+  #options .panel { padding-top: 10px; padding-bottom: 10px; }
+  #options .opt { margin-top: 6px; }
+  #options .muted { margin-bottom: 0; }
+  #hangar-preview { height: min(140px, 22vh); }
+}
+@media (max-width: 340px) {
+  #hangar-preview { height: min(88px, 15vh); }
 }
 @media (min-width: 800px) {
   .menu-shell { width: min(100%, 700px); justify-content: center; }
