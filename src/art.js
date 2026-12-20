@@ -24,13 +24,33 @@ export const ENEMY_ART = {
   howler: { body: '#ff7a45', trim: '#ffd2b8', r: 20 },
   carrier: { body: '#2fd6a8', trim: '#c8ffe9', r: 26 },
   sentinel: { body: '#7aa2ff', trim: '#dce6ff', r: 22 },
+  razor: { body: '#ff4d6d', trim: '#ffd0dc', r: 17 },
+  wasp: { body: '#ffd23a', trim: '#fff3b0', r: 16 },
+  viper: { body: '#3dffb0', trim: '#d4ffe9', r: 18 },
+  talon: { body: '#ff7a3a', trim: '#ffd2b0', r: 19 },
+  cobra: { body: '#7dff6a', trim: '#e4ffd8', r: 20 },
+  rook: { body: '#9aa7ff', trim: '#e4e8ff', r: 21 },
   overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
+  warden: { body: '#6aa8ff', trim: '#dcecff', r: 42 },
   hydra: { body: '#39d6a6', trim: '#d7fff2', r: 42 },
+  reaper: { body: '#c45cff', trim: '#f0d8ff', r: 42 },
   queen: { body: '#c084ff', trim: '#f3e8ff', r: 44 },
+  tempest: { body: '#4ad2ff', trim: '#d8f7ff', r: 43 },
+  colossus: { body: '#c4a06a', trim: '#ffe6c2', r: 46 },
   crown: { body: '#ffd36a', trim: '#fff4cc', r: 46 },
+  seraph: { body: '#ffe08a', trim: '#fff6d8', r: 44 },
+  dread: { body: '#8ea0b8', trim: '#e4eef8', r: 48 },
+  hollow: { body: '#7a6cff', trim: '#ddd8ff', r: 44 },
+  leviathan: { body: '#2ec8b0', trim: '#d4fff6', r: 48 },
+  omen: { body: '#ff6b9a', trim: '#ffd6e6', r: 45 },
+  tyrant: { body: '#ff5a3a', trim: '#ffd0c4', r: 48 },
+  apex: { body: '#f4f7ff', trim: '#9af4ff', r: 50 },
 };
 
-const BOSS_TYPES = new Set(['overseer', 'hydra', 'queen', 'crown']);
+const BOSS_TYPES = new Set([
+  'overseer', 'warden', 'hydra', 'reaper', 'queen', 'tempest', 'colossus', 'crown',
+  'seraph', 'dread', 'hollow', 'leviathan', 'omen', 'tyrant', 'apex',
+]);
 
 function poly(ctx, points) {
   ctx.beginPath();
@@ -440,6 +460,70 @@ function drawCrown(ctx, body, trim) {
   ctx.fillRect(15, 30, 5, 4);
 }
 
+function drawVariantBoss(ctx, type, body, trim) {
+  const specs = {
+    warden: { wings: 36, spike: 28, guns: true, eyes: 1, plate: true },
+    reaper: { wings: 58, spike: 22, guns: true, eyes: 2, plate: false },
+    tempest: { wings: 40, spike: 18, guns: false, eyes: 1, plate: false },
+    colossus: { wings: 30, spike: 16, guns: true, eyes: 2, plate: true },
+    seraph: { wings: 62, spike: 34, guns: false, eyes: 2, plate: false },
+    dread: { wings: 48, spike: 12, guns: true, eyes: 2, plate: true },
+    hollow: { wings: 44, spike: 26, guns: false, eyes: 1, plate: false },
+    leviathan: { wings: 54, spike: 14, guns: true, eyes: 2, plate: true },
+    omen: { wings: 34, spike: 30, guns: true, eyes: 3, plate: false },
+    tyrant: { wings: 50, spike: 36, guns: true, eyes: 2, plate: true },
+    apex: { wings: 66, spike: 42, guns: true, eyes: 1, plate: true },
+  };
+  const spec = specs[type] || specs.warden;
+  drawBossAura(ctx, body, 48);
+  ctx.fillStyle = '#1a1020';
+  poly(ctx, [[-16, -6], [-spec.wings, -22], [-spec.wings + 10, 8], [-spec.wings - 4, 20], [-22, 12]]);
+  poly(ctx, [[16, -6], [spec.wings, -22], [spec.wings - 10, 8], [spec.wings + 4, 20], [22, 12]]);
+  ctx.fillStyle = trim;
+  poly(ctx, [[-spec.wings + 8, -16], [-spec.wings - 6, -32], [-spec.wings + 18, -14]]);
+  poly(ctx, [[spec.wings - 8, -16], [spec.wings + 6, -32], [spec.wings - 18, -14]]);
+  ctx.fillStyle = body;
+  if (spec.plate) {
+    poly(ctx, [[0, -28], [26, -12], [30, 12], [16, 32], [-16, 32], [-30, 12], [-26, -12]]);
+  } else {
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 26, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = trim;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 30, 28, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = trim;
+  poly(ctx, [[-8, -24], [0, -spec.spike], [8, -24]]);
+  const eyeSpots = spec.eyes === 3
+    ? [[-10, 0, 3], [0, -4, 3.4], [10, 0, 3]]
+    : spec.eyes === 2
+      ? [[-7, 2, 3.2], [7, 2, 3.2]]
+      : [[0, 0, 8]];
+  drawBossEyes(ctx, eyeSpots, '#ffe08a');
+  if (spec.guns) {
+    ctx.fillStyle = '#ff8a3a';
+    ctx.fillRect(-24, 26, 9, 12);
+    ctx.fillRect(15, 26, 9, 12);
+    ctx.fillStyle = '#ffe08a';
+    ctx.fillRect(-21.5, 36, 4, 5);
+    ctx.fillRect(17.5, 36, 4, 5);
+  }
+  if (type === 'hollow') {
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 2, 18, 0.4, Math.PI * 1.6);
+    ctx.stroke();
+  }
+  if (type === 'apex') {
+    ctx.fillStyle = '#9af4ff';
+    ctx.fillRect(-3, 18, 6, 12);
+  }
+}
+
 export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
   const art = ENEMY_ART[type] || ENEMY_ART.skitter;
   const body = flash ? '#ffffff' : art.body;
@@ -554,6 +638,62 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
     ctx.fillRect(-16, -4, 32, 10);
     ctx.fillStyle = body;
     poly(ctx, [[0, -22], [7, -14], [-7, -14]]);
+  } else if (type === 'razor') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-2, -4], [-22, 8], [-8, 6], [2, -4]]);
+    poly(ctx, [[2, -4], [22, 8], [8, 6], [-2, -4]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 16], [4, -2], [0, -18], [-4, -2]]);
+  } else if (type === 'wasp') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[-4, 0], [-16, -8], [-10, 6]]);
+    poly(ctx, [[4, 0], [16, -8], [10, 6]]);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 7, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a1020';
+    ctx.fillRect(-5, -2, 10, 2);
+    ctx.fillRect(-5, 4, 10, 2);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 14], [3, 22], [-3, 22]]);
+  } else if (type === 'viper') {
+    ctx.strokeStyle = body;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(-12, -10);
+    ctx.quadraticCurveTo(14, -4, -8, 6);
+    ctx.quadraticCurveTo(12, 12, 0, 18);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'talon') {
+    ctx.fillStyle = body;
+    poly(ctx, [[0, -16], [8, 4], [4, 14], [-4, 14], [-8, 4]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-6, 0], [-20, 12], [-8, 8]]);
+    poly(ctx, [[6, 0], [20, 12], [8, 8]]);
+    poly(ctx, [[-4, 12], [-8, 22], [0, 16], [8, 22], [4, 12]]);
+  } else if (type === 'cobra') {
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, -6], [16, 2], [10, 10], [-10, 10], [-16, 2]]);
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 8, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1a2010';
+    ctx.fillRect(-6, 12, 12, 3);
+  } else if (type === 'rook') {
+    ctx.fillStyle = body;
+    ctx.fillRect(-10, -8, 20, 24);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-14, -16, 6, 10);
+    ctx.fillRect(-3, -18, 6, 12);
+    ctx.fillRect(8, -16, 6, 10);
+    ctx.fillStyle = body;
+    ctx.fillRect(-16, 8, 32, 6);
   } else if (type === 'overseer') {
     drawOverseer(ctx, body, trim);
   } else if (type === 'hydra') {
@@ -562,6 +702,8 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
     drawQueen(ctx, body, trim);
   } else if (type === 'crown') {
     drawCrown(ctx, body, trim);
+  } else if (BOSS_TYPES.has(type)) {
+    drawVariantBoss(ctx, type, body, trim);
   } else {
     poly(ctx, [[0, art.r], [art.r * 0.7, -art.r * 0.2], [0, -art.r], [-art.r * 0.7, -art.r * 0.2]]);
   }

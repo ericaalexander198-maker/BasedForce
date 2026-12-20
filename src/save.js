@@ -22,6 +22,7 @@ export const ABILITIES = [
   { id: 'hull', name: 'Reinforced hull', max: 4, blurb: 'Adds maximum hull points.' },
   { id: 'afterburn', name: 'Afterburn', max: 3, blurb: 'Makes the fighter follow your drag faster.' },
   { id: 'repair', name: 'Field repair', max: 2, blurb: 'Restores hull once or twice each level.' },
+  { id: 'sam', name: 'SAM drone', max: 3, blurb: 'Upgrades the wing drone: faster fire, then twin missiles, then heavier hits.' },
 ];
 
 export function todayKey(date = new Date()) {
@@ -41,7 +42,7 @@ function defaults() {
     checkInStreak: 0,
     selectedSkin: 'scout',
     unlockedSkins: ['scout'],
-    abilities: { spread: 0, rapid: 0, aegis: 0, magnet: 0, hull: 0, afterburn: 0, repair: 0 },
+    abilities: { spread: 0, rapid: 0, aegis: 0, magnet: 0, hull: 0, afterburn: 0, repair: 0, sam: 0 },
     sound: true,
     music: true,
     wallet: null,

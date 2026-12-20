@@ -1,5 +1,5 @@
 import { drawBullet, drawEnemy, drawFighter, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
-import { bossForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, levelConfig, splitGiftBudget } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget } from './levels.js';
 import { skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -166,7 +166,10 @@ export class Game {
     this.pierce = 0;
     this.overdrive = 0;
     this.magnetBoost = 0;
-    this.drone = run.drone ? { x: this.player.x + 22, y: this.player.y - 4 } : null;
+    this.droneLevel = run.drone ? Math.max(0, save.abilities.sam || 0) : 0;
+    this.drone = run.drone ? { x: this.player.x + 22, y: this.player.y - 4, level: this.droneLevel } : null;
+    this.bossType = null;
+    this.bossChoices = bossesForLevel(this.level).map((boss) => boss.id);
     this.playing = true;
     this.hooks.onHud(this.hud());
     this.hooks.onWave(`LEVEL ${this.level}`);
@@ -187,6 +190,10 @@ export class Game {
       fps: this.fps,
       hint: this.hint > 0,
       drone: Boolean(this.drone),
+      droneLevel: this.droneLevel || 0,
+      bossType: this.bossType,
+      bossChoices: this.bossChoices || [],
+      bossCap: this.level ? bossPowerCap(this.level) : 0,
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -209,8 +216,10 @@ export class Game {
     if (this.waveIndex > this.cfg.waves) {
       if (!this.bossSpawned) {
         this.bossSpawned = true;
-        const type = bossForLevel(this.level);
-        this.hooks.onWave(type.toUpperCase());
+        const boss = bossForLevel(this.level);
+        const type = boss.id;
+        this.bossType = type;
+        this.hooks.onWave(boss.name.toUpperCase());
         this.spawnEnemy(type, this.w * 0.5, -50);
         this.hooks.onHud(this.hud());
       }
@@ -230,8 +239,8 @@ export class Game {
   }
 
   fighterScale() {
-    const target = this.w < 700 ? Math.min(this.w * 0.34, this.h * 0.16) : Math.min(this.w * 0.16, this.h * 0.2);
-    return Math.max(2.05, Math.min(3.15, target / 46));
+    const target = this.w < 700 ? Math.min(this.w * 0.22, this.h * 0.105) : Math.min(this.w * 0.11, this.h * 0.14);
+    return Math.max(1.42, Math.min(2.05, target / 46));
   }
 
   bossScale() {
@@ -264,9 +273,9 @@ export class Game {
 
   spawnEnemy(type, x, y) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
-    const base = type === 'crown' ? 70 : type === 'queen' ? 58 : type === 'hydra' ? 48 : type === 'overseer' ? 36 : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
+    const boss = isBossType(type);
+    const base = boss ? bossById(type).hp : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
-    const boss = type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown';
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
@@ -338,8 +347,21 @@ export class Game {
       add(80, spd * 0.75);
     } else if (t === 'hexwing') {
       for (let i = 0; i < 5; i += 1) add((i - 2) * 55, spd * 0.7);
-    } else if (t === 'carrier') add(0, spd * 0.78);
-    else {
+    } else if (t === 'carrier' || t === 'rook') add(0, spd * 0.78);
+    else if (t === 'razor') {
+      add(-40, spd * 0.85);
+      add(40, spd * 0.85);
+    } else if (t === 'wasp') add(Math.sin(enemy.phase) * 50, spd * 0.9);
+    else if (t === 'viper') {
+      add(-55, spd * 0.7);
+      add(0, spd * 0.82);
+      add(55, spd * 0.7);
+    } else if (t === 'talon') {
+      add(-90, spd * 0.65);
+      add(90, spd * 0.65);
+    } else if (t === 'cobra') {
+      add(Math.cos(enemy.phase) * 80, spd * 0.75);
+    } else {
       const n = t === 'crown' ? 10 : t === 'queen' ? 8 : 6;
       for (let i = 0; i < n; i += 1) {
         const a = enemy.phase + (i * Math.PI * 2) / n;
@@ -499,7 +521,7 @@ export class Game {
     }
 
     this.invuln = Math.max(0, this.invuln - dt);
-    const follow = (8 + (this.save.abilities.afterburn || 0) * 2.2) * this.killSpeed * (this.speedBoost > 0 ? 1.45 : 1);
+    const follow = (18 + (this.save.abilities.afterburn || 0) * 3.2) * this.killSpeed * (this.speedBoost > 0 ? 1.35 : 1);
     const speed = follow * (this.skin.speed || 1);
     let tx = this.pointer.active ? this.pointer.x : this.player.x;
     let ty = this.pointer.active ? this.pointer.y : this.player.y;
@@ -529,18 +551,24 @@ export class Game {
       this.drone.y += (dy - this.drone.y) * Math.min(1, dt * 10);
       this.droneCd -= dt;
       if (this.droneCd <= 0) {
-        this.droneCd = 0.62;
+        const sam = this.droneLevel || 0;
+        this.droneCd = Math.max(0.32, 0.62 - sam * 0.08);
         const target = this.nearestEnemy(this.drone.x, this.drone.y);
         const ang = target ? Math.atan2(target.y - this.drone.y, target.x - this.drone.x) : -Math.PI / 2;
-        this.missiles.push({
-          x: this.drone.x,
-          y: this.drone.y,
-          vx: Math.cos(ang) * 160,
-          vy: Math.sin(ang) * 160,
-          life: 2.6,
-          damage: 0.5,
-          trail: [],
-        });
+        const shots = sam >= 2 ? 2 : 1;
+        for (let i = 0; i < shots; i += 1) {
+          const spread = shots === 1 ? 0 : (i === 0 ? -0.18 : 0.18);
+          this.missiles.push({
+            x: this.drone.x,
+            y: this.drone.y,
+            vx: Math.cos(ang + spread) * 160,
+            vy: Math.sin(ang + spread) * 160,
+            life: 2.6,
+            damage: sam >= 3 ? 0.85 : 0.5,
+            homing: 4.2 + sam * 0.6,
+            trail: [],
+          });
+        }
       }
     }
 
@@ -576,8 +604,11 @@ export class Game {
       enemy.flash = Math.max(0, enemy.flash - dt);
       const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
       if (enemy.y < enemy.holdY) enemy.y += fall * dt;
-      if (enemy.type === 'weaver' || enemy.type === 'skitter' || enemy.type === 'dart') {
+      if (enemy.type === 'weaver' || enemy.type === 'skitter' || enemy.type === 'dart' || enemy.type === 'wasp' || enemy.type === 'viper') {
         enemy.x += Math.sin(enemy.phase) * 70 * dt;
+      }
+      if (enemy.type === 'razor' || enemy.type === 'talon') {
+        enemy.x += Math.sin(enemy.phase * 1.8) * 90 * dt;
       }
       if (enemy.r > 30) {
         const half = 64 * (enemy.scale || 1);
@@ -609,8 +640,9 @@ export class Game {
         const dx = target.x - m.x;
         const dy = target.y - m.y;
         const len = Math.hypot(dx, dy) || 1;
-        m.vx += ((dx / len) * 260 - m.vx) * Math.min(1, dt * 4.2);
-        m.vy += ((dy / len) * 260 - m.vy) * Math.min(1, dt * 4.2);
+        const turn = m.homing || 4.2;
+        m.vx += ((dx / len) * 260 - m.vx) * Math.min(1, dt * turn);
+        m.vy += ((dy / len) * 260 - m.vy) * Math.min(1, dt * turn);
       }
       m.x += m.vx * dt;
       m.y += m.vy * dt;

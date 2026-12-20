@@ -79,14 +79,15 @@ function refreshDroneButton() {
   const canBuy = save.points >= DRONE_COST;
   btn.disabled = !canBuy && !droneArmed;
   btn.classList.toggle('armed', droneArmed);
+  const sam = save.abilities.sam || 0;
   btn.textContent = droneArmed
-    ? 'Drone attached for this round'
+    ? `SAM drone Lv ${sam} attached`
     : canBuy
-      ? `Attach drone · ${DRONE_COST} pts`
-      : `Need ${DRONE_COST} pts for drone`;
+      ? `Attach SAM drone Lv ${sam} · ${DRONE_COST} pts`
+      : `Need ${DRONE_COST} pts for SAM drone`;
   $('drone-status').textContent = droneArmed
-    ? 'Wing drone ready. Shots are lighter and home toward enemies.'
-    : 'Optional. Costs points each round. Shots deal less damage and home like missiles.';
+    ? `SAM drone level ${sam} ready. Upgrade it in the Hangar.`
+    : 'Optional each round. Upgrade SAM drone in the Hangar for faster fire, twin missiles, and heavier hits.';
 }
 
 function refreshStats() {
@@ -381,6 +382,7 @@ game = new Game($('view'), {
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
     $('hud-drone').classList.toggle('hidden', !state.drone);
+    $('hud-drone').textContent = state.drone ? `SAM Lv ${state.droneLevel || 0}` : 'Drone';
     $('move-hint').classList.toggle('hidden', !state.hint);
   },
   onWave(label) {
