@@ -4,7 +4,6 @@ import { Game } from './game.js';
 import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
 import {
   ABILITIES,
-  DRONE_COST,
   SKINS,
   abilityCost,
   formatTokens,
@@ -34,7 +33,6 @@ const ui = {
 
 let pendingLevel = 1;
 let lastLevel = 1;
-let droneArmed = false;
 let game;
 let previewTick = 0;
 
@@ -74,22 +72,6 @@ function drawMenuShip() {
   drawFighter(ctx, save.selectedSkin, 44, 48, 1.45);
 }
 
-function refreshDroneButton() {
-  const btn = $('btn-drone');
-  const canBuy = save.points >= DRONE_COST;
-  btn.disabled = !canBuy && !droneArmed;
-  btn.classList.toggle('armed', droneArmed);
-  const sam = save.abilities.sam || 0;
-  btn.textContent = droneArmed
-    ? `SAM drone Lv ${sam} attached`
-    : canBuy
-      ? `Attach SAM drone Lv ${sam} · ${DRONE_COST} pts`
-      : `Need ${DRONE_COST} pts for SAM drone`;
-  $('drone-status').textContent = droneArmed
-    ? `SAM drone level ${sam} ready. Upgrade it in the Hangar.`
-    : 'Optional each round. Upgrade SAM drone in the Hangar for faster fire, twin missiles, and heavier hits.';
-}
-
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
   $('stat-points').textContent = `${save.points} pts`;
@@ -113,7 +95,6 @@ function refreshStats() {
     $('btn-wallet').textContent = 'Linked';
   }
   drawMenuShip();
-  refreshDroneButton();
 }
 
 function applySettings() {
@@ -233,32 +214,20 @@ function askStart(level) {
     return;
   }
   pendingLevel = level;
-  droneArmed = false;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Start level ${level}`;
   $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth about ${formatTokens(cfg.giftBudget)} in total, dropped across the fight. Test only. No real money is charged.`;
-  refreshDroneButton();
   ui.confirm.classList.remove('hidden');
 }
 
 function startLevel(level) {
-  if (droneArmed) {
-    if (save.points < DRONE_COST) {
-      toast('Not enough points to attach the drone.');
-      droneArmed = false;
-      refreshDroneButton();
-      return;
-    }
-    save.points -= DRONE_COST;
-  }
   save.testBalance = Number((save.testBalance - ENTRY_COST).toFixed(2));
   persist();
   refreshStats();
   lastLevel = level;
   show('play');
   $('btn-pause').textContent = '❚❚';
-  game.startLevel(level, JSON.parse(JSON.stringify(save)), { drone: droneArmed });
-  droneArmed = false;
+  game.startLevel(level, JSON.parse(JSON.stringify(save)));
 }
 
 function toggleSound() {
@@ -332,19 +301,7 @@ function bind() {
     refreshStats();
     toast('Wallet connected. No transaction was sent.');
   });
-  $('btn-drone').addEventListener('click', () => {
-    if (droneArmed) {
-      droneArmed = false;
-    } else if (save.points >= DRONE_COST) {
-      droneArmed = true;
-    } else {
-      toast(`Need ${DRONE_COST} points to attach the drone.`);
-    }
-    sfx.ui();
-    refreshDroneButton();
-  });
   $('btn-confirm-no').addEventListener('click', () => {
-    droneArmed = false;
     ui.confirm.classList.add('hidden');
   });
   $('btn-confirm-yes').addEventListener('click', () => {
@@ -381,8 +338,14 @@ game = new Game($('view'), {
     $('hud-hp').textContent = `${Math.max(0, state.hp)}/${state.maxHp}`;
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
-    $('hud-drone').classList.toggle('hidden', !state.drone);
-    $('hud-drone').textContent = state.drone ? `SAM Lv ${state.droneLevel || 0}` : 'Drone';
+    $('hud-drone').textContent = `2 drones · SAM Lv ${state.droneLevel || 0}`;
+    const bossOn = Boolean(state.bossMax);
+    $('hud-boss').classList.toggle('hidden', !bossOn);
+    if (bossOn) {
+      $('hud-boss-name').textContent = state.bossName || 'Boss';
+      $('hud-boss-fill').style.width = `${Math.round((state.bossHp / state.bossMax) * 100)}%`;
+      $('hud-boss-hp').textContent = `${state.bossHp}/${state.bossMax}`;
+    }
     $('move-hint').classList.toggle('hidden', !state.hint);
   },
   onWave(label) {

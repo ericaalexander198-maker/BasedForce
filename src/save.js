@@ -89,8 +89,6 @@ export function abilityCost(level) {
   return 60 + level * 40;
 }
 
-export const DRONE_COST = 40;
-
 export function formatTokens(value) {
   return `${Number(value).toFixed(2)} test tokens`;
 }

@@ -71,7 +71,7 @@
             <h2>Hangar</h2>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend points on fighter skins, abilities, and SAM drone levels. Attach the drone for 40 points when a round starts.</p>
+          <p class="muted">Spend points on fighter skins, abilities, and SAM drone levels. Two SAM drones always fly beside your fighter.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -123,7 +123,12 @@
             <span class="gift-star">★</span>
           </div>
         </div>
-        <div id="hud-drone" class="hud-drone hidden">Drone</div>
+        <div id="hud-drone" class="hud-drone">2 drones</div>
+        <div id="hud-boss" class="hud-boss hidden">
+          <span id="hud-boss-name">Boss</span>
+          <div class="boss-bar"><i id="hud-boss-fill"></i></div>
+          <span id="hud-boss-hp">0/0</span>
+        </div>
         <div class="health-wrap">
           <span>Hull</span>
           <div class="health-bar"><i id="hud-hp-fill"></i></div>
@@ -159,8 +164,7 @@
         <div class="panel">
           <h2 id="confirm-title">Start level</h2>
           <p id="confirm-body"></p>
-          <button id="btn-drone" class="drone-btn">Attach SAM drone · 40 pts</button>
-          <p id="drone-status" class="muted">SAM drone shots deal lighter damage and home toward enemies. Upgrade it in the Hangar.</p>
+          <p class="muted">Two SAM drones fly with you for free. Upgrade them in the Hangar.</p>
           <div class="row">
             <button id="btn-confirm-yes" class="primary">Start</button>
             <button id="btn-confirm-no">Cancel</button>

@@ -795,14 +795,15 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
   }
 }
 
-export function drawMissile(ctx, x, y, angle, trail = []) {
+export function drawMissile(ctx, x, y, angle, trail = [], color = '#e8fbff') {
   if (trail.length > 1) {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (let i = 1; i < trail.length; i += 1) {
       const a = i / trail.length;
-      ctx.strokeStyle = `rgba(122, 244, 255, ${0.15 + a * 0.7})`;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.15 + a * 0.7;
       ctx.lineWidth = 1.5 + a * 2.4;
       ctx.beginPath();
       ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
@@ -814,9 +815,9 @@ export function drawMissile(ctx, x, y, angle, trail = []) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.shadowColor = '#7af4ff';
+  ctx.shadowColor = color;
   ctx.shadowBlur = 10;
-  ctx.fillStyle = '#e8fbff';
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(0, -12);
   ctx.lineTo(4.2, 2);

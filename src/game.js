@@ -1,4 +1,17 @@
 import { drawBullet, drawEnemy, drawFighter, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
+
+const SAM_COLORS = {
+  wasp: '#ffe14a',
+  cobra: '#7dff6a',
+  rook: '#9aa7ff',
+  talon: '#ff9a4a',
+  warden: '#6ad0ff',
+  tempest: '#5ce1ff',
+  queen: '#e0a0ff',
+  dread: '#ff8a3a',
+  omen: '#ff6b9a',
+  apex: '#f4f7ff',
+};
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget } from './levels.js';
 import { skinById } from './save.js';
 
@@ -49,6 +62,8 @@ export class Game {
     this.pBullets = [];
     this.eBullets = [];
     this.missiles = [];
+    this.eMissiles = [];
+    this.drones = [];
     this.gifts = [];
     this.powerups = [];
     this.hazards = [];
@@ -144,6 +159,7 @@ export class Game {
     this.pBullets = [];
     this.eBullets = [];
     this.missiles = [];
+    this.eMissiles = [];
     this.gifts = [];
     this.powerups = [];
     this.particles = [];
@@ -166,13 +182,23 @@ export class Game {
     this.pierce = 0;
     this.overdrive = 0;
     this.magnetBoost = 0;
-    this.droneLevel = run.drone ? Math.max(0, save.abilities.sam || 0) : 0;
-    this.drone = run.drone ? { x: this.player.x + 22, y: this.player.y - 4, level: this.droneLevel } : null;
+    this.droneLevel = Math.max(0, save.abilities.sam || 0);
+    this.drones = [
+      { side: -1, x: this.player.x - 34, y: this.player.y - 4 },
+      { side: 1, x: this.player.x + 34, y: this.player.y - 4 },
+    ];
+    this.drone = this.drones[1];
     this.bossType = null;
     this.bossChoices = bossesForLevel(this.level).map((boss) => boss.id);
     this.playing = true;
     this.hooks.onHud(this.hud());
     this.hooks.onWave(`LEVEL ${this.level}`);
+  }
+
+  bossHud() {
+    const boss = (this.enemies || []).find((enemy) => isBossType(enemy.type) && enemy.hp > 0);
+    if (!boss) return { hp: 0, max: 0, name: '' };
+    return { hp: Math.max(0, Math.ceil(boss.hp)), max: boss.maxHp, name: bossById(boss.type).name };
   }
 
   hud() {
@@ -189,8 +215,12 @@ export class Game {
       score: this.score || 0,
       fps: this.fps,
       hint: this.hint > 0,
-      drone: Boolean(this.drone),
+      drone: true,
+      droneCount: (this.drones || []).length,
       droneLevel: this.droneLevel || 0,
+      bossHp: this.bossHud().hp,
+      bossMax: this.bossHud().max,
+      bossName: this.bossHud().name,
       bossType: this.bossType,
       bossChoices: this.bossChoices || [],
       bossCap: this.level ? bossPowerCap(this.level) : 0,
@@ -247,13 +277,13 @@ export class Game {
     const artW = 128;
     const artH = 98;
     if (this.w < 700) {
-      const maxW = this.w * 0.74;
-      const band = Math.max(150, this.h * 0.4 - this.hudSafeTop());
-      return Math.max(1.7, Math.min(maxW / artW, band / artH, 2.6));
+      const maxW = this.w * 0.58;
+      const band = Math.max(130, this.h * 0.32 - this.hudSafeTop());
+      return Math.max(1.35, Math.min(maxW / artW, band / artH, 2.05));
     }
-    const maxW = Math.min(this.w * 0.36, 460);
-    const band = Math.max(180, this.h * 0.5 - this.hudSafeTop());
-    return Math.max(2.2, Math.min(maxW / artW, band / artH, 3.6));
+    const maxW = Math.min(this.w * 0.28, 360);
+    const band = Math.max(150, this.h * 0.4 - this.hudSafeTop());
+    return Math.max(1.7, Math.min(maxW / artW, band / artH, 2.8));
   }
 
   enemyHitR(enemy) {
@@ -265,7 +295,8 @@ export class Game {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
     let bottom = 12;
-    hud.querySelectorAll('.hud-bar, .hud-bar > *').forEach((el) => {
+    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone').forEach((el) => {
+      if (el.classList.contains('hidden')) return;
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
     return bottom + 16;
@@ -274,7 +305,7 @@ export class Game {
   spawnEnemy(type, x, y) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
-    const base = boss ? bossById(type).hp : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
+    const base = boss ? Math.round(bossById(type).hp * 3.4) : Math.round((art.r > 22 ? 10 : art.r > 18 ? 6 : 3) * 2.8);
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
@@ -377,6 +408,21 @@ export class Game {
         this.pushEnemyShot(enemy, shot.vx, shot.vy, false);
       }
     });
+    const samColor = SAM_COLORS[enemy.type];
+    if (samColor && this.player) {
+      const dx = this.player.x - enemy.x;
+      const dy = this.player.y - enemy.y;
+      const len = Math.hypot(dx, dy) || 1;
+      this.eMissiles.push({
+        x: enemy.x,
+        y: enemy.y + 10,
+        vx: (dx / len) * 90,
+        vy: (dy / len) * 90,
+        life: 3.2,
+        color: samColor,
+        trail: [],
+      });
+    }
   }
 
   dropLoot(enemy) {
@@ -427,11 +473,13 @@ export class Game {
     this.pBullets = [];
     this.eBullets = [];
     this.missiles = [];
+    this.eMissiles = [];
     this.gifts = [];
     this.powerups = [];
     this.hazards = [];
     this.player = null;
     this.drone = null;
+    this.drones = [];
     this.hooks.onSfx(won ? 'win' : 'lose');
     this.hooks.onEnd({
       won,
@@ -543,24 +591,28 @@ export class Game {
     this.player.x += (tx - this.player.x) * Math.min(1, dt * speed);
     this.player.y += (ty - this.player.y) * Math.min(1, dt * speed);
 
-    if (this.drone) {
-      const bob = Math.sin(this.levelTime * 4) * 3;
-      const dx = this.player.x + 36 * this.fighterScale();
-      const dy = this.player.y - 10 + bob;
-      this.drone.x += (dx - this.drone.x) * Math.min(1, dt * 10);
-      this.drone.y += (dy - this.drone.y) * Math.min(1, dt * 10);
-      this.droneCd -= dt;
-      if (this.droneCd <= 0) {
-        const sam = this.droneLevel || 0;
-        this.droneCd = Math.max(0.32, 0.62 - sam * 0.08);
-        const target = this.nearestEnemy(this.drone.x, this.drone.y);
-        const ang = target ? Math.atan2(target.y - this.drone.y, target.x - this.drone.x) : -Math.PI / 2;
+    const sam = this.droneLevel || 0;
+    const gap = 32 * this.fighterScale();
+    (this.drones || []).forEach((drone, index) => {
+      const bob = Math.sin(this.levelTime * 4 + index) * 3;
+      const dx = this.player.x + drone.side * gap;
+      const dy = this.player.y - 8 + bob;
+      drone.x += (dx - drone.x) * Math.min(1, dt * 12);
+      drone.y += (dy - drone.y) * Math.min(1, dt * 12);
+    });
+    this.drone = this.drones?.[1] || null;
+    this.droneCd -= dt;
+    if (this.drones?.length && this.droneCd <= 0) {
+      this.droneCd = Math.max(0.32, 0.62 - sam * 0.08);
+      this.drones.forEach((drone) => {
+        const target = this.nearestEnemy(drone.x, drone.y);
+        const ang = target ? Math.atan2(target.y - drone.y, target.x - drone.x) : -Math.PI / 2;
         const shots = sam >= 2 ? 2 : 1;
         for (let i = 0; i < shots; i += 1) {
           const spread = shots === 1 ? 0 : (i === 0 ? -0.18 : 0.18);
           this.missiles.push({
-            x: this.drone.x,
-            y: this.drone.y,
+            x: drone.x,
+            y: drone.y,
             vx: Math.cos(ang + spread) * 160,
             vy: Math.sin(ang + spread) * 160,
             life: 2.6,
@@ -569,7 +621,7 @@ export class Game {
             trail: [],
           });
         }
-      }
+      });
     }
 
     const rapid = (this.save.abilities.rapid || 0) + (this.rapidBoost > 0 ? 2 : 0);
@@ -649,6 +701,22 @@ export class Game {
       m.trail = m.trail || [];
       m.trail.push({ x: m.x, y: m.y });
       if (m.trail.length > 12) m.trail.shift();
+      if (m.life <= 0) m.dead = true;
+    });
+    this.eMissiles.forEach((m) => {
+      m.life -= dt;
+      if (this.player) {
+        const dx = this.player.x - m.x;
+        const dy = this.player.y - m.y;
+        const len = Math.hypot(dx, dy) || 1;
+        m.vx += ((dx / len) * 180 - m.vx) * Math.min(1, dt * 2.4);
+        m.vy += ((dy / len) * 180 - m.vy) * Math.min(1, dt * 2.4);
+      }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.trail = m.trail || [];
+      m.trail.push({ x: m.x, y: m.y });
+      if (m.trail.length > 10) m.trail.shift();
       if (m.life <= 0) m.dead = true;
     });
 
@@ -733,10 +801,12 @@ export class Game {
       if (p.kind === 'nova') {
         this.enemies.forEach((enemy) => { enemy.hp -= 2; });
         this.eBullets = [];
+        this.eMissiles = [];
       }
       if (p.kind === 'bomb') {
         this.enemies.forEach((enemy) => { enemy.hp -= 4; });
         this.eBullets = [];
+        this.eMissiles = [];
       }
       this.burst(p.x, p.y, '#3de0ff', 10);
       this.floaters.push({
@@ -755,6 +825,13 @@ export class Game {
       if (!this.player || this.ended) return;
       if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < this.player.r + 6) {
         b.dead = true;
+        this.hitPlayer();
+      }
+    });
+    this.eMissiles.forEach((m) => {
+      if (!this.player || this.ended) return;
+      if (Math.hypot(m.x - this.player.x, m.y - this.player.y) < this.player.r + 8) {
+        m.dead = true;
         this.hitPlayer();
       }
     });
@@ -777,6 +854,7 @@ export class Game {
     this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
     this.eBullets = this.eBullets.filter((b) => !b.dead && b.y < this.h + 20 && b.y > -30 && b.x > -30 && b.x < this.w + 30);
     this.missiles = this.missiles.filter((m) => !m.dead && m.y > -30 && m.y < this.h + 30 && m.x > -30 && m.x < this.w + 30);
+    this.eMissiles = this.eMissiles.filter((m) => !m.dead && m.y > -40 && m.y < this.h + 40 && m.x > -40 && m.x < this.w + 40);
 
     if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
       if (this.bossSpawned) {
@@ -854,13 +932,14 @@ export class Game {
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, this.overdrive > 0 ? '#ffe08a' : '#b8ffff', false));
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2));
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
+    this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
       if (!blink) {
         drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, this.fighterScale(), false, false);
-        if (this.drone) {
+        (this.drones || []).forEach((drone) => {
           ctx.save();
-          ctx.translate(this.drone.x, this.drone.y);
+          ctx.translate(drone.x, drone.y);
           ctx.scale(this.fighterScale() * 0.42, this.fighterScale() * 0.42);
           ctx.shadowColor = '#7af0ff';
           ctx.shadowBlur = 10;
@@ -881,7 +960,7 @@ export class Game {
           ctx.fillStyle = '#ffb15a';
           ctx.fillRect(-1.4, 5, 2.8, 5);
           ctx.restore();
-        }
+        });
       }
       if (this.shield > 0) {
         ctx.strokeStyle = 'rgba(109,255,176,0.8)';
