@@ -1,6 +1,6 @@
+import { drawFighter, drawSkinIcon } from './art.js';
 import { Sfx } from './audio.js';
 import { Game } from './game.js';
-import { HangarPreview } from './hangar.js';
 import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
 import {
   ABILITIES,
@@ -8,6 +8,7 @@ import {
   abilityCost,
   formatTokens,
   loadSave,
+  skinById,
   todayKey,
   writeSave,
 } from './save.js';
@@ -22,6 +23,7 @@ const ui = {
   menu: $('menu'),
   levels: $('levels'),
   hangar: $('hangar'),
+  options: $('options'),
   hud: $('hud'),
   result: $('result'),
   confirm: $('confirm'),
@@ -31,7 +33,7 @@ const ui = {
 let pendingLevel = 1;
 let lastLevel = 1;
 let game;
-const hangarPreview = new HangarPreview($('hangar-preview'));
+let previewTick = 0;
 
 function persist() { writeSave(save); }
 
@@ -54,16 +56,20 @@ function show(name) {
     ui.menu.classList.add('hidden');
     ui.levels.classList.add('hidden');
     ui.hangar.classList.add('hidden');
+    ui.options.classList.add('hidden');
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
   }
-  hangarPreview.setActive(name === 'hangar');
 }
 
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
   $('stat-points').textContent = `${save.points} pts`;
-  $('btn-sound').textContent = `Sound: ${save.sound ? 'on' : 'off'}`;
+  $('btn-sound').textContent = save.sound ? 'On' : 'Off';
+  $('btn-shake').textContent = save.settings.shake ? 'On' : 'Off';
+  $('btn-fps').textContent = save.settings.showFps ? 'On' : 'Off';
+  $('opt-graphics').value = save.settings.graphics;
+  $('opt-difficulty').value = save.settings.difficulty;
   const checked = save.lastCheckIn === todayKey();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
@@ -74,6 +80,13 @@ function refreshStats() {
     $('wallet-status').textContent = `Wallet connected: ${shortAddress(save.wallet)}. Play still uses the local test balance.`;
     $('btn-wallet').textContent = 'Wallet connected';
   }
+}
+
+function applySettings() {
+  sfx.setEnabled(save.sound);
+  game.setSettings(save.settings);
+  persist();
+  refreshStats();
 }
 
 function renderLevels() {
@@ -91,18 +104,37 @@ function renderLevels() {
   }
 }
 
+function drawHangarPreview() {
+  const canvas = $('hangar-preview');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth || 320;
+  const h = canvas.clientHeight || 180;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const bob = Math.sin(previewTick) * 4;
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + bob, 2.1);
+}
+
 function renderHangar() {
-  const equipped = SKINS.find((skin) => skin.id === save.selectedSkin) || SKINS[0];
-  hangarPreview.setSkin(equipped.id);
-  hangarPreview.setActive(true);
+  const equipped = skinById(save.selectedSkin);
   $('hangar-skin-name').textContent = `Equipped: ${equipped.name}`;
+  drawHangarPreview();
   const skins = $('skin-list');
   skins.innerHTML = '';
   SKINS.forEach((skin) => {
     const owned = save.unlockedSkins.includes(skin.id);
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = `<div><strong>${skin.name}</strong><small>${skin.blurb}</small></div>`;
+    const swatch = document.createElement('canvas');
+    swatch.className = 'swatch';
+    swatch.width = 44;
+    swatch.height = 44;
+    drawSkinIcon(swatch, skin.id);
+    const info = document.createElement('div');
+    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
     const btn = document.createElement('button');
     if (!owned) {
       btn.textContent = `Unlock ${skin.cost} pts`;
@@ -128,7 +160,7 @@ function renderHangar() {
         renderHangar();
       });
     }
-    card.appendChild(btn);
+    card.append(swatch, info, btn);
     skins.appendChild(card);
   });
 
@@ -180,32 +212,8 @@ function startLevel(level) {
   refreshStats();
   lastLevel = level;
   show('play');
+  $('btn-pause').textContent = 'Pause';
   game.startLevel(level, JSON.parse(JSON.stringify(save)));
-}
-
-function projectFloater(text, pos) {
-  const lifted = pos.clone();
-  lifted.y += 1.4;
-  lifted.z -= 0.8;
-  const v = lifted.project(game.camera);
-  const el = document.createElement('div');
-  el.className = 'floater';
-  el.textContent = text;
-  let left = (v.x * 0.5 + 0.5) * 100;
-  let top = (-v.y * 0.5 + 0.5) * 100 - 6;
-  if (game.player) {
-    const p = game.player.position.clone().project(game.camera);
-    const px = (p.x * 0.5 + 0.5) * 100;
-    const py = (-p.y * 0.5 + 0.5) * 100;
-    if (Math.hypot(left - px, top - py) < 10) {
-      top = py - 14;
-      left = px + (left >= px ? 8 : -8);
-    }
-  }
-  el.style.left = `${Math.max(12, Math.min(88, left))}%`;
-  el.style.top = `${Math.max(14, Math.min(72, top))}%`;
-  $('floaters').appendChild(el);
-  setTimeout(() => el.remove(), 900);
 }
 
 function bind() {
@@ -223,25 +231,32 @@ function bind() {
     refreshStats();
     toast('Checked in. +5.00 test tokens added to the local test balance.');
   });
-
-  $('btn-play').addEventListener('click', () => {
-    sfx.ui();
-    renderLevels();
-    show('levels');
-  });
-  $('btn-hangar').addEventListener('click', () => {
-    sfx.ui();
-    renderHangar();
-    show('hangar');
-  });
+  $('btn-play').addEventListener('click', () => { sfx.ui(); renderLevels(); show('levels'); });
+  $('btn-hangar').addEventListener('click', () => { sfx.ui(); renderHangar(); show('hangar'); });
+  $('btn-options').addEventListener('click', () => { sfx.ui(); refreshStats(); show('options'); });
   $('btn-levels-back').addEventListener('click', () => show('menu'));
   $('btn-hangar-back').addEventListener('click', () => show('menu'));
+  $('btn-options-back').addEventListener('click', () => show('menu'));
   $('btn-sound').addEventListener('click', () => {
     save.sound = !save.sound;
-    sfx.setEnabled(save.sound);
-    persist();
-    refreshStats();
+    applySettings();
     sfx.ui();
+  });
+  $('btn-shake').addEventListener('click', () => {
+    save.settings.shake = !save.settings.shake;
+    applySettings();
+  });
+  $('btn-fps').addEventListener('click', () => {
+    save.settings.showFps = !save.settings.showFps;
+    applySettings();
+  });
+  $('opt-graphics').addEventListener('change', (e) => {
+    save.settings.graphics = e.target.value;
+    applySettings();
+  });
+  $('opt-difficulty').addEventListener('change', (e) => {
+    save.settings.difficulty = e.target.value;
+    applySettings();
   });
   $('btn-wallet').addEventListener('click', async () => {
     sfx.ui();
@@ -259,6 +274,10 @@ function bind() {
   $('btn-confirm-yes').addEventListener('click', () => {
     ui.confirm.classList.add('hidden');
     startLevel(pendingLevel);
+  });
+  $('btn-pause').addEventListener('click', () => {
+    const paused = game.togglePause();
+    $('btn-pause').textContent = paused ? 'Resume' : 'Pause';
   });
   $('btn-result-menu').addEventListener('click', () => {
     game.stop();
@@ -280,18 +299,19 @@ game = new Game($('view'), {
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
     $('hud-hp').textContent = `Hull ${Math.max(0, state.hp)} / ${state.maxHp}`;
     $('hud-gifts').textContent = `Gifts ${formatTokens(state.gifts)}`;
+    $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
+    $('hud-fps').textContent = `${state.fps} FPS`;
   },
   onWave(label) {
     const banner = $('wave-banner');
     banner.textContent = label;
     banner.classList.remove('hidden');
     clearTimeout(banner._t);
-    banner._t = setTimeout(() => banner.classList.add('hidden'), 1500);
+    banner._t = setTimeout(() => banner.classList.add('hidden'), 1200);
   },
   onSfx(name) {
     if (typeof sfx[name] === 'function') sfx[name]();
   },
-  onFloater: projectFloater,
   onEnd(report) {
     const points = report.kills * 3 + (report.won ? levelConfig(report.level).pointsClear : 10);
     save.points += points;
@@ -311,12 +331,17 @@ game = new Game($('view'), {
       <li>Gift crates collected: ${formatTokens(tokens)}</li>
       <li>Test balance: ${formatTokens(save.testBalance)}</li>
     `;
-    $('btn-result-again').textContent = report.won && report.level < MAX_LEVEL ? 'Next / retry' : 'Retry';
     show('result');
   },
 });
 
 bind();
-refreshStats();
+applySettings();
 show('menu');
+setInterval(() => {
+  if (!$('hangar').classList.contains('hidden')) {
+    previewTick += 0.12;
+    drawHangarPreview();
+  }
+}, 50);
 window.__basedforce = { save, game, startLevel, askStart };

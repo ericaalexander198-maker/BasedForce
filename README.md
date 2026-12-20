@@ -1,6 +1,6 @@
 # BasedForce
 
-BasedForce is a 3D vertical shooter that runs in the browser. Drag or swipe to fly, guns fire automatically, and waves of original enemy craft come from the top of the screen.
+BasedForce is a 2D vertical shooter that runs in the browser. Drag or swipe to fly, guns fire automatically, and waves of original enemy craft come from the top of the screen.
 
 ## Run locally
 
@@ -23,9 +23,10 @@ npm run preview
 1. Use **Daily check-in** on the menu. A level cannot start until you have checked in that day.
 2. Open **Play**, pick an unlocked level (1–100), and confirm the entry.
 3. Drag with mouse or touch to move. Collect gold gift crates and power-ups.
-4. Clear every wave and the Overseer to win. Spend points in the **Hangar** on fighter skins and abilities.
+4. Clear every wave and the level boss to win. Spend points in the **Hangar** on fighter skins and abilities.
+5. Use **Options** for sound, graphics quality, difficulty, screen shake, and an FPS readout.
 
-Progress, points, skins, and the test balance are stored in the browser (`localStorage`).
+Progress, points, skins, settings, and the test balance are stored in the browser (`localStorage`).
 
 ## Test economy only
 

@@ -1,11 +1,17 @@
-const KEY = 'basedforce.save.v1';
+const KEY = 'basedforce.save.v2';
+const LEGACY = 'basedforce.save.v1';
 
 export const SKINS = [
-  { id: 'scout', name: 'Scout', cost: 0, blurb: 'Balanced starter interceptor.' },
-  { id: 'vanguard', name: 'Vanguard', cost: 180, blurb: 'Twin-engine fighter with a wider hull.' },
-  { id: 'eclipse', name: 'Eclipse', cost: 420, blurb: 'Angular stealth craft with dark plating.' },
-  { id: 'aurora', name: 'Aurora', cost: 760, blurb: 'Energy-wing striker with bright thrusters.' },
-  { id: 'titan', name: 'Titan', cost: 1200, blurb: 'Heavy gunship built to soak fire.' },
+  { id: 'scout', name: 'Scout', cost: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
+  { id: 'vanguard', name: 'Vanguard', cost: 160, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
+  { id: 'eclipse', name: 'Eclipse', cost: 280, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
+  { id: 'aurora', name: 'Aurora', cost: 420, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
+  { id: 'titan', name: 'Titan', cost: 600, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
+  { id: 'nova', name: 'Nova', cost: 780, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
+  { id: 'wraith', name: 'Wraith', cost: 960, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
+  { id: 'helios', name: 'Helios', cost: 1180, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
+  { id: 'bastion', name: 'Bastion', cost: 1400, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
+  { id: 'comet', name: 'Comet', cost: 1680, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
 ];
 
 export const ABILITIES = [
@@ -14,6 +20,8 @@ export const ABILITIES = [
   { id: 'aegis', name: 'Aegis shield', max: 3, blurb: 'Starts each level with shield hits.' },
   { id: 'magnet', name: 'Crate magnet', max: 3, blurb: 'Pulls gift crates toward your fighter.' },
   { id: 'hull', name: 'Reinforced hull', max: 4, blurb: 'Adds maximum hull points.' },
+  { id: 'afterburn', name: 'Afterburn', max: 3, blurb: 'Makes the fighter follow your drag faster.' },
+  { id: 'repair', name: 'Field repair', max: 2, blurb: 'Restores hull once or twice each level.' },
 ];
 
 export function todayKey(date = new Date()) {
@@ -25,7 +33,7 @@ export function todayKey(date = new Date()) {
 
 function defaults() {
   return {
-    version: 1,
+    version: 2,
     testBalance: 50,
     points: 0,
     highestCleared: 0,
@@ -33,18 +41,38 @@ function defaults() {
     checkInStreak: 0,
     selectedSkin: 'scout',
     unlockedSkins: ['scout'],
-    abilities: { spread: 0, rapid: 0, aegis: 0, magnet: 0, hull: 0 },
+    abilities: { spread: 0, rapid: 0, aegis: 0, magnet: 0, hull: 0, afterburn: 0, repair: 0 },
     sound: true,
     wallet: null,
+    settings: {
+      graphics: 'medium',
+      difficulty: 'standard',
+      shake: true,
+      showFps: false,
+    },
+  };
+}
+
+function migrate(raw) {
+  const base = defaults();
+  return {
+    ...base,
+    ...raw,
+    version: 2,
+    unlockedSkins: Array.isArray(raw.unlockedSkins) ? raw.unlockedSkins : ['scout'],
+    abilities: { ...base.abilities, ...(raw.abilities || {}) },
+    settings: { ...base.settings, ...(raw.settings || {}) },
+    sound: raw.sound !== false,
   };
 }
 
 export function loadSave() {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return defaults();
-    const parsed = JSON.parse(raw);
-    return { ...defaults(), ...parsed, abilities: { ...defaults().abilities, ...(parsed.abilities || {}) } };
+    const current = localStorage.getItem(KEY);
+    if (current) return migrate(JSON.parse(current));
+    const legacy = localStorage.getItem(LEGACY);
+    if (legacy) return migrate(JSON.parse(legacy));
+    return defaults();
   } catch {
     return defaults();
   }
@@ -60,4 +88,8 @@ export function abilityCost(level) {
 
 export function formatTokens(value) {
   return `${Number(value).toFixed(2)} test tokens`;
+}
+
+export function skinById(id) {
+  return SKINS.find((skin) => skin.id === id) || SKINS[0];
 }
