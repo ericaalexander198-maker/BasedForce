@@ -25,21 +25,55 @@ export function levelConfig(level) {
 }
 
 export function enemyPoolForLevel(level) {
-  if (level <= 6) return ['skitter', 'lance'];
-  if (level <= 14) return ['skitter', 'lance', 'dart'];
-  if (level <= 24) return ['skitter', 'lance', 'dart', 'weaver'];
-  if (level <= 36) return ['lance', 'dart', 'weaver', 'spiral', 'mine'];
-  if (level <= 50) return ['weaver', 'spiral', 'mine', 'bulwark', 'prism'];
-  if (level <= 68) return ['spiral', 'bulwark', 'prism', 'hexwing', 'howler'];
-  if (level <= 84) return ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel'];
-  return ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine'];
+  if (level <= 6) return ['skitter', 'lance', 'razor'];
+  if (level <= 14) return ['skitter', 'lance', 'dart', 'razor', 'wasp'];
+  if (level <= 24) return ['skitter', 'lance', 'dart', 'weaver', 'wasp', 'viper'];
+  if (level <= 36) return ['lance', 'dart', 'weaver', 'spiral', 'mine', 'viper', 'talon'];
+  if (level <= 50) return ['weaver', 'spiral', 'mine', 'bulwark', 'prism', 'talon', 'cobra'];
+  if (level <= 68) return ['spiral', 'bulwark', 'prism', 'hexwing', 'howler', 'cobra', 'rook'];
+  if (level <= 84) return ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel', 'rook', 'talon'];
+  return ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine', 'cobra', 'viper', 'rook'];
+}
+
+export const BOSSES = [
+  { id: 'overseer', name: 'Overseer', power: 1, hp: 36 },
+  { id: 'warden', name: 'Warden', power: 2, hp: 40 },
+  { id: 'hydra', name: 'Hydra', power: 3, hp: 48 },
+  { id: 'reaper', name: 'Reaper', power: 4, hp: 52 },
+  { id: 'queen', name: 'Queen', power: 5, hp: 58 },
+  { id: 'tempest', name: 'Tempest', power: 6, hp: 60 },
+  { id: 'colossus', name: 'Colossus', power: 7, hp: 64 },
+  { id: 'crown', name: 'Crown', power: 8, hp: 70 },
+  { id: 'seraph', name: 'Seraph', power: 9, hp: 74 },
+  { id: 'dread', name: 'Dreadnought', power: 10, hp: 78 },
+  { id: 'hollow', name: 'Hollow', power: 11, hp: 82 },
+  { id: 'leviathan', name: 'Leviathan', power: 12, hp: 86 },
+  { id: 'omen', name: 'Omen', power: 13, hp: 90 },
+  { id: 'tyrant', name: 'Tyrant', power: 14, hp: 96 },
+  { id: 'apex', name: 'Apex', power: 15, hp: 104 },
+];
+
+export function bossPowerCap(level) {
+  const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
+  return Math.min(15, 2 + Math.floor((L - 1) / 7));
+}
+
+export function bossesForLevel(level) {
+  const cap = bossPowerCap(level);
+  return BOSSES.filter((boss) => boss.power <= cap);
 }
 
 export function bossForLevel(level) {
-  if (level >= 75) return 'crown';
-  if (level >= 50) return 'queen';
-  if (level >= 25) return 'hydra';
-  return 'overseer';
+  const pool = bossesForLevel(level);
+  return pool[(Math.random() * pool.length) | 0];
+}
+
+export function bossById(id) {
+  return BOSSES.find((boss) => boss.id === id) || BOSSES[0];
+}
+
+export function isBossType(type) {
+  return BOSSES.some((boss) => boss.id === type);
 }
 
 export function formationSlots(count, waveIndex, width) {
