@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#050814" />
+    <meta name="theme-color" content="#071426" />
     <title>BasedForce</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23050814'/><path d='M32 8 L52 48 L32 40 L12 48 Z' fill='%233de0ff'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23071426'/><path d='M32 8 L52 48 L32 40 L12 48 Z' fill='%233de0ff'/></svg>" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -22,9 +22,9 @@
 
       <section id="menu" class="screen">
         <div class="panel hero">
-          <p class="eyebrow">3D vertical shooter · testing phase</p>
+          <p class="eyebrow">2D vertical shooter · testing phase</p>
           <h1>BasedForce</h1>
-          <p class="lead">Drag to fly. Guns fire on their own. Clear waves, collect gift crates, and upgrade your fighter.</p>
+          <p class="lead">Drag to fly. Guns fire on their own. Clear waves, collect gift crates, and unlock new fighters.</p>
           <p class="test-banner">Test economy only. Tokens and the 5-cent entry are simulated locally. No real money is charged.</p>
           <div class="row">
             <button id="btn-checkin" class="primary">Daily check-in</button>
@@ -32,8 +32,8 @@
           </div>
           <div class="row">
             <button id="btn-hangar">Hangar</button>
+            <button id="btn-options">Options</button>
             <button id="btn-wallet">Connect wallet</button>
-            <button id="btn-sound">Sound: on</button>
           </div>
           <p id="wallet-status" class="muted">Wallet optional. Play works without a funded wallet.</p>
           <p id="checkin-status" class="muted">Check in today before starting a level.</p>
@@ -46,7 +46,7 @@
             <h2>Select level</h2>
             <button id="btn-levels-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Each start costs 5.00 test tokens. Higher levels send denser waves and heavier fire.</p>
+          <p class="muted">Each start costs 5.00 test tokens. Higher levels send denser waves, new enemies, and later bosses.</p>
           <div id="level-grid" class="level-grid"></div>
         </div>
       </section>
@@ -57,7 +57,7 @@
             <h2>Hangar</h2>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend points from play to unlock skins and upgrade abilities.</p>
+          <p class="muted">Spend points on fighter skins and abilities. Each skin has a small handling or hull bonus.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -66,6 +66,33 @@
           <div id="skin-list" class="card-list"></div>
           <h3>Abilities</h3>
           <div id="ability-list" class="card-list"></div>
+        </div>
+      </section>
+
+      <section id="options" class="screen hidden">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Options</h2>
+            <button id="btn-options-back" class="ghost">Back</button>
+          </div>
+          <label class="opt">Sound <button id="btn-sound">On</button></label>
+          <label class="opt">Graphics
+            <select id="opt-graphics">
+              <option value="low">Low — smoother on weak devices</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <label class="opt">Difficulty
+            <select id="opt-difficulty">
+              <option value="relaxed">Relaxed</option>
+              <option value="standard">Standard</option>
+              <option value="fierce">Fierce</option>
+            </select>
+          </label>
+          <label class="opt">Screen shake <button id="btn-shake">On</button></label>
+          <label class="opt">Show FPS <button id="btn-fps">Off</button></label>
+          <p class="muted">Low graphics reduces stars, particles, and pixel density. Difficulty changes enemy toughness and fire rate.</p>
         </div>
       </section>
 
@@ -78,10 +105,11 @@
           <div class="hud-right">
             <div id="hud-hp">Hull 5 / 5</div>
             <div id="hud-gifts">Gifts 0.00 test tokens</div>
+            <div id="hud-fps" class="muted hidden"></div>
           </div>
         </div>
+        <button id="btn-pause" class="pause-btn">Pause</button>
         <div id="wave-banner" class="wave-banner hidden">WAVE 1</div>
-        <div id="floaters"></div>
       </section>
 
       <section id="result" class="screen hidden">

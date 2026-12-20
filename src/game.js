@@ -1,405 +1,238 @@
-import * as THREE from 'three';
-import { Effects } from './effects.js';
-import { createBullet, createEnemy, createFighter, createGift, createPowerup, enemySpec, pulseFlames } from './ships.js';
-import { enemyPoolForLevel, formationSlots, levelConfig, splitGiftBudget } from './levels.js';
-
-const BOUNDS = { x: 6.4, zMin: -0.4, zMax: 5.6 };
+import { drawBullet, drawEnemy, drawFighter, drawGift, drawPowerup, ENEMY_ART } from './art.js';
+import { bossForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, levelConfig, splitGiftBudget } from './levels.js';
+import { skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
-function makeGlowTexture(inner, outer) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  const glow = ctx.createRadialGradient(32, 32, 0, 32, 32, 30);
-  glow.addColorStop(0, inner);
-  glow.addColorStop(0.4, inner);
-  glow.addColorStop(1, outer);
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 64, 64);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.needsUpdate = true;
-  return texture;
-}
-
-function makeStarTexture() {
-  return makeGlowTexture('rgba(255,255,255,1)', 'rgba(190,230,255,0)');
-}
 
 export class Game {
   constructor(canvas, hooks) {
     this.canvas = canvas;
     this.hooks = hooks;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setClearColor(0x071428, 1);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.28;
-    this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x0a1a33, 0.012);
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 120);
-    this.camera.position.set(0, 15.2, 12.8);
-    this.camera.lookAt(0, 0, 0.1);
-    this.bounds = { ...BOUNDS };
-
-    this.scene.add(new THREE.HemisphereLight(0xb9dcff, 0x243044, 0.85));
-    const key = new THREE.DirectionalLight(0xfff4e0, 1.7);
-    key.position.set(8, 18, 6);
-    this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x6ad0ff, 0.85);
-    rim.position.set(-10, 8, -8);
-    this.scene.add(rim);
-    const fill = new THREE.PointLight(0x3de0ff, 10, 32);
-    fill.position.set(0, 7, 5);
-    this.scene.add(fill);
-
-    this.clock = new THREE.Clock();
+    this.ctx = canvas.getContext('2d', { alpha: false });
     this.playing = false;
-    this.pointer = { active: false, x: 0, z: 4.6 };
-    this.raycaster = new THREE.Raycaster();
-    this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    this.ndc = new THREE.Vector2();
-    this.tmp = new THREE.Vector3();
-
-    this.player = null;
+    this.paused = false;
+    this.pointer = { active: false, x: 0, y: 0 };
+    this.keys = new Set();
+    this.stars = [];
+    this.particles = [];
+    this.floaters = [];
     this.enemies = [];
     this.pBullets = [];
     this.eBullets = [];
     this.gifts = [];
     this.powerups = [];
-    this.shake = 0;
-    this.fx = new Effects(this.scene);
+    this.last = performance.now();
+    this.fps = 60;
+    this.frames = 0;
+    this.fpsClock = 0;
+    this.settings = { graphics: 'medium', difficulty: 'standard', shake: true, showFps: false };
 
-    this._onResize = () => this.resize();
-    this._onPointer = (e) => this.onPointer(e);
-    window.addEventListener('resize', this._onResize);
-    canvas.addEventListener('pointerdown', this._onPointer);
-    canvas.addEventListener('pointermove', this._onPointer);
-    canvas.addEventListener('pointerup', this._onPointer);
-    canvas.addEventListener('pointercancel', this._onPointer);
-    this.keys = new Set();
+    canvas.addEventListener('pointerdown', (e) => this.onPointer(e));
+    canvas.addEventListener('pointermove', (e) => this.onPointer(e));
+    canvas.addEventListener('pointerup', () => { this.pointer.active = false; });
+    canvas.addEventListener('pointercancel', () => { this.pointer.active = false; });
     window.addEventListener('keydown', (e) => this.keys.add(e.key.toLowerCase()));
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
-
-    this.buildBackdrop();
+    window.addEventListener('resize', () => this.resize());
     this.resize();
-    this.loop();
+    this.seedStars();
+    requestAnimationFrame((t) => this.loop(t));
   }
 
-  buildBackdrop() {
-    const starGeo = new THREE.BufferGeometry();
-    const count = 900;
-    const pos = new Float32Array(count * 3);
-    for (let i = 0; i < count; i += 1) {
-      pos[i * 3] = (Math.random() - 0.5) * 80;
-      pos[i * 3 + 1] = 2 + Math.random() * 18;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 90;
-    }
-    starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const starTex = makeStarTexture();
-    this.stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
-      color: 0xe8f4ff,
-      size: 0.42,
-      map: starTex,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }));
-    this.scene.add(this.stars);
-
-    const nebulaTex = makeGlowTexture('rgba(180,140,255,0.95)', 'rgba(80,40,160,0)');
-    const nebulaColors = [0x8a5cff, 0x3d7dff, 0x2ec8c0, 0xd45cff];
-    this.nebulae = nebulaColors.map((color, i) => {
-      const cloud = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: nebulaTex,
-        color,
-        transparent: true,
-        opacity: 0.38,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }));
-      cloud.scale.set(18 + i * 2, 11 + i, 1);
-      cloud.position.set((i - 1.5) * 6.5, 4.2 + (i % 2) * 0.6, -13 - i * 0.4);
-      cloud.material.opacity = 0.5;
-      this.scene.add(cloud);
-      return cloud;
-    });
-
-    this.planet = new THREE.Mesh(
-      new THREE.SphereGeometry(3.1, 32, 24),
-      new THREE.MeshBasicMaterial({ color: 0x6aa7d8 }),
-    );
-    this.planet.position.set(-5.8, 2.6, -10.2);
-    this.scene.add(this.planet);
-    const atmosphere = new THREE.Mesh(
-      new THREE.SphereGeometry(3.45, 24, 18),
-      new THREE.MeshBasicMaterial({ color: 0xb7e6ff, transparent: true, opacity: 0.22, depthWrite: false }),
-    );
-    atmosphere.position.copy(this.planet.position);
-    this.scene.add(atmosphere);
-    const band = new THREE.Mesh(
-      new THREE.TorusGeometry(3.2, 0.12, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0xd7ecff, transparent: true, opacity: 0.6 }),
-    );
-    band.position.copy(this.planet.position);
-    band.rotation.x = 1.15;
-    this.scene.add(band);
-    const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xe4ebf4 }),
-    );
-    moon.position.set(6.2, 3.1, -10.6);
-    this.scene.add(moon);
-
-    const deck = new THREE.Mesh(
-      new THREE.PlaneGeometry(22, 90),
-      new THREE.MeshStandardMaterial({
-        color: 0x14324c,
-        metalness: 0.28,
-        roughness: 0.5,
-        transparent: true,
-        opacity: 0.38,
-      }),
-    );
-    deck.rotation.x = -Math.PI / 2;
-    deck.position.y = -0.62;
-    this.scene.add(deck);
-    this.deck = deck;
-
-    [-7.4, 7.4].forEach((x) => {
-      const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, 0.04, 36),
-        new THREE.MeshStandardMaterial({ color: 0x3de0ff, emissive: 0x3de0ff, emissiveIntensity: 0.55 }),
-      );
-      rail.position.set(x, -0.5, 0);
-      this.scene.add(rail);
-    });
+  setSettings(settings) {
+    this.settings = { ...this.settings, ...settings };
+    this.seedStars();
+    this.resize();
   }
 
   resize() {
+    const dprCap = this.settings.graphics === 'low' ? 1 : this.settings.graphics === 'high' ? 2 : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     const w = this.canvas.clientWidth || window.innerWidth;
     const h = this.canvas.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h, false);
-    const aspect = w / Math.max(1, h);
-    this.camera.aspect = aspect;
-    if (aspect < 0.85) {
-      this.camera.fov = 64;
-      this.camera.position.set(0, 18.8, 14.2);
-      this.bounds = { x: 3.5, zMin: -0.2, zMax: 5.2 };
-    } else {
-      this.camera.fov = 50;
-      this.camera.position.set(0, 15.2, 12.8);
-      this.bounds = { ...BOUNDS };
-    }
-    this.camera.lookAt(0, 0, 0.1);
-    this.camera.updateProjectionMatrix();
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.w = w;
+    this.h = h;
+  }
+
+  seedStars() {
+    const count = this.settings.graphics === 'low' ? 36 : this.settings.graphics === 'high' ? 110 : 70;
+    this.stars = Array.from({ length: count }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      s: 0.6 + Math.random() * 1.6,
+      v: 18 + Math.random() * 40,
+    }));
   }
 
   onPointer(event) {
-    if (!this.playing) return;
-    if (event.type === 'pointerup' || event.type === 'pointercancel') {
-      this.pointer.active = false;
-      return;
-    }
+    if (!this.playing || this.paused) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.ndc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-    this.ndc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
-    this.raycaster.setFromCamera(this.ndc, this.camera);
-    if (this.raycaster.ray.intersectPlane(this.plane, this.tmp)) {
-      this.pointer.x = clamp(this.tmp.x, -this.bounds.x, this.bounds.x);
-      this.pointer.z = clamp(this.tmp.z + 1.1, this.bounds.zMin, this.bounds.zMax);
-      this.pointer.active = true;
-    }
+    this.pointer.x = event.clientX - rect.left;
+    this.pointer.y = event.clientY - rect.top;
+    this.pointer.active = true;
   }
 
   startLevel(level, save) {
-    this.clearActors();
-    this.cfg = levelConfig(level);
     this.save = save;
+    this.cfg = levelConfig(level);
+    this.diff = DIFFICULTY[save.settings?.difficulty] || DIFFICULTY.standard;
     this.level = this.cfg.level;
     this.waveIndex = 0;
-    this.waveTimer = 1.6;
+    this.waveTimer = 1.1;
     this.spawning = false;
     this.spawnQueue = [];
     this.kills = 0;
     this.collected = 0;
     this.giftQueue = splitGiftBudget(this.cfg.giftBudget, 4 + Math.floor(this.cfg.level / 20));
     this.fireCd = 0;
-    this.invuln = 1.2;
+    this.invuln = 1;
     this.ended = false;
     this.bossSpawned = false;
-
-    const hull = 5 + (save.abilities.hull || 0);
-    this.maxHp = hull;
-    this.hp = hull;
+    this.paused = false;
+    this.enemies = [];
+    this.pBullets = [];
+    this.eBullets = [];
+    this.gifts = [];
+    this.powerups = [];
+    this.particles = [];
+    this.floaters = [];
+    this.shake = 0;
+    const skin = skinById(save.selectedSkin);
+    this.skin = skin;
+    this.maxHp = 5 + (save.abilities.hull || 0) + (skin.hull || 0);
+    this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
-    this.player = createFighter(save.selectedSkin);
-    this.player.scale.multiplyScalar(1.42);
-    this.player.position.set(0, 0.4, 4.6);
-    this.pointer.x = 0;
-    this.pointer.z = 4.6;
-    this.scene.add(this.player);
-    this.shieldMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1.2, 18, 14),
-      new THREE.MeshBasicMaterial({ color: 0x6dffb0, transparent: true, opacity: 0.22 }),
-    );
-    this.player.add(this.shieldMesh);
-    this.shieldMesh.visible = this.shield > 0;
-
+    this.repairs = save.abilities.repair || 0;
+    this.player = { x: this.w * 0.5, y: this.h * 0.78, r: 16 };
+    this.pointer.x = this.player.x;
+    this.pointer.y = this.player.y;
+    this.runSpread = save.abilities.spread || 0;
     this.playing = true;
-    this.hooks.onHud(this.hudState('Ready'));
+    this.hooks.onHud(this.hud());
     this.hooks.onWave(`LEVEL ${this.level}`);
   }
 
-  hudState(waveLabel) {
+  hud() {
     return {
       level: this.level,
-      wave: waveLabel,
+      wave: this.bossSpawned ? 'Boss' : `Wave ${Math.max(1, this.waveIndex)} / ${this.cfg.waves}`,
       hp: this.hp,
       maxHp: this.maxHp,
       shield: this.shield,
       gifts: this.collected,
+      fps: this.fps,
     };
-  }
-
-  clearActors() {
-    const dump = (arr) => {
-      arr.forEach((o) => this.scene.remove(o.mesh || o));
-      arr.length = 0;
-    };
-    dump(this.enemies);
-    dump(this.pBullets);
-    dump(this.eBullets);
-    dump(this.gifts);
-    dump(this.powerups);
-    this.fx.clear();
-    if (this.player) {
-      this.scene.remove(this.player);
-      this.player = null;
-    }
   }
 
   stop() {
     this.playing = false;
-    this.clearActors();
+    this.paused = false;
+  }
+
+  togglePause() {
+    if (!this.playing) return false;
+    this.paused = !this.paused;
+    return this.paused;
   }
 
   beginWave() {
     this.waveIndex += 1;
-    const last = this.waveIndex > this.cfg.waves;
-    if (last && !this.bossSpawned) {
-      this.bossSpawned = true;
-      this.hooks.onWave('OVERSEER');
-      this.spawnEnemy('overseer', 0, -14);
-      this.hooks.onHud(this.hudState('Boss'));
+    if (this.waveIndex > this.cfg.waves) {
+      if (!this.bossSpawned) {
+        this.bossSpawned = true;
+        const type = bossForLevel(this.level);
+        this.hooks.onWave(type.toUpperCase());
+        this.spawnEnemy(type, this.w * 0.5, -50);
+        this.hooks.onHud(this.hud());
+      }
       return;
     }
-    if (last && this.bossSpawned) return;
     this.hooks.onWave(`WAVE ${this.waveIndex}`);
     const pool = enemyPoolForLevel(this.level);
     const count = this.cfg.enemiesPerWave + (this.waveIndex % 3);
-    const slots = formationSlots(count, this.waveIndex);
-    this.spawnQueue = slots.map((slot, i) => ({
+    this.spawnQueue = formationSlots(count, this.waveIndex, this.w).map((slot, i) => ({
       type: pool[i % pool.length],
       x: slot.x,
-      z: slot.z,
+      y: slot.y,
       delay: i * this.cfg.spawnGap,
     }));
     this.spawning = true;
-    this.hooks.onHud(this.hudState(`Wave ${this.waveIndex} / ${this.cfg.waves}`));
+    this.hooks.onHud(this.hud());
   }
 
-  spawnEnemy(type, x, z) {
-    const mesh = createEnemy(type);
-    const spec = enemySpec(type);
-    const hp = Math.round(spec.hp * this.cfg.enemyHpMul * (type === 'overseer' ? 1.4 : 1));
-    mesh.scale.setScalar(type === 'overseer' ? 1.7 : 1.9);
-    mesh.position.set(x, 0.45, z);
-    this.scene.add(mesh);
+  spawnEnemy(type, x, y) {
+    const art = ENEMY_ART[type] || ENEMY_ART.skitter;
+    const base = type === 'crown' ? 70 : type === 'queen' ? 58 : type === 'hydra' ? 48 : type === 'overseer' ? 36 : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
+    const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
     this.enemies.push({
-      mesh,
       type,
+      x,
+      y,
+      r: art.r,
       hp,
       maxHp: hp,
-      radius: mesh.userData.radius * mesh.scale.x,
-      fire: 0.4 + Math.random() * this.cfg.fireInterval,
+      fire: 0.35 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdZ: type === 'overseer' ? -5.6 : -2.6 - Math.random() * 1.6,
-      baseScale: type === 'overseer' ? 1.7 : 1.9,
+      holdY: type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown' ? 118 : 150 + Math.random() * 70,
+      flash: 0,
     });
   }
 
-  spawnPlayerShot(x, z, vx = 0) {
-    const mesh = createBullet(0xb8ffff, 0.15);
-    mesh.position.set(x, 0.3, z);
-    mesh.rotation.y = Math.atan2(vx, -18);
-    this.scene.add(mesh);
-    this.pBullets.push({ mesh, vx, vz: -18, radius: 0.12 });
-  }
-
-  spawnEnemyShot(x, z, vx, vz, radius = 0.15) {
-    const mesh = createBullet(0xff6b4a, radius);
-    mesh.position.set(x, 0.3, z);
-    mesh.rotation.y = Math.atan2(vx, vz);
-    this.scene.add(mesh);
-    this.eBullets.push({ mesh, vx, vz, radius: radius + 0.04 });
+  burst(x, y, color, n) {
+    const cap = this.settings.graphics === 'low' ? 8 : this.settings.graphics === 'high' ? 18 : 12;
+    for (let i = 0; i < Math.min(n, cap); i += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 120;
+      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color });
+    }
   }
 
   enemyFire(enemy) {
-    const { x, z } = enemy.mesh.position;
-    const px = this.player.position.x;
-    const pz = this.player.position.z;
-    const dx = px - x;
-    const dz = pz - z;
-    const len = Math.hypot(dx, dz) || 1;
-    const spd = this.cfg.bulletSpeed;
+    const spd = this.cfg.bulletSpeed * this.diff.speed;
+    const dx = this.player.x - enemy.x;
+    const dy = this.player.y - enemy.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const shot = (vx, vy) => this.eBullets.push({ x: enemy.x, y: enemy.y + 8, vx, vy, r: 5 });
     const t = enemy.type;
-    if (t === 'skitter') {
-      this.spawnEnemyShot(x, z, 0, spd * 0.7);
-    } else if (t === 'lance') {
-      this.spawnEnemyShot(x, z, (dx / len) * spd, (dz / len) * spd);
-    } else if (t === 'weaver') {
-      this.spawnEnemyShot(x - 0.25, z, -1.2, spd * 0.85);
-      this.spawnEnemyShot(x + 0.25, z, 1.2, spd * 0.85);
-    } else if (t === 'spiral') {
-      const a = enemy.phase;
-      this.spawnEnemyShot(x, z, Math.cos(a) * spd * 0.7, Math.sin(a) * spd * 0.7 + 2);
-      this.spawnEnemyShot(x, z, Math.cos(a + Math.PI) * spd * 0.7, Math.sin(a + Math.PI) * spd * 0.7 + 2);
-    } else if (t === 'bulwark') {
-      for (let i = -1; i <= 1; i += 1) this.spawnEnemyShot(x, z, i * 2.2, spd * 0.8);
-    } else if (t === 'hexwing') {
+    if (t === 'skitter' || t === 'dart') shot(0, spd * 0.75);
+    else if (t === 'lance' || t === 'sentinel') shot((dx / len) * spd, (dy / len) * spd);
+    else if (t === 'weaver' || t === 'howler') {
+      shot(-70, spd * 0.8);
+      shot(70, spd * 0.8);
+    } else if (t === 'spiral' || t === 'prism') {
+      shot(Math.cos(enemy.phase) * spd * 0.7, Math.sin(enemy.phase) * spd * 0.45 + spd * 0.45);
+      shot(Math.cos(enemy.phase + Math.PI) * spd * 0.7, Math.sin(enemy.phase + Math.PI) * spd * 0.45 + spd * 0.45);
+    } else if (t === 'mine') {
       for (let i = 0; i < 6; i += 1) {
         const a = enemy.phase + (i * Math.PI) / 3;
-        this.spawnEnemyShot(x, z, Math.cos(a) * spd * 0.65, Math.abs(Math.sin(a)) * spd * 0.55 + 2.2);
+        shot(Math.cos(a) * spd * 0.55, Math.abs(Math.sin(a)) * spd * 0.45 + 80);
       }
-    } else if (t === 'carrier') {
-      this.spawnEnemyShot(x, z, (dx / len) * spd * 0.8, (dz / len) * spd * 0.8, 0.14);
-    } else if (t === 'overseer') {
-      const n = 8 + Math.floor(this.level / 20);
+    } else if (t === 'bulwark') {
+      shot(-80, spd * 0.75);
+      shot(0, spd * 0.8);
+      shot(80, spd * 0.75);
+    } else if (t === 'hexwing') {
+      for (let i = 0; i < 5; i += 1) shot((i - 2) * 55, spd * 0.7);
+    } else if (t === 'carrier') shot((dx / len) * spd * 0.85, (dy / len) * spd * 0.85);
+    else {
+      const n = t === 'crown' ? 10 : t === 'queen' ? 8 : 6;
       for (let i = 0; i < n; i += 1) {
         const a = enemy.phase + (i * Math.PI * 2) / n;
-        this.spawnEnemyShot(x, z, Math.cos(a) * spd * 0.7, Math.sin(a) * spd * 0.55 + 3);
+        shot(Math.cos(a) * spd * 0.55, Math.abs(Math.sin(a)) * spd * 0.4 + 110);
       }
-      this.spawnEnemyShot(x, z, (dx / len) * spd, (dz / len) * spd, 0.16);
+      shot((dx / len) * spd, (dy / len) * spd);
     }
   }
 
   dropLoot(enemy) {
     if (this.giftQueue.length) {
-      const value = this.giftQueue.shift();
-      const mesh = createGift();
-      mesh.scale.setScalar(1.25);
-      mesh.position.copy(enemy.mesh.position);
-      this.scene.add(mesh);
-      this.gifts.push({ mesh, value, radius: 0.55, vz: 2.4 });
-    } else if (Math.random() < 0.12) {
-      const kind = Math.random() < 0.5 ? 'shield' : 'spread';
-      const mesh = createPowerup(kind);
-      mesh.position.copy(enemy.mesh.position);
-      this.scene.add(mesh);
-      this.powerups.push({ mesh, kind, radius: 0.34, vz: 2.2 });
+      this.gifts.push({ x: enemy.x, y: enemy.y, value: this.giftQueue.shift(), vy: 70, r: 12 });
+    } else if (Math.random() < 0.16) {
+      const kinds = ['shield', 'spread', 'repair', 'bomb', 'rapid'];
+      this.powerups.push({ x: enemy.x, y: enemy.y, kind: kinds[(Math.random() * kinds.length) | 0], vy: 64, r: 11 });
     }
   }
 
@@ -407,86 +240,91 @@ export class Game {
     if (this.invuln > 0 || this.ended) return;
     if (this.shield > 0) {
       this.shield -= 1;
-      this.shieldMesh.visible = this.shield > 0;
-      this.invuln = 0.45;
-      this.fx.hit(this.player.position, 0x6dffb0);
+      this.invuln = 0.4;
+      this.burst(this.player.x, this.player.y, '#6dffb0', 8);
       this.hooks.onSfx('hit');
-      this.hooks.onHud(this.hudState(this.currentWaveLabel()));
+      this.hooks.onHud(this.hud());
       return;
     }
     this.hp -= 1;
     this.invuln = 0.7;
-    this.shake = 0.35;
-    this.fx.hit(this.player.position, 0xff6b7a);
+    if (this.settings.shake) this.shake = 0.25;
+    this.burst(this.player.x, this.player.y, '#ff6b7a', 10);
     this.hooks.onSfx('hurt');
-    this.hooks.onHud(this.hudState(this.currentWaveLabel()));
-    if (this.hp <= 0) this.finish(false);
-  }
-
-  currentWaveLabel() {
-    if (this.bossSpawned) return 'Boss';
-    return `Wave ${Math.max(1, this.waveIndex)} / ${this.cfg.waves}`;
+    this.hooks.onHud(this.hud());
+    if (this.hp <= 0) {
+      if (this.repairs > 0) {
+        this.repairs -= 1;
+        this.hp = Math.ceil(this.maxHp * 0.5);
+        this.invuln = 1.2;
+        this.hooks.onHud(this.hud());
+        return;
+      }
+      this.finish(false);
+    }
   }
 
   finish(won) {
     if (this.ended) return;
     this.ended = true;
     this.playing = false;
-    this.clearActors();
+    this.enemies = [];
+    this.pBullets = [];
+    this.eBullets = [];
+    this.gifts = [];
+    this.powerups = [];
+    this.player = null;
     this.hooks.onSfx(won ? 'win' : 'lose');
-    this.hooks.onEnd({
-      won,
-      level: this.level,
-      kills: this.kills,
-      gifts: this.collected,
-      leftoverGifts: this.gifts.reduce((s, g) => s + g.value, 0) + this.giftQueue.reduce((s, v) => s + v, 0),
-    });
+    this.hooks.onEnd({ won, level: this.level, kills: this.kills, gifts: this.collected });
   }
 
   update(dt) {
-    const t = this.clock.elapsedTime;
-    if (this.stars) this.stars.rotation.y += dt * 0.012;
-    if (this.planet) this.planet.rotation.y += dt * 0.03;
-    this.nebulae.forEach((cloud, i) => {
-      cloud.position.x += Math.sin(t * 0.15 + i) * dt * 0.12;
+    this.stars.forEach((star) => {
+      star.y += (star.v * dt) / this.h;
+      if (star.y > 1.05) {
+        star.y = -0.05;
+        star.x = Math.random();
+      }
     });
+    this.particles.forEach((p) => {
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    });
+    this.particles = this.particles.filter((p) => p.life > 0);
+    this.floaters.forEach((f) => { f.life -= dt; f.y -= 28 * dt; });
+    this.floaters = this.floaters.filter((f) => f.life > 0);
 
-    this.fx.update(dt);
-    if (!this.playing || !this.player) return;
+    if (!this.playing || this.paused || !this.player) return;
 
     this.invuln = Math.max(0, this.invuln - dt);
-    this.player.visible = this.invuln <= 0 || Math.floor(this.invuln * 16) % 2 === 0;
-    pulseFlames(this.player, t);
-
-    let targetX = this.pointer.active ? this.pointer.x : this.player.position.x;
-    let targetZ = this.pointer.active ? this.pointer.z : this.player.position.z;
-    const keySpeed = 9 * dt;
-    if (this.keys.has('arrowleft') || this.keys.has('a')) targetX -= keySpeed * 8;
-    if (this.keys.has('arrowright') || this.keys.has('d')) targetX += keySpeed * 8;
-    if (this.keys.has('arrowup') || this.keys.has('w')) targetZ -= keySpeed * 8;
-    if (this.keys.has('arrowdown') || this.keys.has('s')) targetZ += keySpeed * 8;
-    targetX = clamp(targetX, -this.bounds.x, this.bounds.x);
-    targetZ = clamp(targetZ, this.bounds.zMin, this.bounds.zMax);
+    const follow = 8 + (this.save.abilities.afterburn || 0) * 2.2;
+    const speed = follow * (this.skin.speed || 1);
+    let tx = this.pointer.active ? this.pointer.x : this.player.x;
+    let ty = this.pointer.active ? this.pointer.y : this.player.y;
+    const key = 260 * dt;
+    if (this.keys.has('arrowleft') || this.keys.has('a')) tx -= key * 8;
+    if (this.keys.has('arrowright') || this.keys.has('d')) tx += key * 8;
+    if (this.keys.has('arrowup') || this.keys.has('w')) ty -= key * 8;
+    if (this.keys.has('arrowdown') || this.keys.has('s')) ty += key * 8;
+    tx = clamp(tx, 22, this.w - 22);
+    ty = clamp(ty, this.h * 0.42, this.h - 36);
     if (!this.pointer.active) {
-      this.pointer.x = targetX;
-      this.pointer.z = targetZ;
+      this.pointer.x = tx;
+      this.pointer.y = ty;
     }
-    this.player.position.x += (targetX - this.player.position.x) * Math.min(1, dt * 10);
-    this.player.position.z += (targetZ - this.player.position.z) * Math.min(1, dt * 10);
-    this.player.rotation.z = clamp((this.player.position.x - targetX) * 0.08, -0.35, 0.35);
-    this.player.rotation.x = clamp((targetZ - this.player.position.z) * 0.04, -0.2, 0.2);
+    this.player.x += (tx - this.player.x) * Math.min(1, dt * speed);
+    this.player.y += (ty - this.player.y) * Math.min(1, dt * speed);
 
-    const rapid = this.save.abilities.rapid || 0;
-    const spread = this.save.abilities.spread || 0;
+    const rapid = (this.save.abilities.rapid || 0) + (this.rapidBoost || 0);
     this.fireCd -= dt;
     if (this.fireCd <= 0) {
-      this.fireCd = Math.max(0.07, 0.16 - rapid * 0.02);
-      const z = this.player.position.z - 0.9;
-      const x = this.player.position.x;
-      this.spawnPlayerShot(x, z, 0);
-      for (let i = 1; i <= spread; i += 1) {
-        this.spawnPlayerShot(x, z, -i * 1.6);
-        this.spawnPlayerShot(x, z, i * 1.6);
+      this.fireCd = Math.max(0.07, 0.16 - rapid * 0.018);
+      const shots = this.runSpread;
+      this.pBullets.push({ x: this.player.x, y: this.player.y - 18, vx: 0, vy: -520 });
+      for (let i = 1; i <= shots; i += 1) {
+        this.pBullets.push({ x: this.player.x, y: this.player.y - 16, vx: -i * 70, vy: -500 });
+        this.pBullets.push({ x: this.player.x, y: this.player.y - 16, vx: i * 70, vy: -500 });
       }
       this.hooks.onSfx('shoot');
     }
@@ -497,59 +335,44 @@ export class Game {
     }
     if (this.spawning) {
       this.spawnQueue.forEach((item) => { item.delay -= dt; });
-      const ready = this.spawnQueue.filter((item) => item.delay <= 0);
-      ready.forEach((item) => this.spawnEnemy(item.type, item.x, item.z));
+      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y));
       this.spawnQueue = this.spawnQueue.filter((item) => item.delay > 0);
       if (!this.spawnQueue.length) this.spawning = false;
     }
 
     this.enemies.forEach((enemy) => {
-      enemy.phase += dt * (1.4 + this.level * 0.01);
-      const mesh = enemy.mesh;
-      pulseFlames(mesh, t + enemy.phase);
-      const speed = (enemy.type === 'overseer' ? 2.2 : 3.4) * this.cfg.enemySpeedMul;
-      if (mesh.position.z < enemy.holdZ) mesh.position.z += speed * dt;
-      if (enemy.type === 'weaver' || enemy.type === 'skitter') {
-        mesh.position.x += Math.sin(enemy.phase) * dt * 2.4;
+      enemy.phase += dt * 1.6;
+      enemy.flash = Math.max(0, enemy.flash - dt);
+      const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
+      if (enemy.y < enemy.holdY) enemy.y += fall * dt;
+      if (enemy.type === 'weaver' || enemy.type === 'skitter' || enemy.type === 'dart') {
+        enemy.x += Math.sin(enemy.phase) * 70 * dt;
       }
-      if (enemy.type === 'spiral' || enemy.type === 'hexwing' || enemy.type === 'overseer') {
-        mesh.rotation.y += dt * (enemy.type === 'overseer' ? 0.6 : 1.4);
-      }
-      if (enemy.type === 'overseer') {
-        mesh.position.x = Math.sin(enemy.phase * 0.6) * 3.6;
-      }
-      mesh.position.x = clamp(mesh.position.x, -this.bounds.x - 1.1, this.bounds.x + 1.1);
+      if (enemy.r > 30) enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * Math.min(120, this.w * 0.28);
+      enemy.x = clamp(enemy.x, 20, this.w - 20);
       enemy.fire -= dt;
-      if (enemy.fire <= 0 && mesh.position.z > -12) {
-        enemy.fire = this.cfg.fireInterval * (enemy.type === 'overseer' ? 0.55 : 0.85 + Math.random() * 0.4);
+      if (enemy.fire <= 0 && enemy.y > 20) {
+        enemy.fire = (this.cfg.fireInterval * this.diff.fire) * (enemy.r > 30 ? 0.55 : 0.9 + Math.random() * 0.35);
         this.enemyFire(enemy);
       }
-      if (mesh.position.z > 11) {
-        mesh.position.z = 11;
+      if (enemy.y > this.h + 20) {
+        enemy.y = this.h + 20;
         if (this.level > 12) this.hitPlayer();
         enemy.hp = 0;
       }
     });
 
-    const moveShots = (arr) => {
-      arr.forEach((b) => {
-        b.mesh.position.x += b.vx * dt;
-        b.mesh.position.z += b.vz * dt;
-      });
-    };
-    moveShots(this.pBullets);
-    moveShots(this.eBullets);
+    this.pBullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; });
+    this.eBullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; });
 
     this.pBullets.forEach((b) => {
       this.enemies.forEach((enemy) => {
         if (enemy.hp <= 0) return;
-        const dx = b.mesh.position.x - enemy.mesh.position.x;
-        const dz = b.mesh.position.z - enemy.mesh.position.z;
-        if (dx * dx + dz * dz < (b.radius + enemy.radius) ** 2) {
-          enemy.hp -= 1 + Math.floor((this.save.abilities.rapid || 0) / 3);
+        if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < enemy.r + 4) {
+          enemy.hp -= 1;
+          enemy.flash = 0.08;
           b.dead = true;
-          enemy.mesh.scale.setScalar(enemy.baseScale * 1.08);
-          this.fx.hit(b.mesh.position, 0x9af4ff);
+          this.burst(b.x, b.y, '#9af4ff', 4);
           this.hooks.onSfx('hit');
         }
       });
@@ -558,100 +381,165 @@ export class Game {
     this.enemies.filter((e) => e.hp <= 0).forEach((enemy) => {
       this.kills += 1;
       this.hooks.onSfx('explode');
-      this.fx.explosion(enemy.mesh.position, enemy.mesh.userData.color || 0xffb15a);
+      this.burst(enemy.x, enemy.y, '#ffb15a', 12);
       this.dropLoot(enemy);
-      this.scene.remove(enemy.mesh);
     });
     this.enemies = this.enemies.filter((e) => e.hp > 0);
-    this.enemies.forEach((e) => {
-      e.mesh.scale.lerp(new THREE.Vector3(e.baseScale, e.baseScale, e.baseScale), 0.2);
-    });
 
-    const magnet = 1.4 + (this.save.abilities.magnet || 0) * 1.3;
-    const collect = (arr, onTake) => {
+    const magnet = 70 + (this.save.abilities.magnet || 0) * 36;
+    const take = (arr, onTake) => {
       arr.forEach((item) => {
-        item.mesh.rotation.y += dt * 2;
-        item.mesh.position.z += item.vz * dt;
-        const dx = this.player.position.x - item.mesh.position.x;
-        const dz = this.player.position.z - item.mesh.position.z;
-        const dist = Math.hypot(dx, dz) || 1;
-        if (dist < magnet + 1.5) {
-          item.mesh.position.x += (dx / dist) * dt * 4;
-          item.mesh.position.z += (dz / dist) * dt * 4;
+        item.y += item.vy * dt;
+        const dx = this.player.x - item.x;
+        const dy = this.player.y - item.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        if (dist < magnet) {
+          item.x += (dx / dist) * 160 * dt;
+          item.y += (dy / dist) * 160 * dt;
         }
-        if (dist < item.radius + 0.9) {
+        if (dist < item.r + 16) {
           item.dead = true;
           onTake(item);
         }
-        if (item.mesh.position.z > 12) item.dead = true;
+        if (item.y > this.h + 20) item.dead = true;
       });
     };
-    collect(this.gifts, (gift) => {
+    take(this.gifts, (gift) => {
       this.collected = Number((this.collected + gift.value).toFixed(2));
-      this.fx.pickup(gift.mesh.position, 0xffd36a);
+      this.burst(gift.x, gift.y, '#ffd36a', 10);
+      this.floaters.push({ x: gift.x, y: gift.y - 36, text: `+${gift.value.toFixed(2)} test tokens`, life: 0.9 });
       this.hooks.onSfx('gift');
-      this.hooks.onFloater(`+${gift.value.toFixed(2)} test tokens`, gift.mesh.position);
-      this.hooks.onHud(this.hudState(this.currentWaveLabel()));
+      this.hooks.onHud(this.hud());
     });
-    collect(this.powerups, (p) => {
+    take(this.powerups, (p) => {
       if (p.kind === 'shield') this.shield += 1;
-      if (p.kind === 'spread') this.save = { ...this.save, abilities: { ...this.save.abilities, spread: Math.min(4, (this.save.abilities.spread || 0) + 1) } };
-      this.shieldMesh.visible = this.shield > 0;
-      this.fx.pickup(p.mesh.position, p.kind === 'shield' ? 0x6dffb0 : 0x3de0ff);
+      if (p.kind === 'spread') this.runSpread = Math.min(4, this.runSpread + 1);
+      if (p.kind === 'repair') this.hp = Math.min(this.maxHp, this.hp + 1);
+      if (p.kind === 'rapid') this.rapidBoost = 2;
+      if (p.kind === 'bomb') {
+        this.enemies.forEach((enemy) => { enemy.hp -= 4; });
+        this.eBullets = [];
+      }
+      this.burst(p.x, p.y, '#3de0ff', 10);
+      this.floaters.push({ x: p.x, y: p.y - 24, text: p.kind, life: 0.7 });
       this.hooks.onSfx('gift');
-      this.hooks.onFloater(p.kind === 'shield' ? 'Shield up' : 'Weapon wide', p.mesh.position);
-      this.hooks.onHud(this.hudState(this.currentWaveLabel()));
+      this.hooks.onHud(this.hud());
     });
+    this.gifts = this.gifts.filter((g) => !g.dead);
+    this.powerups = this.powerups.filter((g) => !g.dead);
 
     this.eBullets.forEach((b) => {
-      const dx = b.mesh.position.x - this.player.position.x;
-      const dz = b.mesh.position.z - this.player.position.z;
-      if (dx * dx + dz * dz < (b.radius + 0.72) ** 2) {
+      if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < 16) {
         b.dead = true;
         this.hitPlayer();
       }
     });
     this.enemies.forEach((enemy) => {
-      const dx = enemy.mesh.position.x - this.player.position.x;
-      const dz = enemy.mesh.position.z - this.player.position.z;
-      if (dx * dx + dz * dz < (enemy.radius + 0.72) ** 2) this.hitPlayer();
+      if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < enemy.r + 12) this.hitPlayer();
     });
 
-    const cull = (arr, pred) => {
-      arr.filter(pred).forEach((o) => this.scene.remove(o.mesh));
-      return arr.filter((o) => !pred(o));
-    };
-    this.pBullets = cull(this.pBullets, (b) => b.dead || b.mesh.position.z < -18 || Math.abs(b.mesh.position.x) > 12);
-    this.eBullets = cull(this.eBullets, (b) => b.dead || b.mesh.position.z > 14 || b.mesh.position.z < -18 || Math.abs(b.mesh.position.x) > 12);
-    this.gifts = cull(this.gifts, (g) => g.dead);
-    this.powerups = cull(this.powerups, (g) => g.dead);
+    this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
+    this.eBullets = this.eBullets.filter((b) => !b.dead && b.y < this.h + 20 && b.y > -30 && b.x > -30 && b.x < this.w + 30);
 
     if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
       if (this.bossSpawned) {
-        this.gifts.forEach((g) => {
-          this.collected = Number((this.collected + g.value).toFixed(2));
-        });
-        this.giftQueue.forEach((v) => {
-          this.collected = Number((this.collected + v).toFixed(2));
-        });
+        this.gifts.forEach((g) => { this.collected = Number((this.collected + g.value).toFixed(2)); });
+        this.giftQueue.forEach((v) => { this.collected = Number((this.collected + v).toFixed(2)); });
         this.giftQueue = [];
         this.finish(true);
       } else {
-        this.waveTimer = 1.15;
+        this.waveTimer = 0.9;
       }
     }
   }
 
-  loop() {
-    requestAnimationFrame(() => this.loop());
-    const dt = Math.min(0.05, this.clock.getDelta());
-    this.update(dt);
-    if (this.shake > 0) {
-      this.shake -= dt;
-      this.camera.position.x = (Math.random() - 0.5) * this.shake * 0.6;
-    } else {
-      this.camera.position.x = 0;
+  draw() {
+    const ctx = this.ctx;
+    const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
+    const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
+    ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
+    const g = ctx.createLinearGradient(0, 0, 0, this.h);
+    g.addColorStop(0, '#1a1450');
+    g.addColorStop(0.45, '#10244a');
+    g.addColorStop(1, '#071426');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, this.w, this.h);
+
+    ctx.fillStyle = '#7b5cff';
+    ctx.globalAlpha = 0.18;
+    ctx.beginPath();
+    ctx.arc(this.w * 0.2, this.h * 0.18, 90, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2ec8c0';
+    ctx.beginPath();
+    ctx.arc(this.w * 0.82, this.h * 0.12, 70, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = '#d7ecff';
+    this.stars.forEach((star) => {
+      ctx.globalAlpha = 0.45 + star.s * 0.2;
+      ctx.fillRect(star.x * this.w, star.y * this.h, star.s, star.s);
+    });
+    ctx.globalAlpha = 1;
+
+    this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
+    this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
+    this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.r > 30 ? 1.15 : 1.28, enemy.flash > 0));
+    this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#b8ffff', false));
+    this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true));
+    if (this.player && this.playing) {
+      const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
+      if (!blink) drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, 1.15);
+      if (this.shield > 0) {
+        ctx.strokeStyle = 'rgba(109,255,176,0.8)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.player.x, this.player.y, 24, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
-    this.renderer.render(this.scene, this.camera);
+    this.particles.forEach((p) => {
+      ctx.globalAlpha = Math.max(0, p.life * 2);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, 3, 3);
+    });
+    ctx.globalAlpha = 1;
+    ctx.font = '800 18px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#041018';
+    this.floaters.forEach((f) => {
+      ctx.globalAlpha = Math.max(0, f.life);
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = '#ffe7a0';
+      ctx.fillText(f.text, f.x, f.y);
+    });
+    ctx.globalAlpha = 1;
+    if (this.paused) {
+      ctx.fillStyle = 'rgba(4,8,18,0.45)';
+      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.fillStyle = '#ffe7a0';
+      ctx.font = '700 28px Segoe UI, sans-serif';
+      ctx.fillText('Paused', this.w / 2, this.h / 2);
+    }
+  }
+
+  loop(now) {
+    const raw = Math.max(0.001, (now - this.last) / 1000);
+    const dt = Math.min(0.033, raw);
+    this.last = now;
+    this.frames += 1;
+    this.fpsClock += raw;
+    if (this.fpsClock >= 0.5) {
+      this.fps = Math.round(this.frames / this.fpsClock);
+      this.frames = 0;
+      this.fpsClock = 0;
+      if (this.playing) this.hooks.onHud(this.hud());
+    }
+    if (this.shake > 0) this.shake -= dt;
+    this.update(dt);
+    this.draw();
+    requestAnimationFrame((t) => this.loop(t));
   }
 }
