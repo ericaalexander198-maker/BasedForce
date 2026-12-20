@@ -12,28 +12,41 @@
     <div id="app">
       <canvas id="view"></canvas>
 
-      <header id="topbar" class="hidden">
-        <div class="brand">BasedForce</div>
-        <div class="stats">
-          <span id="stat-tokens" title="Test tokens — not real money">0.00 test tokens</span>
-          <span id="stat-points">0 pts</span>
-        </div>
-      </header>
-
-      <section id="menu" class="screen">
-        <div class="panel hero">
-          <p class="eyebrow">2D vertical shooter · testing phase</p>
-          <h1>BasedForce</h1>
-          <p class="lead">Drag to fly. Guns fire on their own. Clear waves, collect gift crates, and unlock new fighters.</p>
-          <p class="test-banner">Test economy only. Tokens and the 5-cent entry are simulated locally. No real money is charged.</p>
-          <div class="row">
-            <button id="btn-checkin" class="primary">Daily check-in</button>
-            <button id="btn-play" class="primary">Play</button>
+      <section id="menu" class="screen menu-screen">
+        <div class="menu-shell">
+          <div class="menu-top">
+            <div class="trophy" title="Best progress">
+              <span class="trophy-mark">▲</span>
+              <span id="stat-best">Level 0</span>
+            </div>
+            <div class="menu-readouts">
+              <span id="stat-tokens">0.00 test tokens</span>
+              <span id="stat-points">0 pts</span>
+            </div>
           </div>
-          <div class="row">
-            <button id="btn-hangar">Hangar</button>
-            <button id="btn-options">Options</button>
-            <button id="btn-wallet">Connect wallet</button>
+
+          <div class="menu-stage">
+            <div class="side-rail left">
+              <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
+              <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
+              <button id="btn-wallet" class="icon-btn" aria-label="Wallet">Wallet</button>
+            </div>
+            <div class="menu-hero">
+              <p class="eyebrow">Testing phase</p>
+              <h1>BasedForce</h1>
+              <p class="test-banner">Test economy only. The 5 test-token entry is simulated. No real money is charged.</p>
+            </div>
+            <div class="side-rail right">
+              <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="play-btn">Play</button>
+            <button id="btn-hangar" class="ship-btn" aria-label="Open hangar">
+              <canvas id="menu-ship" width="72" height="72"></canvas>
+              <span>Hangar</span>
+            </button>
           </div>
           <p id="wallet-status" class="muted">Wallet optional. Play works without a funded wallet.</p>
           <p id="checkin-status" class="muted">Check in today before starting a level.</p>
@@ -46,7 +59,7 @@
             <h2>Select level</h2>
             <button id="btn-levels-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Each start costs 5.00 test tokens. Higher levels send denser waves, new enemies, and later bosses.</p>
+          <p class="muted">Each start costs 5.00 test tokens. Gift crates appear during the level, not all at once.</p>
           <div id="level-grid" class="level-grid"></div>
         </div>
       </section>
@@ -57,7 +70,7 @@
             <h2>Hangar</h2>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend points on fighter skins and abilities. Each skin has a small handling or hull bonus.</p>
+          <p class="muted">Spend points on fighter skins and abilities.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -75,7 +88,7 @@
             <h2>Options</h2>
             <button id="btn-options-back" class="ghost">Back</button>
           </div>
-          <label class="opt">Sound <button id="btn-sound">On</button></label>
+          <label class="opt">Sound <button id="btn-sound-options">On</button></label>
           <label class="opt">Graphics
             <select id="opt-graphics">
               <option value="low">Low — smoother on weak devices</option>
@@ -92,34 +105,47 @@
           </label>
           <label class="opt">Screen shake <button id="btn-shake">On</button></label>
           <label class="opt">Show FPS <button id="btn-fps">Off</button></label>
-          <p class="muted">Low graphics reduces stars, particles, and pixel density. Difficulty changes enemy toughness and fire rate.</p>
+          <p class="muted">Low graphics reduces stars, particles, and pixel density.</p>
         </div>
       </section>
 
       <section id="hud" class="hud hidden">
-        <div class="hud-top">
-          <div>
-            <div id="hud-level">Level 1</div>
+        <div class="hud-bar">
+          <button id="btn-pause" class="pause-btn" aria-label="Pause">❚❚</button>
+          <div class="hud-score">
+            <div id="hud-score">0</div>
             <div id="hud-wave" class="muted">Wave 1</div>
           </div>
-          <div class="hud-right">
-            <div id="hud-hp">Hull 5 / 5</div>
-            <div id="hud-gifts">Gifts 0.00 test tokens</div>
-            <div id="hud-fps" class="muted hidden"></div>
+          <div class="hud-gifts">
+            <span id="hud-gift-count">0/5</span>
+            <span class="gift-star">★</span>
           </div>
         </div>
-        <button id="btn-pause" class="pause-btn">Pause</button>
+        <div class="health-wrap">
+          <span>Hull</span>
+          <div class="health-bar"><i id="hud-hp-fill"></i></div>
+          <span id="hud-hp">5/5</span>
+        </div>
+        <div id="hud-fps" class="hud-fps hidden"></div>
         <div id="wave-banner" class="wave-banner hidden">WAVE 1</div>
+        <p id="move-hint" class="move-hint">Drag to move</p>
       </section>
 
       <section id="result" class="screen hidden">
-        <div class="panel">
+        <div class="result-top">
+          <button id="btn-result-home" class="icon-btn">Menu</button>
+          <span id="result-tokens">0.00</span>
+          <span id="result-best">Level 0</span>
+        </div>
+        <div class="panel result-panel">
           <p id="result-kicker" class="eyebrow">Mission report</p>
           <h2 id="result-title">Victory</h2>
+          <p class="score-label">Score</p>
+          <p id="result-score" class="big-score">0</p>
           <p id="result-body" class="lead"></p>
           <ul id="result-list" class="reward-list"></ul>
           <div class="row">
-            <button id="btn-result-again" class="primary">Play again</button>
+            <button id="btn-result-again" class="primary continue-btn">Continue</button>
             <button id="btn-result-menu">Menu</button>
           </div>
         </div>

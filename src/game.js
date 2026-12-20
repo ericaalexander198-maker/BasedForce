@@ -4,6 +4,20 @@ import { skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+function randomGiftTimes(count, waves) {
+  const start = 6;
+  const end = 24 + waves * 7;
+  const times = [];
+  let guard = 0;
+  while (times.length < count && guard < 80) {
+    guard += 1;
+    const t = start + Math.random() * (end - start);
+    if (times.every((other) => Math.abs(other - t) >= 3.2)) times.push(t);
+  }
+  while (times.length < count) times.push(start + (times.length + 1) * ((end - start) / (count + 1)));
+  return times.sort((a, b) => a - b);
+}
+
 export class Game {
   constructor(canvas, hooks) {
     this.canvas = canvas;
@@ -21,6 +35,7 @@ export class Game {
     this.eBullets = [];
     this.gifts = [];
     this.powerups = [];
+    this.hazards = [];
     this.last = performance.now();
     this.fps = 60;
     this.frames = 0;
@@ -55,6 +70,7 @@ export class Game {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = w;
     this.h = h;
+    this.unit = Math.max(0.78, Math.min(1.2, Math.min(w / 390, h / 760)));
   }
 
   seedStars() {
@@ -86,7 +102,21 @@ export class Game {
     this.spawnQueue = [];
     this.kills = 0;
     this.collected = 0;
-    this.giftQueue = splitGiftBudget(this.cfg.giftBudget, 4 + Math.floor(this.cfg.level / 20));
+    const giftCount = this.cfg.level < 40 ? 5 : 4;
+    const giftValues = splitGiftBudget(this.cfg.giftBudget, giftCount);
+    const dropTimes = randomGiftTimes(giftCount, this.cfg.waves);
+    this.giftPlan = giftValues.map((value, i) => ({
+      value,
+      at: dropTimes[i],
+      dropped: false,
+    }));
+    this.giftTotal = giftCount;
+    this.giftsTaken = 0;
+    this.levelTime = 0;
+    this.score = 0;
+    this.hazards = [];
+    this.hazardTimer = 2.4;
+    this.hint = 2.4;
     this.fireCd = 0;
     this.invuln = 1;
     this.ended = false;
@@ -106,7 +136,7 @@ export class Game {
     this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
     this.repairs = save.abilities.repair || 0;
-    this.player = { x: this.w * 0.5, y: this.h * 0.78, r: 16 };
+    this.player = { x: this.w * 0.5, y: this.h - 86 * this.unit, r: 16 * this.unit };
     this.pointer.x = this.player.x;
     this.pointer.y = this.player.y;
     this.runSpread = save.abilities.spread || 0;
@@ -123,7 +153,11 @@ export class Game {
       maxHp: this.maxHp,
       shield: this.shield,
       gifts: this.collected,
+      giftsTaken: this.giftsTaken || 0,
+      giftTotal: this.giftTotal || 0,
+      score: this.score || 0,
       fps: this.fps,
+      hint: this.hint > 0,
     };
   }
 
@@ -167,17 +201,17 @@ export class Game {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
     let bottom = 12;
-    hud.querySelectorAll('.hud-top > div').forEach((el) => {
+    hud.querySelectorAll('.hud-bar, .hud-bar > *').forEach((el) => {
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
-    return bottom + 10;
+    return bottom + 16;
   }
 
   spawnEnemy(type, x, y) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const base = type === 'crown' ? 70 : type === 'queen' ? 58 : type === 'hydra' ? 48 : type === 'overseer' ? 36 : art.r > 22 ? 10 : art.r > 18 ? 6 : 3;
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
-    const scale = art.r > 30 ? 1.15 : 1.28;
+    const scale = (art.r > 30 ? 1.15 : 1.28) * this.unit;
     const minY = this.hudSafeTop() + art.r * scale + 6;
     const boss = type === 'overseer' || type === 'hydra' || type === 'queen' || type === 'crown';
     this.enemies.push({
@@ -242,9 +276,7 @@ export class Game {
   }
 
   dropLoot(enemy) {
-    if (this.giftQueue.length) {
-      this.gifts.push({ x: enemy.x, y: enemy.y, value: this.giftQueue.shift(), vy: 70, r: 12 });
-    } else if (Math.random() < 0.16) {
+    if (Math.random() < 0.16) {
       const kinds = ['shield', 'spread', 'repair', 'bomb', 'rapid'];
       this.powerups.push({ x: enemy.x, y: enemy.y, kind: kinds[(Math.random() * kinds.length) | 0], vy: 64, r: 11 });
     }
@@ -287,9 +319,18 @@ export class Game {
     this.eBullets = [];
     this.gifts = [];
     this.powerups = [];
+    this.hazards = [];
     this.player = null;
     this.hooks.onSfx(won ? 'win' : 'lose');
-    this.hooks.onEnd({ won, level: this.level, kills: this.kills, gifts: this.collected });
+    this.hooks.onEnd({
+      won,
+      level: this.level,
+      kills: this.kills,
+      gifts: this.collected,
+      giftsTaken: this.giftsTaken,
+      giftTotal: this.giftTotal,
+      score: this.score,
+    });
   }
 
   update(dt) {
@@ -311,6 +352,33 @@ export class Game {
 
     if (!this.playing || this.paused || !this.player) return;
 
+    this.levelTime += dt;
+    this.hint = Math.max(0, this.hint - dt);
+    this.giftPlan.forEach((gift) => {
+      if (!gift.dropped && this.levelTime >= gift.at) {
+        gift.dropped = true;
+        const safe = this.hudSafeTop() + 28;
+        this.gifts.push({
+          x: 36 + Math.random() * Math.max(40, this.w - 72),
+          y: safe,
+          value: gift.value,
+          vy: 78,
+          r: 12,
+        });
+      }
+    });
+    this.hazardTimer -= dt;
+    if (this.hazardTimer <= 0) {
+      this.hazardTimer = Math.max(0.7, 2.2 - this.level * 0.012);
+      this.hazards.push({
+        x: 24 + Math.random() * Math.max(40, this.w - 48),
+        y: this.hudSafeTop() + 18,
+        vy: 90 + this.level * 0.8,
+        r: 11 * this.unit,
+        spin: Math.random() * 6,
+      });
+    }
+
     this.invuln = Math.max(0, this.invuln - dt);
     const follow = 8 + (this.save.abilities.afterburn || 0) * 2.2;
     const speed = follow * (this.skin.speed || 1);
@@ -321,8 +389,8 @@ export class Game {
     if (this.keys.has('arrowright') || this.keys.has('d')) tx += key * 8;
     if (this.keys.has('arrowup') || this.keys.has('w')) ty -= key * 8;
     if (this.keys.has('arrowdown') || this.keys.has('s')) ty += key * 8;
-    tx = clamp(tx, 22, this.w - 22);
-    ty = clamp(ty, this.h * 0.42, this.h - 36);
+    tx = clamp(tx, 22, this.w - 28);
+    ty = clamp(ty, this.h * 0.48, this.h - 42 - 8);
     if (!this.pointer.active) {
       this.pointer.x = tx;
       this.pointer.y = ty;
@@ -396,6 +464,7 @@ export class Game {
 
     this.enemies.filter((e) => e.hp <= 0).forEach((enemy) => {
       this.kills += 1;
+      this.score += enemy.r > 30 ? 250 : 40;
       this.hooks.onSfx('explode');
       this.burst(enemy.x, enemy.y, '#ffb15a', 12);
       this.dropLoot(enemy);
@@ -422,6 +491,8 @@ export class Game {
     };
     take(this.gifts, (gift) => {
       this.collected = Number((this.collected + gift.value).toFixed(2));
+      this.giftsTaken += 1;
+      this.score += 25;
       this.burst(gift.x, gift.y, '#ffd36a', 10);
       const side = this.player.x > this.w * 0.55 ? -78 : 78;
       this.floaters.push({
@@ -456,24 +527,35 @@ export class Game {
     this.powerups = this.powerups.filter((g) => !g.dead);
 
     this.eBullets.forEach((b) => {
+      if (!this.player || this.ended) return;
       if (Math.hypot(b.x - this.player.x, b.y - this.player.y) < 16) {
         b.dead = true;
         this.hitPlayer();
       }
     });
     this.enemies.forEach((enemy) => {
+      if (!this.player || this.ended) return;
       if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < enemy.r + 12) this.hitPlayer();
     });
+    this.hazards.forEach((rock) => {
+      if (!this.player || this.ended) return;
+      rock.y += rock.vy * dt;
+      rock.spin += dt * 3;
+      if (Math.hypot(rock.x - this.player.x, rock.y - this.player.y) < rock.r + this.player.r) {
+        rock.dead = true;
+        this.hitPlayer();
+      }
+      if (rock.y > this.h + 20) rock.dead = true;
+    });
+    this.hazards = this.hazards.filter((rock) => !rock.dead);
 
     this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
     this.eBullets = this.eBullets.filter((b) => !b.dead && b.y < this.h + 20 && b.y > -30 && b.x > -30 && b.x < this.w + 30);
 
     if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
       if (this.bossSpawned) {
-        this.gifts.forEach((g) => { this.collected = Number((this.collected + g.value).toFixed(2)); });
-        this.giftQueue.forEach((v) => { this.collected = Number((this.collected + v).toFixed(2)); });
-        this.giftQueue = [];
-        this.finish(true);
+        const waiting = this.giftPlan.some((gift) => !gift.dropped) || this.gifts.length > 0;
+        if (!waiting) this.finish(true);
       } else {
         this.waveTimer = 0.9;
       }
@@ -510,6 +592,21 @@ export class Game {
     });
     ctx.globalAlpha = 1;
 
+    (this.hazards || []).forEach((rock) => {
+      ctx.save();
+      ctx.translate(rock.x, rock.y);
+      ctx.rotate(rock.spin);
+      ctx.fillStyle = '#8d97a8';
+      ctx.beginPath();
+      ctx.moveTo(0, -rock.r);
+      ctx.lineTo(rock.r * 0.8, -rock.r * 0.2);
+      ctx.lineTo(rock.r * 0.5, rock.r);
+      ctx.lineTo(-rock.r * 0.7, rock.r * 0.6);
+      ctx.lineTo(-rock.r, -rock.r * 0.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
     this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
@@ -517,7 +614,7 @@ export class Game {
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, '#ff7a45', true));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
-      if (!blink) drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, 1.15);
+      if (!blink) drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, 1.2 * this.unit);
       if (this.shield > 0) {
         ctx.strokeStyle = 'rgba(109,255,176,0.8)';
         ctx.lineWidth = 2;
