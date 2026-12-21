@@ -20,8 +20,8 @@ npm run preview
 
 ## How to play
 
-1. Use **Daily check-in** on the menu. A level cannot start until you have checked in that day.
-2. Open **Play**, pick an unlocked level (1–100), and confirm the entry.
+1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
+2. Daily check-in is optional and adds 5.00 test tokens. It is not required to start a level.
 3. Drag with mouse or touch to move. Gift crates appear at different times during the level, so finish the fight to collect the full reward.
 4. Clear every wave and the level boss to win. Spend points in the **Hangar** on fighter skins and abilities.
 5. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits. Hangar skins and abilities cost more points than before, so upgrades take longer.
@@ -37,7 +37,7 @@ Progress, points, skins, settings, sound, music, and the test balance are stored
 
 This is a **testing phase**.
 
-- Starting a level deducts **5.00 test tokens** from a local test balance.
+- Starting a level charges nothing.
 - Planned token supply is 1,000,000,000. 10% (100,000,000) is the in-game airdrop pool, tracked only as test tokens.
 - Gift crates drop test tokens during the level. Level 1 pays 12.00 and level 100 pays 28.00 if every crate is collected. The full 100-level reward path pays 2,000.00. 50,000 players × 2,000.00 = 100,000,000, so the pool covers at least 50,000 players. Each player is capped at 2,000.00 airdrop test tokens.
 - Daily check-in adds 5.00 test tokens to the same local balance. Check-in is separate from the airdrop path.

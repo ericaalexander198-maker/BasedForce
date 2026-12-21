@@ -3,9 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#050914" />
+    <meta name="theme-color" content="#07060c" />
     <title>BasedForce</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%23050914'/><path d='M32 8 L52 48 L32 40 L12 48 Z' fill='%233de0ff'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='8' fill='%2307060c'/><path d='M32 8 L52 48 L32 40 L12 48 Z' fill='%23ffb44a'/></svg>" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -14,6 +14,7 @@
 
       <section id="menu" class="screen menu-screen">
         <div class="menu-shell">
+          <div class="deck-rail" aria-hidden="true"><span>BF</span><span>SORTIE DECK</span><span>01</span></div>
           <div class="menu-top">
             <div class="trophy" title="Best progress">
               <span class="trophy-mark">▲</span>
@@ -27,7 +28,7 @@
 
           <div class="login-card" id="login-card">
             <div class="login-copy">
-              <p class="eyebrow">Base login</p>
+              <p class="eyebrow">Comms · Base login</p>
               <p id="wallet-status" class="login-status">Connect a wallet on Base. Login only asks for your address. Play still works without a wallet.</p>
             </div>
             <div class="login-actions">
@@ -37,9 +38,10 @@
           </div>
 
           <div class="menu-hero">
-            <p class="eyebrow">Testing phase</p>
+            <p class="eyebrow">Vertical sortie · testing phase</p>
             <h1>BasedForce</h1>
-            <p class="test-banner">Test economy only. The 5 test-token entry is simulated. No real money is charged.</p>
+            <p class="hero-rule" aria-hidden="true"></p>
+            <p class="test-banner">Test economy only. Starting a level is free. No real money is charged.</p>
           </div>
           <div class="menu-tools">
             <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
@@ -49,13 +51,13 @@
           </div>
 
           <div class="menu-actions">
-            <button id="btn-play" class="play-btn">Play</button>
+            <button id="btn-play" class="play-btn">Launch</button>
             <button id="btn-hangar" class="ship-btn" aria-label="Open hangar">
               <canvas id="menu-ship" width="88" height="88"></canvas>
               <span>Hangar</span>
             </button>
           </div>
-          <p id="checkin-status" class="muted">Check in today before starting a level.</p>
+          <p id="checkin-status" class="muted">Optional daily check-in adds 5.00 test tokens. Starting a level is free.</p>
         </div>
       </section>
 
@@ -63,7 +65,7 @@
         <div class="panel wide level-panel">
           <div class="panel-head">
             <div class="level-heading">
-              <p class="eyebrow">Mission board</p>
+              <p class="eyebrow">Sortie ladder</p>
               <h2>Select level</h2>
             </div>
             <button id="btn-levels-back" class="ghost">Back</button>
@@ -82,15 +84,18 @@
               <strong id="airdrop-earned">0.00</strong>
             </div>
           </div>
-          <p class="muted" id="level-board-note">Each start costs 5.00 test tokens. Gift crates drop at random times. Uncollected crates are not granted. Test accounting only. No token is deployed.</p>
-          <div id="level-grid" class="level-grid"></div>
+          <p class="muted" id="level-board-note">Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. Test accounting only. No token is deployed.</p>
+          <div id="level-grid" class="level-grid sortie-ladder"></div>
         </div>
       </section>
 
       <section id="hangar" class="screen hidden">
         <div class="panel wide">
           <div class="panel-head">
-            <h2>Hangar</h2>
+            <div>
+              <p class="eyebrow">Bay 02 · loadout</p>
+              <h2>Hangar</h2>
+            </div>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
           <p class="muted">Spend points on fighter skins, abilities, and SAM drone levels. Two SAM drones always fly beside your fighter.</p>
@@ -108,7 +113,10 @@
       <section id="options" class="screen hidden">
         <div class="panel">
           <div class="panel-head">
-            <h2>Options</h2>
+            <div>
+              <p class="eyebrow">Systems rack</p>
+              <h2>Options</h2>
+            </div>
             <button id="btn-options-back" class="ghost">Back</button>
           </div>
           <label class="opt">Sound <button id="btn-sound-options">On</button></label>
@@ -168,7 +176,7 @@
           <span id="result-best">Level 0</span>
         </div>
         <div class="panel result-panel">
-          <p id="result-kicker" class="eyebrow">Mission report</p>
+          <p id="result-kicker" class="eyebrow">Debrief</p>
           <h2 id="result-title">Victory</h2>
           <p class="score-label">Score</p>
           <p id="result-score" class="big-score">0</p>
@@ -184,6 +192,7 @@
       <div id="toast" class="toast hidden"></div>
       <div id="confirm" class="screen hidden">
         <div class="panel">
+          <p class="eyebrow">Launch check</p>
           <h2 id="confirm-title">Start level</h2>
           <p id="confirm-body"></p>
           <p class="muted">Two SAM drones fly with you for free. Upgrade them in the Hangar.</p>
@@ -195,7 +204,7 @@
       </div>
       <div id="chain-prompt" class="screen hidden">
         <div class="panel">
-          <p class="eyebrow">Network</p>
+          <p class="eyebrow">Comms · network</p>
           <h2>Switch to Base</h2>
           <p id="chain-prompt-body">Login requires the Base network (chain 8453). Switch your wallet to Base to continue.</p>
           <p class="muted">This login only reads your address. It does not ask for a signature, transaction, token approval, or recovery phrase.</p>
