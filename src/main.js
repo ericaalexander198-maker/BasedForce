@@ -3,8 +3,11 @@ import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import {
   AIRDROP_POOL,
+  AIRDROP_PLAYER_TARGET,
+  CHECK_IN_REWARD,
   MAX_AIRDROP_PER_PLAYER,
   MAX_LEVEL,
+  fullPathPlayersInPool,
   levelConfig,
   rewardPathTotal,
 } from './levels.js';
@@ -133,7 +136,7 @@ function refreshStats() {
   const checked = save.lastCheckIn === todayKey();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : 'Optional daily check-in adds 5.00 test tokens. Starting a level is free.';
+    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} test tokens. Starting a level is free.`;
   $('btn-checkin').disabled = checked;
   $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
   const loginBtn = $('btn-login');
@@ -172,7 +175,7 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. Full reward path: ${rewardPathTotal().toFixed(2)} test tokens. Test accounting only.`;
+  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} test tokens per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. Test accounting only.`;
   for (let sector = 0; sector < 10; sector += 1) {
     const band = document.createElement('section');
     band.className = 'sortie-band';
@@ -433,11 +436,11 @@ function bind() {
     yesterday.setDate(yesterday.getDate() - 1);
     save.checkInStreak = save.lastCheckIn === todayKey(yesterday) ? save.checkInStreak + 1 : 1;
     save.lastCheckIn = today;
-    save.testBalance = Number((save.testBalance + 5).toFixed(2));
+    save.testBalance = Number((save.testBalance + CHECK_IN_REWARD).toFixed(2));
     persist();
     sfx.checkin();
     refreshStats();
-    toast('Checked in. +5.00 test tokens added to the local test balance.');
+    toast(`Checked in. +${CHECK_IN_REWARD.toFixed(2)} test tokens added to the local test balance.`);
   });
   $('btn-play').addEventListener('click', () => { sfx.ui(); renderLevels(); show('levels'); });
   $('btn-hangar').addEventListener('click', () => { sfx.ui(); renderHangar(); show('hangar'); });
