@@ -1,5 +1,9 @@
 export const MAX_LEVEL = 100;
 export const ENTRY_COST = 5;
+export const TOKEN_SUPPLY = 1_000_000_000;
+export const AIRDROP_POOL = 100_000_000;
+export const AIRDROP_PLAYER_TARGET = 50_000;
+export const MAX_AIRDROP_PER_PLAYER = AIRDROP_POOL / AIRDROP_PLAYER_TARGET;
 
 export const DIFFICULTY = {
   relaxed: { hp: 0.75, fire: 1.25, speed: 0.85, label: 'Relaxed' },
@@ -18,7 +22,7 @@ export function levelConfig(level) {
     enemySpeedMul: 1 + t * 0.55,
     fireInterval: Math.max(0.4, 1.8 - t * 1.25),
     bulletSpeed: 180 + t * 220,
-    giftBudget: Number((4.2 + t * 2.6).toFixed(2)),
+    giftBudget: giftBudgetForLevel(L),
     pointsClear: 80 + L * 6,
     spawnGap: Math.max(0.16, 0.5 - t * 0.28),
   };
@@ -108,6 +112,20 @@ export function formationSlots(count, waveIndex, width) {
     slots.push({ x, y });
   }
   return slots;
+}
+
+export function giftBudgetForLevel(level) {
+  const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
+  const startCents = 1200;
+  const endCents = 2800;
+  const cents = startCents + Math.round(((L - 1) * (endCents - startCents)) / (MAX_LEVEL - 1));
+  return cents / 100;
+}
+
+export function rewardPathTotal() {
+  let total = 0;
+  for (let level = 1; level <= MAX_LEVEL; level += 1) total += giftBudgetForLevel(level);
+  return Number(total.toFixed(2));
 }
 
 export function splitGiftBudget(budget, count) {

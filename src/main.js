@@ -1,7 +1,14 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
-import { ENTRY_COST, MAX_LEVEL, levelConfig } from './levels.js';
+import {
+  AIRDROP_POOL,
+  ENTRY_COST,
+  MAX_AIRDROP_PER_PLAYER,
+  MAX_LEVEL,
+  levelConfig,
+  rewardPathTotal,
+} from './levels.js';
 import {
   ABILITIES,
   SKINS,
@@ -125,11 +132,11 @@ function refreshStats() {
     loginBtn.textContent = 'Switch to Base';
     disconnectBtn.classList.remove('hidden');
   } else if (!hasInjectedWallet()) {
-    $('wallet-status').textContent = 'No wallet found. You can still play. Login with Base when a wallet is available.';
+    $('wallet-status').textContent = 'No wallet found. You can still play. Login only asks the wallet for your address.';
     loginBtn.textContent = 'Login with Base';
     disconnectBtn.classList.add('hidden');
   } else {
-    $('wallet-status').textContent = 'Connect a wallet on Base. Play still works without a wallet.';
+    $('wallet-status').textContent = 'Connect a wallet on Base. Login only asks for your address. No signature or transaction.';
     loginBtn.textContent = 'Login with Base';
     disconnectBtn.classList.add('hidden');
   }
@@ -147,11 +154,19 @@ function applySettings() {
 function renderLevels() {
   const grid = $('level-grid');
   grid.innerHTML = '';
+  $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
+  $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
+  $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
+  $('level-board-note').textContent = `Each start costs 5.00 test tokens. Gift crates drop at random times. Uncollected crates are not granted. Full reward path: ${rewardPathTotal().toFixed(2)} test tokens. Test accounting only.`;
   for (let i = 1; i <= MAX_LEVEL; i += 1) {
     const btn = document.createElement('button');
     const unlocked = i === 1 || i <= save.highestCleared + 1;
-    btn.textContent = String(i);
+    const cfg = levelConfig(i);
+    const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
+    btn.type = 'button';
     btn.disabled = !unlocked;
+    btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} test tokens`);
+    btn.innerHTML = `<span class="level-num">${i}</span><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)}</span>`;
     if (i <= save.highestCleared) btn.classList.add('cleared');
     if (!unlocked) btn.classList.add('locked');
     btn.addEventListener('click', () => askStart(i));
@@ -255,7 +270,8 @@ function askStart(level) {
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Start level ${level}`;
-  $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth about ${formatTokens(cfg.giftBudget)} in total, dropped across the fight. Test only. No real money is charged.`;
+  const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
+  $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth ${formatTokens(cfg.giftBudget)}, dropped at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}. Test only.`;
   ui.confirm.classList.remove('hidden');
 }
 
@@ -458,7 +474,10 @@ game = new Game($('view'), {
   onEnd(report) {
     const points = report.kills * 3 + (report.won ? levelConfig(report.level).pointsClear : 10);
     save.points += points;
-    const tokens = Number(report.gifts.toFixed(2));
+    const collected = Number(report.gifts.toFixed(2));
+    const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
+    const tokens = Number(Math.min(collected, remaining).toFixed(2));
+    save.airdropEarned = Number(((save.airdropEarned || 0) + tokens).toFixed(2));
     save.testBalance = Number((save.testBalance + tokens).toFixed(2));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
     persist();
@@ -478,6 +497,7 @@ game = new Game($('view'), {
       <li>Points earned: ${points}</li>
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
       <li>Test tokens collected: ${formatTokens(tokens)}</li>
+      <li>Airdrop earned: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
     `;
     $('btn-result-again').textContent = 'Continue';

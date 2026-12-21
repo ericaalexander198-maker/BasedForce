@@ -28,7 +28,7 @@
           <div class="login-card" id="login-card">
             <div class="login-copy">
               <p class="eyebrow">Base login</p>
-              <p id="wallet-status" class="login-status">Connect a wallet on Base. Play still works without a wallet.</p>
+              <p id="wallet-status" class="login-status">Connect a wallet on Base. Login only asks for your address. Play still works without a wallet.</p>
             </div>
             <div class="login-actions">
               <button id="btn-login" class="login-btn">Login with Base</button>
@@ -60,12 +60,29 @@
       </section>
 
       <section id="levels" class="screen hidden">
-        <div class="panel wide">
+        <div class="panel wide level-panel">
           <div class="panel-head">
-            <h2>Select level</h2>
+            <div class="level-heading">
+              <p class="eyebrow">Mission board</p>
+              <h2>Select level</h2>
+            </div>
             <button id="btn-levels-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Each start costs 5.00 test tokens. Gift crates appear during the level, not all at once.</p>
+          <div class="airdrop-board" id="airdrop-board">
+            <div>
+              <span>Airdrop pool</span>
+              <strong id="airdrop-pool">100,000,000</strong>
+            </div>
+            <div>
+              <span>Player cap</span>
+              <strong id="airdrop-cap">2,000.00</strong>
+            </div>
+            <div>
+              <span>Earned</span>
+              <strong id="airdrop-earned">0.00</strong>
+            </div>
+          </div>
+          <p class="muted" id="level-board-note">Each start costs 5.00 test tokens. Gift crates drop at random times. Uncollected crates are not granted. Test accounting only. No token is deployed.</p>
           <div id="level-grid" class="level-grid"></div>
         </div>
       </section>
@@ -181,7 +198,7 @@
           <p class="eyebrow">Network</p>
           <h2>Switch to Base</h2>
           <p id="chain-prompt-body">Login requires the Base network (chain 8453). Switch your wallet to Base to continue.</p>
-          <p class="muted">This login only reads your address. No token, mint, or payment is requested.</p>
+          <p class="muted">This login only reads your address. It does not ask for a signature, transaction, token approval, or recovery phrase.</p>
           <div class="row">
             <button id="btn-switch-base" class="primary">Switch to Base</button>
             <button id="btn-switch-cancel">Cancel</button>
