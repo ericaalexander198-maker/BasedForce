@@ -3,7 +3,6 @@ import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import {
   AIRDROP_POOL,
-  ENTRY_COST,
   MAX_AIRDROP_PER_PLAYER,
   MAX_LEVEL,
   levelConfig,
@@ -118,7 +117,7 @@ function refreshStats() {
   const checked = save.lastCheckIn === todayKey();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : 'Check in today before starting a level.';
+    : 'Optional daily check-in adds 5.00 test tokens. Starting a level is free.';
   $('btn-checkin').disabled = checked;
   $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
   const loginBtn = $('btn-login');
@@ -157,20 +156,34 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Each start costs 5.00 test tokens. Gift crates drop at random times. Uncollected crates are not granted. Full reward path: ${rewardPathTotal().toFixed(2)} test tokens. Test accounting only.`;
-  for (let i = 1; i <= MAX_LEVEL; i += 1) {
-    const btn = document.createElement('button');
-    const unlocked = i === 1 || i <= save.highestCleared + 1;
-    const cfg = levelConfig(i);
-    const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
-    btn.type = 'button';
-    btn.disabled = !unlocked;
-    btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} test tokens`);
-    btn.innerHTML = `<span class="level-num">${i}</span><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)}</span>`;
-    if (i <= save.highestCleared) btn.classList.add('cleared');
-    if (!unlocked) btn.classList.add('locked');
-    btn.addEventListener('click', () => askStart(i));
-    grid.appendChild(btn);
+  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. Full reward path: ${rewardPathTotal().toFixed(2)} test tokens. Test accounting only.`;
+  for (let sector = 0; sector < 10; sector += 1) {
+    const band = document.createElement('section');
+    band.className = 'sortie-band';
+    const head = document.createElement('p');
+    head.className = 'sortie-label';
+    const from = sector * 10 + 1;
+    const to = from + 9;
+    head.textContent = `Sector ${String(sector + 1).padStart(2, '0')} · Levels ${from}–${to}`;
+    const row = document.createElement('div');
+    row.className = 'sortie-row';
+    for (let i = from; i <= to; i += 1) {
+      const btn = document.createElement('button');
+      const unlocked = i === 1 || i <= save.highestCleared + 1;
+      const cfg = levelConfig(i);
+      const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
+      btn.type = 'button';
+      btn.disabled = !unlocked;
+      btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} test tokens`);
+      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-copy"><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)} test tokens</span></span>`;
+      if (i <= save.highestCleared) btn.classList.add('cleared');
+      if (unlocked && i > save.highestCleared) btn.classList.add('ready');
+      if (!unlocked) btn.classList.add('locked');
+      btn.addEventListener('click', () => askStart(i));
+      row.appendChild(btn);
+    }
+    band.append(head, row);
+    grid.appendChild(band);
   }
 }
 
@@ -259,26 +272,15 @@ function renderHangar() {
 }
 
 function askStart(level) {
-  if (save.lastCheckIn !== todayKey()) {
-    toast('Daily check-in is required before starting a level.');
-    return;
-  }
-  if (save.testBalance < ENTRY_COST) {
-    toast('Not enough test tokens for the 5.00 entry.');
-    return;
-  }
   pendingLevel = level;
   const cfg = levelConfig(level);
-  $('confirm-title').textContent = `Start level ${level}`;
+  $('confirm-title').textContent = `Launch level ${level}`;
   const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
-  $('confirm-body').textContent = `Entry is ${formatTokens(ENTRY_COST)} from your local test balance. This level has gift crates worth ${formatTokens(cfg.giftBudget)}, dropped at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}. Test only.`;
+  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}. Test only.`;
   ui.confirm.classList.remove('hidden');
 }
 
 function startLevel(level) {
-  save.testBalance = Number((save.testBalance - ENTRY_COST).toFixed(2));
-  persist();
-  refreshStats();
   lastLevel = level;
   show('play');
   $('btn-pause').textContent = '❚❚';

@@ -1,5 +1,4 @@
 export const MAX_LEVEL = 100;
-export const ENTRY_COST = 5;
 export const TOKEN_SUPPLY = 1_000_000_000;
 export const AIRDROP_POOL = 100_000_000;
 export const AIRDROP_PLAYER_TARGET = 50_000;
