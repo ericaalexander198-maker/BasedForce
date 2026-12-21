@@ -22,8 +22,7 @@ export function levelConfig(level) {
     fireInterval: Math.max(0.4, 1.8 - t * 1.25),
     bulletSpeed: 180 + t * 220,
     giftBudget: giftBudgetForLevel(L),
-    pointsClear: 80 + L * 6,
-    spawnGap: Math.max(0.16, 0.5 - t * 0.28),
+    spawnGap: Math.max(0.22, 0.55 - t * 0.22),
   };
 }
 
@@ -45,22 +44,34 @@ export function enemyPoolForLevel(level) {
 }
 
 export const BOSSES = [
-  { id: 'overseer', name: 'Overseer', power: 1, hp: 36 },
-  { id: 'warden', name: 'Warden', power: 2, hp: 40 },
-  { id: 'hydra', name: 'Hydra', power: 3, hp: 48 },
-  { id: 'reaper', name: 'Reaper', power: 4, hp: 52 },
-  { id: 'queen', name: 'Queen', power: 5, hp: 58 },
-  { id: 'tempest', name: 'Tempest', power: 6, hp: 60 },
-  { id: 'colossus', name: 'Colossus', power: 7, hp: 64 },
-  { id: 'crown', name: 'Crown', power: 8, hp: 70 },
-  { id: 'seraph', name: 'Seraph', power: 9, hp: 74 },
-  { id: 'dread', name: 'Dreadnought', power: 10, hp: 78 },
-  { id: 'hollow', name: 'Hollow', power: 11, hp: 82 },
-  { id: 'leviathan', name: 'Leviathan', power: 12, hp: 86 },
-  { id: 'omen', name: 'Omen', power: 13, hp: 90 },
-  { id: 'tyrant', name: 'Tyrant', power: 14, hp: 96 },
-  { id: 'apex', name: 'Apex', power: 15, hp: 104 },
+  { id: 'overseer', name: 'Ion Marshal', power: 1, hp: 48 },
+  { id: 'warden', name: 'Dock Warden', power: 2, hp: 54 },
+  { id: 'hydra', name: 'Coil Hydra', power: 3, hp: 62 },
+  { id: 'reaper', name: 'Night Reaper', power: 4, hp: 68 },
+  { id: 'queen', name: 'Hive Queen', power: 5, hp: 74 },
+  { id: 'tempest', name: 'Arc Tempest', power: 6, hp: 78 },
+  { id: 'colossus', name: 'Iron Hull', power: 7, hp: 84 },
+  { id: 'crown', name: 'Sun Crown', power: 8, hp: 90 },
+  { id: 'seraph', name: 'Glass Wing', power: 9, hp: 96 },
+  { id: 'dread', name: 'Void Keel', power: 10, hp: 102 },
+  { id: 'hollow', name: 'Null Hollow', power: 11, hp: 108 },
+  { id: 'leviathan', name: 'Deep Tide', power: 12, hp: 114 },
+  { id: 'omen', name: 'Red Omen', power: 13, hp: 120 },
+  { id: 'tyrant', name: 'Ash Tyrant', power: 14, hp: 128 },
+  { id: 'apex', name: 'Last Apex', power: 15, hp: 138 },
 ];
+
+export const WAVE_PATTERNS = [
+  { id: 'gate', name: 'Gate', banner: 'GATE · SLIP THE GAP' },
+  { id: 'pincer', name: 'Pincer', banner: 'PINCER · BREAK A SIDE' },
+  { id: 'sweep', name: 'Sweep', banner: 'SWEEP · WAIT THE TURN' },
+  { id: 'dive', name: 'Dive', banner: 'DIVE · DODGE THE DROP' },
+  { id: 'cross', name: 'Crossfire', banner: 'CROSSFIRE · SHIFT LANES' },
+];
+
+export function wavePatternFor(waveIndex) {
+  return WAVE_PATTERNS[(Math.max(1, waveIndex) - 1) % WAVE_PATTERNS.length];
+}
 
 export function bossPowerCap(level) {
   const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
@@ -87,28 +98,37 @@ export function isBossType(type) {
 
 export function formationSlots(count, waveIndex, width) {
   const slots = [];
-  const pattern = waveIndex % 5;
+  const pattern = wavePatternFor(waveIndex).id;
   const margin = 36;
   for (let i = 0; i < count; i += 1) {
-    const col = i % 5;
-    const row = Math.floor(i / 5);
-    let x = margin + ((col + 0.5) / 5) * (width - margin * 2);
-    let y = -40 - row * 46;
-    if (pattern === 1) {
-      x = width * 0.5 + (i - (count - 1) / 2) * 42;
-      y = -50 - Math.abs(i - (count - 1) / 2) * 18;
-    } else if (pattern === 2) {
-      x = ((i % 2) * 2 - 1) * (70 + row * 16) + width * 0.5;
-      y = -40 - row * 40;
-    } else if (pattern === 3) {
-      const a = (i / Math.max(1, count)) * Math.PI * 2;
-      x = width * 0.5 + Math.cos(a) * Math.min(140, width * 0.32);
-      y = -70 + Math.sin(a) * 28;
-    } else if (pattern === 4) {
-      x = margin + ((i * 67) % Math.max(40, width - margin * 2));
-      y = -30 - (i % 4) * 36;
+    const side = i % 2 === 0 ? -1 : 1;
+    const row = Math.floor(i / 2);
+    let x = width * 0.5;
+    let y = -40 - row * 42;
+    let role = 'hold';
+    if (pattern === 'gate') {
+      const lane = i % 2 === 0 ? 0.28 : 0.72;
+      x = width * lane + ((row % 2) * 10 - 5);
+      y = -36 - row * 48;
+      role = 'gate';
+    } else if (pattern === 'pincer') {
+      x = side < 0 ? margin + 18 : width - margin - 18;
+      y = -30 - row * 40;
+      role = side < 0 ? 'left' : 'right';
+    } else if (pattern === 'sweep') {
+      x = margin + ((i + 0.5) / count) * (width - margin * 2);
+      y = -44 - (i % 2) * 28;
+      role = 'sweep';
+    } else if (pattern === 'dive') {
+      x = margin + ((i + 0.5) / count) * (width - margin * 2);
+      y = -50 - (i % 3) * 22;
+      role = i % 2 === 0 ? 'dive-a' : 'dive-b';
+    } else {
+      x = side < 0 ? width * 0.3 : width * 0.7;
+      y = -34 - row * 44;
+      role = side < 0 ? 'cross-left' : 'cross-right';
     }
-    slots.push({ x, y });
+    slots.push({ x, y, role });
   }
   return slots;
 }

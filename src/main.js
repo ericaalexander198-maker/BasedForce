@@ -10,10 +10,13 @@ import {
 } from './levels.js';
 import {
   ABILITIES,
+  FIRE_MODES,
   SKINS,
-  abilityCost,
+  fireModeById,
   formatTokens,
   loadSave,
+  nextCost,
+  nextGate,
   skinById,
   todayKey,
   writeSave,
@@ -52,18 +55,32 @@ let previewTick = 0;
 
 function persist() { writeSave(save); }
 
+function visiblePanel() {
+  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'chain-prompt'];
+  for (const id of ids) {
+    const screen = $(id);
+    if (screen && !screen.classList.contains('hidden')) {
+      return screen.querySelector('.panel') || screen;
+    }
+  }
+  return null;
+}
+
 function toast(msg) {
   const el = $('toast');
   const menuOpen = !$('menu').classList.contains('hidden');
+  const panel = menuOpen ? null : visiblePanel();
   el.textContent = msg;
   el.classList.remove('hidden');
-  el.classList.toggle('toast-inline', menuOpen);
+  el.classList.toggle('toast-inline', menuOpen || Boolean(panel));
   if (menuOpen) {
     document.querySelector('.menu-shell').insertBefore(el, document.querySelector('.menu-hero'));
+  } else if (panel) {
+    panel.insertBefore(el, panel.firstChild);
   } else if (el.parentElement !== document.getElementById('app')) {
     document.getElementById('app').appendChild(el);
   }
-  document.getElementById('app').classList.add('toast-open');
+  document.getElementById('app').classList.toggle('toast-open', !menuOpen && !panel);
   clearTimeout(toast._t);
   toast._t = setTimeout(() => {
     el.classList.add('hidden');
@@ -104,7 +121,6 @@ function drawMenuShip() {
 
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
-  $('stat-points').textContent = `${save.points} pts`;
   $('stat-best').textContent = `Level ${save.highestCleared}`;
   $('btn-sound').textContent = save.sound ? 'Sound on' : 'Sound off';
   $('btn-sound-options').textContent = save.sound ? 'On' : 'Off';
@@ -200,9 +216,22 @@ function drawHangarPreview() {
   drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.7);
 }
 
+function canBuy(cost, gate) {
+  return save.highestCleared >= gate && save.testBalance >= cost;
+}
+
+function buyLabel(cost, gate, maxed) {
+  if (maxed) return 'Maxed';
+  if (save.highestCleared < gate) return `Clear level ${gate}`;
+  return `Buy ${Number(cost).toFixed(2)}`;
+}
+
 function renderHangar() {
   const equipped = skinById(save.selectedSkin);
+  const fire = fireModeById(save.equippedFire);
+  const fireTier = fire.id === 'forward' ? 0 : (save.fireModes[fire.id] || 0);
   $('hangar-skin-name').textContent = `Equipped: ${equipped.name}`;
+  $('hangar-fire-name').textContent = fireTier ? `Fire mode: ${fire.name} ${fireTier}/${fire.max}` : `Fire mode: ${fire.name}`;
   drawHangarPreview();
   const skins = $('skin-list');
   skins.innerHTML = '';
@@ -214,14 +243,15 @@ function renderHangar() {
     swatch.className = 'swatch';
     drawSkinIcon(swatch, skin.id);
     const info = document.createElement('div');
-    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
+    const gateNote = !owned && skin.unlockLevel > 0 ? `<small class="gate">Clear level ${skin.unlockLevel}</small>` : '';
+    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>${gateNote}`;
     const btn = document.createElement('button');
     if (!owned) {
-      btn.textContent = `Unlock ${skin.cost} pts`;
-      btn.disabled = save.points < skin.cost;
+      btn.textContent = buyLabel(skin.cost, skin.unlockLevel, false);
+      btn.disabled = !canBuy(skin.cost, skin.unlockLevel);
       btn.addEventListener('click', () => {
-        if (save.points < skin.cost) return;
-        save.points -= skin.cost;
+        if (!canBuy(skin.cost, skin.unlockLevel)) return;
+        save.testBalance = Number((save.testBalance - skin.cost).toFixed(2));
         save.unlockedSkins.push(skin.id);
         save.selectedSkin = skin.id;
         persist();
@@ -245,20 +275,68 @@ function renderHangar() {
     skins.appendChild(card);
   });
 
+  const fires = $('fire-list');
+  fires.innerHTML = '';
+  FIRE_MODES.forEach((mode) => {
+    const level = mode.id === 'forward' ? 0 : (save.fireModes[mode.id] || 0);
+    const card = document.createElement('div');
+    card.className = 'card';
+    const cost = nextCost(mode, level);
+    const gate = nextGate(mode, level);
+    const tierText = mode.id === 'forward' ? 'Starter' : `${level}/${mode.max}`;
+    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} test tokens</small>` : '';
+    card.innerHTML = `<div><strong>${mode.name} ${tierText}</strong><small>${mode.blurb}</small>${gateNote}</div>`;
+    const actions = document.createElement('div');
+    actions.className = 'card-actions';
+    if (mode.id !== 'forward' && level < mode.max) {
+      const buy = document.createElement('button');
+      buy.textContent = buyLabel(cost, gate, false);
+      buy.disabled = !canBuy(cost, gate);
+      buy.addEventListener('click', () => {
+        if (!canBuy(cost, gate)) return;
+        save.testBalance = Number((save.testBalance - cost).toFixed(2));
+        save.fireModes[mode.id] = level + 1;
+        save.equippedFire = mode.id;
+        persist();
+        sfx.ui();
+        renderHangar();
+        refreshStats();
+        toast(`${mode.name} upgraded`);
+      });
+      actions.appendChild(buy);
+    }
+    const equip = document.createElement('button');
+    const owned = mode.id === 'forward' || level > 0;
+    equip.textContent = save.equippedFire === mode.id ? 'Equipped' : 'Equip';
+    equip.disabled = !owned || save.equippedFire === mode.id;
+    equip.addEventListener('click', () => {
+      if (!owned) return;
+      save.equippedFire = mode.id;
+      persist();
+      sfx.ui();
+      renderHangar();
+    });
+    actions.appendChild(equip);
+    card.appendChild(actions);
+    fires.appendChild(card);
+  });
+
   const abilities = $('ability-list');
   abilities.innerHTML = '';
   ABILITIES.forEach((ab) => {
     const level = save.abilities[ab.id] || 0;
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small></div>`;
+    const cost = nextCost(ab, level);
+    const gate = nextGate(ab, level);
+    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} test tokens</small>` : '';
+    card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small>${gateNote}</div>`;
     const btn = document.createElement('button');
-    const cost = abilityCost(level);
-    btn.textContent = level >= ab.max ? 'Maxed' : `Upgrade ${cost} pts`;
-    btn.disabled = level >= ab.max || save.points < cost;
+    btn.textContent = buyLabel(cost, gate, level >= ab.max);
+    btn.disabled = level >= ab.max || !canBuy(cost, gate);
     btn.addEventListener('click', () => {
-      if ((save.abilities[ab.id] || 0) >= ab.max || save.points < cost) return;
-      save.points -= cost;
+      if ((save.abilities[ab.id] || 0) >= ab.max || !canBuy(cost, gate)) return;
+      save.testBalance = Number((save.testBalance - cost).toFixed(2));
       save.abilities[ab.id] = level + 1;
       persist();
       sfx.ui();
@@ -454,6 +532,7 @@ game = new Game($('view'), {
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
     $('hud-drone').textContent = `2 drones · SAM Lv ${state.droneLevel || 0}`;
+    $('hud-fire').textContent = state.fireTier ? `${state.fireMode} ${state.fireTier}` : (state.fireMode || 'Forward shot');
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {
@@ -474,8 +553,6 @@ game = new Game($('view'), {
     if (typeof sfx[name] === 'function') sfx[name]();
   },
   onEnd(report) {
-    const points = report.kills * 3 + (report.won ? levelConfig(report.level).pointsClear : 10);
-    save.points += points;
     const collected = Number(report.gifts.toFixed(2));
     const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
     const tokens = Number(Math.min(collected, remaining).toFixed(2));
@@ -488,15 +565,16 @@ game = new Game($('view'), {
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
     $('result-score').textContent = String(report.score || 0);
     $('result-tokens').textContent = formatTokens(save.testBalance);
-    $('result-best').textContent = `Level ${save.highestCleared}`;
+    $('result-best').textContent = `Level ${report.level}`;
     $('result-body').textContent = report.won
       ? `Level ${report.level} cleared. Only collected gift crates count.`
-      : `Level ${report.level} failed. Collected test tokens and points are kept.`;
+      : `Level ${report.level} failed. Collected test tokens are kept.`;
     const shots = report.shotStats || { total: 0, aimed: 0 };
     const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
+    const bossLine = report.bossSeen && report.bossName ? `<li>Boss: ${report.bossName}</li>` : '';
     $('result-list').innerHTML = `
       <li>Kills: ${report.kills}</li>
-      <li>Points earned: ${points}</li>
+      ${bossLine}
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
       <li>Test tokens collected: ${formatTokens(tokens)}</li>
       <li>Airdrop earned: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
@@ -550,6 +628,22 @@ window.__basedforce = {
   music,
   startLevel,
   askStart,
+  equipFire(id) {
+    if (id !== 'forward') save.fireModes[id] = Math.max(1, save.fireModes[id] || 0);
+    save.equippedFire = id;
+    persist();
+  },
+  forceBoss() {
+    if (!game.playing) return '';
+    game.enemies = [];
+    game.spawning = false;
+    game.spawnQueue = [];
+    game.waveIndex = game.cfg.waves;
+    game.bossSpawned = false;
+    game.waveTimer = 0;
+    game.beginWave();
+    return game.bossType;
+  },
   spawnShowcase() {
     if (!game.playing) return [];
     const types = ['falcon', 'hornet', 'phantom', 'striker', 'lynx', 'kestrel', 'mantis', 'spectre', 'raptor', 'scythe', 'bomber', 'vortex', 'needle', 'forge', 'mirage', 'harrier', 'gale', 'obsidian'];

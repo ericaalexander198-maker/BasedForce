@@ -960,6 +960,7 @@ const POWER_COLORS = {
   repair: '#ff8aa0',
   bomb: '#ffb347',
   spread: '#3de0ff',
+  lane: '#7af0ff',
   rapid: '#7af0ff',
   speed: '#ffe08a',
   pierce: '#c9a6ff',
@@ -985,7 +986,7 @@ export function drawPowerup(ctx, kind, x, y) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const mark = {
-    shield: 'S', repair: '+', bomb: 'B', spread: 'W', rapid: 'R',
+    shield: 'S', repair: '+', bomb: 'B', spread: 'W', lane: 'L', rapid: 'R',
     speed: '»', pierce: 'P', cloak: 'C', overdrive: 'X', nova: 'N', magnet: 'M',
   }[kind] || '?';
   ctx.fillText(mark, 0, 0.5);
@@ -1005,7 +1006,7 @@ export const BULLET_STYLES = {
   pulse: { shape: 'pulse', color: '#ff6b9a', r: 5.6 },
 };
 
-export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.PI / 2, kind = 'orb') {
+export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.PI / 2, kind = 'orb', radius = 0) {
   if (enemy) {
     if (aimed) {
       ctx.save();
@@ -1096,6 +1097,41 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
       ctx.arc(0, 0, 5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  } else if (kind === 'triple') {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - 1.6, y - 10, 3.2, 18);
+    ctx.fillStyle = '#f4ffff';
+    ctx.fillRect(x - 0.6, y - 8, 1.2, 12);
+  } else if (kind === 'burst') {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 9);
+    ctx.lineTo(x + 3.4, y + 5);
+    ctx.lineTo(x - 3.4, y + 5);
+    ctx.closePath();
+    ctx.fill();
+  } else if (kind === 'cluster') {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff0fa';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  } else if (kind === 'sonic') {
+    const r = radius || 14;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.arc(x, y, r, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(6, r - 7), Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
     ctx.restore();
   } else {
     ctx.fillStyle = color;

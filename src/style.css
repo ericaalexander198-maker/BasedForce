@@ -87,7 +87,7 @@ html, body {
   color: var(--gold); font-size: clamp(11px, 3.2vw, 15px);
   min-width: 0; flex: 1 1 160px;
 }
-.menu-readouts span, .trophy span, .hud-gifts span, #hud-wave, #hud-hp, #hud-boss-name, #hud-boss-hp {
+.menu-readouts span, .trophy span, .hud-gifts span, #hud-wave, #hud-hp, #hud-boss-name, #hud-boss-hp, #hud-fire {
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -359,7 +359,8 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   background: radial-gradient(circle at 50% 40%, #3a2414, #0b0a10 72%);
 }
 #hangar-preview { width: 100%; height: min(180px, 28vh); display: block; }
-#hangar-skin-name { margin: 0; padding: 0 12px 10px; text-align: center; }
+#hangar-skin-name, #hangar-fire-name { margin: 0; padding: 0 12px 8px; text-align: center; }
+.card small.gate { color: var(--gold); }
 .card-list { display: grid; gap: 8px; }
 .card {
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
@@ -369,6 +370,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .card strong { display: block; overflow-wrap: anywhere; }
 .card small { color: var(--muted); display: block; overflow-wrap: anywhere; line-height: 1.35; }
 .card button { min-width: 0; flex: 0 1 auto; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.card-actions button { flex: 1 1 120px; }
+#hud-boss-name { font-size: clamp(10px, 2.8vw, 12px); max-width: 42%; }
 .swatch { width: 44px; height: 44px; flex: 0 0 auto; }
 
 .hud { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -389,20 +393,25 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 #hud-wave { font-size: clamp(11px, 3vw, 13px); }
 .hud-gifts { display: flex; align-items: center; gap: 6px; color: var(--gold); font-size: clamp(12px, 3.2vw, 15px); }
 .gift-star { font-size: 16px; }
-.hud-drone {
+.hud-drone, .hud-fire {
   position: absolute;
   left: calc(10px + var(--safe-left));
-  top: calc(68px + var(--safe-top));
   color: var(--cyan);
   font-size: clamp(10px, 2.8vw, 12px);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  max-width: calc(100% - 88px);
+  max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right));
+  overflow-wrap: anywhere;
+  background: rgba(7, 6, 12, 0.72);
+  padding: 2px 6px;
+  border-radius: 4px;
 }
+.hud-drone { top: calc(64px + var(--safe-top)); }
+.hud-fire { top: calc(84px + var(--safe-top)); color: var(--gold); }
 .hud-boss {
   position: absolute;
   left: 50%;
-  top: calc(104px + var(--safe-top));
+  top: calc(110px + var(--safe-top));
   transform: translateX(-50%);
   width: min(320px, calc(100% - 28px - var(--safe-left) - var(--safe-right)));
   display: flex;
@@ -448,11 +457,20 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   font-size: 12px; color: var(--muted);
 }
 .wave-banner {
-  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
-  width: min(92%, 420px);
-  text-align: center;
-  font-size: clamp(20px, 6.4vw, 34px); letter-spacing: 0.12em; color: var(--gold);
+  position: absolute;
+  left: calc(10px + var(--safe-left));
+  top: calc(106px + var(--safe-top));
+  transform: none;
+  width: auto;
+  max-width: calc(100% - 78px - var(--safe-left) - var(--safe-right));
+  text-align: left;
+  font-size: clamp(10px, 2.8vw, 12px);
+  letter-spacing: 0.06em;
+  color: var(--gold);
   overflow-wrap: anywhere;
+  background: rgba(7, 6, 12, 0.72);
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 .move-hint {
   position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%);
@@ -496,12 +514,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   width: 100%;
   max-width: 100%;
   z-index: auto;
+  margin: 0 0 10px;
 }
 #app.toast-open .screen:not(.menu-screen) {
-  padding-top: calc(var(--pad) + var(--safe-top) + 64px);
+  padding-top: calc(var(--pad) + var(--safe-top) + 78px);
 }
 #app.toast-open .screen:not(.menu-screen) .panel {
-  max-height: calc(100dvh - (2 * var(--pad)) - var(--safe-top) - var(--safe-bottom) - 64px);
+  max-height: calc(100dvh - (2 * var(--pad)) - var(--safe-top) - var(--safe-bottom) - 78px);
 }
 
 @media (max-width: 420px) {
