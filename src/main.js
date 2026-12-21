@@ -55,18 +55,32 @@ let previewTick = 0;
 
 function persist() { writeSave(save); }
 
+function visiblePanel() {
+  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'chain-prompt'];
+  for (const id of ids) {
+    const screen = $(id);
+    if (screen && !screen.classList.contains('hidden')) {
+      return screen.querySelector('.panel') || screen;
+    }
+  }
+  return null;
+}
+
 function toast(msg) {
   const el = $('toast');
   const menuOpen = !$('menu').classList.contains('hidden');
+  const panel = menuOpen ? null : visiblePanel();
   el.textContent = msg;
   el.classList.remove('hidden');
-  el.classList.toggle('toast-inline', menuOpen);
+  el.classList.toggle('toast-inline', menuOpen || Boolean(panel));
   if (menuOpen) {
     document.querySelector('.menu-shell').insertBefore(el, document.querySelector('.menu-hero'));
+  } else if (panel) {
+    panel.insertBefore(el, panel.firstChild);
   } else if (el.parentElement !== document.getElementById('app')) {
     document.getElementById('app').appendChild(el);
   }
-  document.getElementById('app').classList.add('toast-open');
+  document.getElementById('app').classList.toggle('toast-open', !menuOpen && !panel);
   clearTimeout(toast._t);
   toast._t = setTimeout(() => {
     el.classList.add('hidden');
@@ -551,7 +565,7 @@ game = new Game($('view'), {
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
     $('result-score').textContent = String(report.score || 0);
     $('result-tokens').textContent = formatTokens(save.testBalance);
-    $('result-best').textContent = `Level ${save.highestCleared}`;
+    $('result-best').textContent = `Level ${report.level}`;
     $('result-body').textContent = report.won
       ? `Level ${report.level} cleared. Only collected gift crates count.`
       : `Level ${report.level} failed. Collected test tokens are kept.`;

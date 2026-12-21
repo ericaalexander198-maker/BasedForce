@@ -457,11 +457,20 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   font-size: 12px; color: var(--muted);
 }
 .wave-banner {
-  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%);
-  width: min(92%, 420px);
-  text-align: center;
-  font-size: clamp(20px, 6.4vw, 34px); letter-spacing: 0.12em; color: var(--gold);
+  position: absolute;
+  left: calc(10px + var(--safe-left));
+  top: calc(106px + var(--safe-top));
+  transform: none;
+  width: auto;
+  max-width: calc(100% - 78px - var(--safe-left) - var(--safe-right));
+  text-align: left;
+  font-size: clamp(10px, 2.8vw, 12px);
+  letter-spacing: 0.06em;
+  color: var(--gold);
   overflow-wrap: anywhere;
+  background: rgba(7, 6, 12, 0.72);
+  padding: 2px 6px;
+  border-radius: 4px;
 }
 .move-hint {
   position: absolute; left: 50%; bottom: 26%; transform: translateX(-50%);
@@ -505,6 +514,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   width: 100%;
   max-width: 100%;
   z-index: auto;
+  margin: 0 0 10px;
 }
 #app.toast-open .screen:not(.menu-screen) {
   padding-top: calc(var(--pad) + var(--safe-top) + 78px);

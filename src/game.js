@@ -429,7 +429,6 @@ export class Game {
         const boss = bossForLevel(this.level);
         const type = boss.id;
         this.bossType = type;
-        this.hooks.onWave(boss.name.toUpperCase());
         this.spawnEnemy(type, this.w * 0.5, -50);
         this.hooks.onHud(this.hud());
       }
@@ -479,7 +478,7 @@ export class Game {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
     let bottom = 12;
-    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone, .hud-fire').forEach((el) => {
+    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone, .hud-fire, .wave-banner').forEach((el) => {
       if (el.classList.contains('hidden')) return;
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
