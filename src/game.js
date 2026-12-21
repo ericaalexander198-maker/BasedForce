@@ -322,7 +322,7 @@ export class Game {
   firePlayer(dt, rapid) {
     const mode = this.fireMode || 'forward';
     const tier = this.fireTier || 0;
-    const dmg = (this.overdrive > 0 ? 2 : 1) + Math.max(0, tier - 1) * 0.35;
+    const dmg = (this.overdrive > 0 ? 4 : 2) + Math.max(0, tier - 1) * 0.7;
     const pierce = this.pierce > 0 ? 1 : 0;
     const nose = 24 * this.fighterScale();
     const boost = this.laneBoost > 0 ? 1 : 0;
@@ -385,7 +385,7 @@ export class Game {
           vx: (i === 0 ? -20 : 20),
           vy: -180,
           life: 2.8,
-          damage: 1.4 + tier * 0.45,
+          damage: 2.8 + tier * 0.9,
           homing: 3.4 + tier * 0.4,
           trail: [],
           player: true,
@@ -488,8 +488,10 @@ export class Game {
   spawnEnemy(type, x, y, role = 'hold') {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
-    const base = boss ? Math.round(bossById(type).hp * 3.8) : Math.round((art.r > 22 ? 10 : art.r > 18 ? 6 : 3) * 4.6);
-    const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
+    const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
+    const bossLevel = 1 + ((this.level - 1) / 99) * 0.4;
+    const base = boss ? Math.round(bossById(type).hp * 2.1 * bossLevel) : body;
+    const hp = Math.max(1, Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp));
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
