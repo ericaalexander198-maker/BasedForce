@@ -57,8 +57,8 @@ const ENEMY_SHOTS = {
   gale: { kind: 'pellet', color: '#5ce1ff', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget } from './levels.js';
-import { skinById } from './save.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
+import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -76,10 +76,10 @@ function randomGiftTimes(count, waves) {
   return times.sort((a, b) => a - b);
 }
 
-const DROP_KINDS = ['shield', 'spread', 'repair', 'bomb', 'rapid', 'speed', 'pierce', 'cloak', 'overdrive', 'nova', 'magnet'];
+const DROP_KINDS = ['shield', 'lane', 'repair', 'bomb', 'rapid', 'speed', 'pierce', 'cloak', 'overdrive', 'nova', 'magnet'];
 const DROP_LABELS = {
   shield: 'Shield',
-  spread: 'Spread',
+  lane: 'Lane boost',
   repair: 'Repair',
   bomb: 'Bomb',
   rapid: 'Rapid',
@@ -220,7 +220,11 @@ export class Game {
     this.player = { x: this.w * 0.5, y: this.h - 132 * this.unit, r: 22 * this.unit };
     this.pointer.x = this.player.x;
     this.pointer.y = this.player.y;
-    this.runSpread = save.abilities.spread || 0;
+    this.fireMode = save.equippedFire || 'forward';
+    this.fireTier = this.fireMode === 'forward' ? 0 : Math.max(1, save.fireModes?.[this.fireMode] || 1);
+    this.laneBoost = 0;
+    this.burstLeft = 0;
+    this.laserTick = 0;
     this.rapidBoost = 0;
     this.speedBoost = 0;
     this.killSpeed = 1;
@@ -263,6 +267,8 @@ export class Game {
       drone: true,
       droneCount: (this.drones || []).length,
       droneLevel: this.droneLevel || 0,
+      fireMode: fireModeById(this.fireMode).name,
+      fireTier: this.fireTier || 0,
       bossHp: this.bossHud().hp,
       bossMax: this.bossHud().max,
       bossName: this.bossHud().name,
@@ -286,6 +292,135 @@ export class Game {
     return this.paused;
   }
 
+  steerWaveEnemy(enemy, dt) {
+    const pattern = this.wavePattern || 'gate';
+    const t = this.waveClock || 0;
+    if (pattern === 'gate') {
+      const gap = this.w * 0.5;
+      const side = enemy.homeX < gap ? -1 : 1;
+      enemy.x += Math.sin(enemy.phase) * 18 * dt;
+      if (t > 2.4 && Math.floor(t) % 4 < 2) enemy.x += side * 22 * dt;
+    } else if (pattern === 'pincer') {
+      const inward = enemy.role === 'left' ? 1 : -1;
+      const squeeze = t > 1.6 ? 46 : 8;
+      enemy.x += inward * squeeze * dt;
+    } else if (pattern === 'sweep') {
+      const dir = Math.sin(t * 0.9) >= 0 ? 1 : -1;
+      enemy.x += dir * 78 * dt;
+    } else if (pattern === 'dive') {
+      const windowOpen = enemy.role === 'dive-a' ? Math.floor(t) % 4 < 2 : Math.floor(t + 2) % 4 < 2;
+      if (windowOpen && enemy.y < this.h * 0.42) enemy.y += 70 * dt;
+      enemy.x += Math.sin(enemy.phase * 1.4) * 36 * dt;
+    } else if (pattern === 'cross') {
+      const dir = enemy.role === 'cross-left' ? 1 : -1;
+      enemy.x += dir * (40 + Math.sin(t * 1.3) * 50) * dt;
+    } else if (['weaver', 'skitter', 'dart', 'wasp', 'viper', 'hornet', 'kestrel', 'spectre', 'gale', 'mirage'].includes(enemy.type)) {
+      enemy.x += Math.sin(enemy.phase) * 70 * dt;
+    }
+  }
+
+  firePlayer(dt, rapid) {
+    const mode = this.fireMode || 'forward';
+    const tier = this.fireTier || 0;
+    const dmg = (this.overdrive > 0 ? 2 : 1) + Math.max(0, tier - 1) * 0.35;
+    const pierce = this.pierce > 0 ? 1 : 0;
+    const nose = 24 * this.fighterScale();
+    const boost = this.laneBoost > 0 ? 1 : 0;
+    this.laserBeam = null;
+    if (mode === 'laser') {
+      this.laserTick -= dt;
+      const width = 7 + tier * 3 + boost * 3;
+      this.laserBeam = { x: this.player.x, y: this.player.y - nose, width, tier };
+      if (this.laserTick <= 0) {
+        this.laserTick = Math.max(0.08, 0.14 - rapid * 0.012);
+        this.enemies.forEach((enemy) => {
+          if (enemy.hp <= 0) return;
+          if (Math.abs(enemy.x - this.player.x) < this.enemyHitR(enemy) + width && enemy.y < this.player.y) {
+            this.damageEnemy(enemy, dmg * 0.7, enemy.x, enemy.y);
+          }
+        });
+        this.hooks.onSfx('shoot');
+      }
+      return;
+    }
+    if (this.fireCd > 0) return;
+    if (mode === 'burst') {
+      if (this.burstLeft <= 0) this.burstLeft = 2 + tier;
+      this.fireCd = this.burstLeft > 1 ? 0.07 : Math.max(0.28, 0.46 - rapid * 0.03);
+      this.burstLeft -= 1;
+    } else if (mode === 'missile') {
+      this.fireCd = Math.max(0.28, 0.52 - rapid * 0.03 - tier * 0.04);
+    } else if (mode === 'sonic') {
+      this.fireCd = Math.max(0.22, 0.4 - rapid * 0.025);
+    } else if (mode === 'cluster') {
+      this.fireCd = Math.max(0.12, 0.22 - rapid * 0.018);
+    } else {
+      this.fireCd = Math.max(0.07, 0.16 - rapid * 0.018);
+    }
+    const shot = (x, y, vx, vy, kind, color, extra = {}) => {
+      this.pBullets.push({ x, y, vx, vy, dmg, pierce, hit: [], kind, color, ...extra });
+    };
+    if (mode === 'triple') {
+      const gap = 12 + tier * 4 + boost * 6;
+      [-gap, 0, gap].forEach((dx) => shot(this.player.x + dx, this.player.y - nose, 0, -540, 'triple', '#7af0ff'));
+      if (tier >= 3) {
+        shot(this.player.x - gap * 1.7, this.player.y - nose + 4, 0, -520, 'triple', '#7af0ff');
+        shot(this.player.x + gap * 1.7, this.player.y - nose + 4, 0, -520, 'triple', '#7af0ff');
+      }
+    } else if (mode === 'burst') {
+      shot(this.player.x, this.player.y - nose, 0, -620, 'burst', '#ffe08a');
+      if (boost) shot(this.player.x + 10, this.player.y - nose, 0, -600, 'burst', '#ffe08a');
+    } else if (mode === 'cluster') {
+      const n = 3 + tier;
+      for (let i = 0; i < n; i += 1) {
+        const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.16;
+        shot(this.player.x, this.player.y - nose, Math.cos(a) * 80, Math.sin(a) * 420, 'cluster', '#ff9ad2');
+      }
+    } else if (mode === 'missile') {
+      const count = tier >= 3 ? 2 : 1;
+      for (let i = 0; i < count; i += 1) {
+        this.missiles.push({
+          x: this.player.x + (i === 0 ? -10 : 10),
+          y: this.player.y - nose,
+          vx: (i === 0 ? -20 : 20),
+          vy: -180,
+          life: 2.8,
+          damage: 1.4 + tier * 0.45,
+          homing: 3.4 + tier * 0.4,
+          trail: [],
+          player: true,
+        });
+      }
+    } else if (mode === 'sonic') {
+      shot(this.player.x, this.player.y - nose, 0, -210, 'sonic', '#c9a6ff', { r: 12 + tier * 4, grow: 36 + tier * 10, pierce: 3 });
+    } else {
+      shot(this.player.x, this.player.y - nose, 0, -520, 'forward', '#b8ffff');
+      if (boost) {
+        shot(this.player.x - 12, this.player.y - nose, 0, -500, 'forward', '#b8ffff');
+        shot(this.player.x + 12, this.player.y - nose, 0, -500, 'forward', '#b8ffff');
+      }
+    }
+    this.hooks.onSfx('shoot');
+  }
+
+  drawLaser(ctx) {
+    const beam = this.laserBeam;
+    if (!beam) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(122, 240, 255, 0.9)';
+    ctx.lineWidth = beam.width;
+    ctx.shadowColor = '#7af0ff';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.moveTo(beam.x, beam.y);
+    ctx.lineTo(beam.x, 0);
+    ctx.stroke();
+    ctx.strokeStyle = '#f4ffff';
+    ctx.lineWidth = Math.max(2, beam.width * 0.28);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   beginWave() {
     this.waveIndex += 1;
     if (this.waveIndex > this.cfg.waves) {
@@ -300,14 +435,18 @@ export class Game {
       }
       return;
     }
-    this.hooks.onWave(`WAVE ${this.waveIndex}`);
+    const pattern = wavePatternFor(this.waveIndex);
+    this.wavePattern = pattern.id;
+    this.waveClock = 0;
+    this.hooks.onWave(pattern.banner);
     const pool = enemyPoolForLevel(this.level);
     const count = this.cfg.enemiesPerWave + (this.waveIndex % 3);
     this.spawnQueue = formationSlots(count, this.waveIndex, this.w).map((slot, i) => ({
       type: pool[i % pool.length],
       x: slot.x,
       y: slot.y,
-      delay: i * this.cfg.spawnGap,
+      role: slot.role,
+      delay: 0.15 + i * this.cfg.spawnGap,
     }));
     this.spawning = true;
     this.hooks.onHud(this.hud());
@@ -340,17 +479,17 @@ export class Game {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
     let bottom = 12;
-    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone').forEach((el) => {
+    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone, .hud-fire').forEach((el) => {
       if (el.classList.contains('hidden')) return;
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
     return bottom + 16;
   }
 
-  spawnEnemy(type, x, y) {
+  spawnEnemy(type, x, y, role = 'hold') {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
-    const base = boss ? Math.round(bossById(type).hp * 3.4) : Math.round((art.r > 22 ? 10 : art.r > 18 ? 6 : 3) * 2.8);
+    const base = boss ? Math.round(bossById(type).hp * 3.8) : Math.round((art.r > 22 ? 10 : art.r > 18 ? 6 : 3) * 4.6);
     const hp = Math.round(base * this.cfg.enemyHpMul * this.diff.hp);
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
@@ -362,11 +501,14 @@ export class Game {
       r: art.r,
       hp,
       maxHp: hp,
-      fire: 0.35 + Math.random() * this.cfg.fireInterval,
+      fire: 0.55 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdY: Math.max(minY + 6, boss ? minY + 10 : minY + 24 + Math.random() * 50),
+      holdY: Math.max(minY + 6, boss ? minY + 10 : minY + 28 + Math.random() * 36),
       flash: 0,
       scale,
+      role,
+      age: 0,
+      homeX: x,
     });
   }
 
@@ -540,6 +682,8 @@ export class Game {
       giftTotal: this.giftTotal,
       score: this.score,
       shotStats: { ...this.shotStats },
+      bossName: this.bossType ? bossById(this.bossType).name : '',
+      bossSeen: Boolean(this.bossSpawned),
     });
   }
 
@@ -587,6 +731,7 @@ export class Game {
     this.levelTime += dt;
     this.hint = Math.max(0, this.hint - dt);
     this.rapidBoost = Math.max(0, (this.rapidBoost || 0) - dt);
+    this.laneBoost = Math.max(0, (this.laneBoost || 0) - dt);
     this.speedBoost = Math.max(0, (this.speedBoost || 0) - dt);
     this.pierce = Math.max(0, (this.pierce || 0) - dt);
     this.overdrive = Math.max(0, (this.overdrive || 0) - dt);
@@ -676,19 +821,7 @@ export class Game {
 
     const rapid = (this.save.abilities.rapid || 0) + (this.rapidBoost > 0 ? 2 : 0);
     this.fireCd -= dt;
-    if (this.fireCd <= 0) {
-      this.fireCd = Math.max(0.07, 0.16 - rapid * 0.018);
-      const shots = this.runSpread;
-      const dmg = this.overdrive > 0 ? 2 : 1;
-      const pierce = this.pierce > 0 ? 1 : 0;
-      const nose = 24 * this.fighterScale();
-      this.pBullets.push({ x: this.player.x, y: this.player.y - nose, vx: 0, vy: -520, dmg, pierce, hit: [] });
-      for (let i = 1; i <= shots; i += 1) {
-        this.pBullets.push({ x: this.player.x, y: this.player.y - nose + 4, vx: -i * 70, vy: -500, dmg, pierce, hit: [] });
-        this.pBullets.push({ x: this.player.x, y: this.player.y - nose + 4, vx: i * 70, vy: -500, dmg, pierce, hit: [] });
-      }
-      this.hooks.onSfx('shoot');
-    }
+    this.firePlayer(dt, rapid);
 
     if (this.waveTimer > 0) {
       this.waveTimer -= dt;
@@ -696,30 +829,24 @@ export class Game {
     }
     if (this.spawning) {
       this.spawnQueue.forEach((item) => { item.delay -= dt; });
-      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y));
+      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role));
       this.spawnQueue = this.spawnQueue.filter((item) => item.delay > 0);
       if (!this.spawnQueue.length) this.spawning = false;
     }
 
+    this.waveClock = (this.waveClock || 0) + dt;
     this.enemies.forEach((enemy) => {
       enemy.phase += dt * 1.6;
+      enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
       const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
       if (enemy.y < enemy.holdY) enemy.y += fall * dt;
-      if (['weaver', 'skitter', 'dart', 'wasp', 'viper', 'hornet', 'kestrel', 'spectre', 'gale', 'mirage'].includes(enemy.type)) {
-        enemy.x += Math.sin(enemy.phase) * 70 * dt;
-      }
-      if (['razor', 'talon', 'falcon', 'lynx', 'raptor', 'needle', 'phantom'].includes(enemy.type)) {
-        enemy.x += Math.sin(enemy.phase * 1.8) * 90 * dt;
-      }
-      if (['vortex', 'scythe', 'mantis'].includes(enemy.type)) {
-        enemy.x += Math.cos(enemy.phase * 1.3) * 64 * dt;
-      }
       if (enemy.r > 30) {
         const half = 64 * (enemy.scale || 1);
         const sway = Math.max(0, Math.min(70, this.w * 0.12, this.w * 0.5 - half - 10));
         enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * sway;
       } else {
+        this.steerWaveEnemy(enemy, dt);
         enemy.x = clamp(enemy.x, 20, this.w - 20);
       }
       const floorY = this.hudSafeTop() + (enemy.r > 30 ? 52 : enemy.r) * (enemy.scale || 1.28) + 4;
@@ -736,7 +863,15 @@ export class Game {
       }
     });
 
-    this.pBullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; });
+    this.pBullets.forEach((b) => {
+      if (b.kind === 'sonic') {
+        b.r = (b.r || 10) + (b.grow || 40) * dt;
+        b.y += b.vy * dt;
+      } else {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+      }
+    });
     this.eBullets.forEach((b) => { b.x += b.vx * dt; b.y += b.vy * dt; });
     this.missiles.forEach((m) => {
       m.life -= dt;
@@ -778,7 +913,8 @@ export class Game {
       this.enemies.forEach((enemy) => {
         if (enemy.hp <= 0 || b.dead) return;
         if (b.hit && b.hit.includes(enemy)) return;
-        if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < this.enemyHitR(enemy) + 4) {
+        const reach = b.kind === 'sonic' ? (b.r || 12) : 4;
+        if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < this.enemyHitR(enemy) + reach) {
           this.damageEnemy(enemy, b.dmg || 1, b.x, b.y);
           if (b.hit) b.hit.push(enemy);
           if ((b.pierce || 0) > 0) b.pierce -= 1;
@@ -843,7 +979,7 @@ export class Game {
     });
     take(this.powerups, (p) => {
       if (p.kind === 'shield') this.shield += 1;
-      if (p.kind === 'spread') this.runSpread = Math.min(4, this.runSpread + 1);
+      if (p.kind === 'lane' || p.kind === 'spread') this.laneBoost = 7;
       if (p.kind === 'repair') this.hp = Math.min(this.maxHp, this.hp + 1);
       if (p.kind === 'rapid') this.rapidBoost = 6;
       if (p.kind === 'speed') this.speedBoost = 7;
@@ -982,7 +1118,8 @@ export class Game {
     this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
-    this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, this.overdrive > 0 ? '#ffe08a' : '#b8ffff', false));
+    this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#b8ffff'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
+    if (this.laserBeam && this.player) this.drawLaser(ctx);
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'orb'));
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
     this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));

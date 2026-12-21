@@ -23,21 +23,23 @@ npm run preview
 1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
 2. Daily check-in is optional and adds 5.00 test tokens. It is not required to start a level.
 3. Drag with mouse or touch to move. Gift crates appear at different times during the level, so finish the fight to collect the full reward.
-4. Clear every wave and the level boss to win. Spend points in the **Hangar** on fighter skins and abilities.
-5. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits. Hangar skins and abilities cost more points than before, so upgrades take longer.
-6. Enemy waves include extra fighter types with distinct shapes and shot styles, including darts, diamonds, rings, pellets, beams, stars, shards, needles, and pulses. Some jets also fire the existing colored SAM missiles.
-7. Each level rolls one of 15 final bosses. Stronger bosses only appear once the level's power limit allows them.
-8. Destroying enemies briefly speeds up the fighter. Some enemies also drop extra pickups such as pierce shots, cloak, overdrive, nova pulse, and magnet field.
-9. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
-10. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
+4. Clear every wave and the level boss to win. Spend test tokens in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level.
+5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
+6. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits.
+7. Enemy waves arrive as named patterns: Gate, Pincer, Sweep, Dive, and Crossfire. Clear the pattern before the next wave starts. Enemy craft take more hits than before.
+8. Each level rolls one of 15 final bosses. Stronger bosses only appear once the level's power limit allows them. The boss name is shown during the fight and on the result.
+9. Destroying enemies briefly speeds up the fighter. Some enemies also drop extra pickups such as pierce shots, cloak, overdrive, nova pulse, and magnet field.
+10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
+11. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
 
-Progress, points, skins, settings, sound, music, and the test balance are stored in the browser (`localStorage`).
+Progress, skins, fire modes, settings, sound, music, and the test balance are stored in the browser (`localStorage`). Saved points from earlier builds convert at 10 points to 1.00 test token.
 
 ## Test economy only
 
 This is a **testing phase**.
 
 - Starting a level charges nothing.
+- Hangar upgrades cost test tokens, not points. Early levels stay playable with the starter Scout and forward shot.
 - Planned token supply is 1,000,000,000. 10% (100,000,000) is the in-game airdrop pool, tracked only as test tokens.
 - Gift crates drop test tokens during the level. Level 1 pays 12.00 and level 100 pays 28.00 if every crate is collected. The full 100-level reward path pays 2,000.00. 50,000 players × 2,000.00 = 100,000,000, so the pool covers at least 50,000 players. Each player is capped at 2,000.00 airdrop test tokens.
 - Daily check-in adds 5.00 test tokens to the same local balance. Check-in is separate from the airdrop path.

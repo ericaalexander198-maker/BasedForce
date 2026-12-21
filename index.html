@@ -22,7 +22,6 @@
             </div>
             <div class="menu-readouts">
               <span id="stat-tokens">0.00 test tokens</span>
-              <span id="stat-points">0 pts</span>
             </div>
           </div>
 
@@ -98,13 +97,16 @@
             </div>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend points on fighter skins, abilities, and SAM drone levels. Two SAM drones always fly beside your fighter.</p>
+          <p class="muted">Spend test tokens on fighter skins, fire modes, abilities, and SAM drone levels. Later tiers stay locked until you clear the listed level. Two SAM drones always fly beside your fighter.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
+            <p id="hangar-fire-name" class="muted">Fire mode: Forward shot</p>
           </div>
           <h3>Fighter skins</h3>
           <div id="skin-list" class="card-list"></div>
+          <h3>Fire modes</h3>
+          <div id="fire-list" class="card-list"></div>
           <h3>Abilities</h3>
           <div id="ability-list" class="card-list"></div>
         </div>
@@ -154,6 +156,7 @@
           </div>
         </div>
         <div id="hud-drone" class="hud-drone">2 drones</div>
+        <div id="hud-fire" class="hud-fire">Forward shot</div>
         <div id="hud-boss" class="hud-boss hidden">
           <span id="hud-boss-name">Boss</span>
           <div class="boss-bar"><i id="hud-boss-fill"></i></div>
