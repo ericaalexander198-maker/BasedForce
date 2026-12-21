@@ -47,6 +47,7 @@ function defaults() {
     music: true,
     wallet: null,
     walletChainId: null,
+    airdropEarned: 0,
     settings: {
       graphics: 'medium',
       difficulty: 'standard',
@@ -69,6 +70,7 @@ function migrate(raw) {
     music: raw.music !== false,
     wallet: raw.wallet || null,
     walletChainId: raw.walletChainId ?? null,
+    airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }
 

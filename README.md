@@ -38,9 +38,10 @@ Progress, points, skins, settings, sound, music, and the test balance are stored
 This is a **testing phase**.
 
 - Starting a level deducts **5.00 test tokens** from a local test balance.
-- Gift crates drop test tokens during the level (about 4–5 test tokens combined on low levels, scaling up later).
-- Daily check-in adds 5.00 test tokens to the same local balance.
-- **Login with Base** connects an injected wallet and requires the Base network (chain id 8453). If the wallet is on another chain, the game asks you to switch to Base. The session stays in local storage until you disconnect. Login only reads the address. It does not send a transaction.
+- Planned token supply is 1,000,000,000. 10% (100,000,000) is the in-game airdrop pool, tracked only as test tokens.
+- Gift crates drop test tokens during the level. Level 1 pays 12.00 and level 100 pays 28.00 if every crate is collected. The full 100-level reward path pays 2,000.00. 50,000 players × 2,000.00 = 100,000,000, so the pool covers at least 50,000 players. Each player is capped at 2,000.00 airdrop test tokens.
+- Daily check-in adds 5.00 test tokens to the same local balance. Check-in is separate from the airdrop path.
+- **Login with Base** connects an injected wallet and requires the Base network (chain id 8453). If the wallet is on another chain, the game asks you to switch to Base. The session stays in local storage until you disconnect. Login only requests accounts and, if needed, a switch to Base. It does not sign a message, send a transaction, approve tokens, add a network, or ask for a recovery phrase.
 - Play still works without a wallet when no injected wallet is present.
 - No real money is charged, no token is deployed, and no live payment processor is integrated.
 

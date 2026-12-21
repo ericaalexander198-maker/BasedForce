@@ -1,18 +1,24 @@
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
 
-const BASE_CHAIN_PARAMS = {
-  chainId: BASE_CHAIN_HEX,
-  chainName: 'Base',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: ['https://mainnet.base.org'],
-  blockExplorerUrls: ['https://basescan.org'],
-};
+const ALLOWED_METHODS = new Set([
+  'eth_requestAccounts',
+  'eth_accounts',
+  'eth_chainId',
+  'wallet_switchEthereumChain',
+]);
 
 function injected() {
   const eth = window.ethereum;
   if (!eth || typeof eth.request !== 'function') return null;
   return eth;
+}
+
+function request(eth, method, params) {
+  if (!ALLOWED_METHODS.has(method)) {
+    return Promise.reject(new Error(`Blocked wallet method: ${method}`));
+  }
+  return eth.request(params ? { method, params } : { method });
 }
 
 export function hasInjectedWallet() {
@@ -37,7 +43,7 @@ export async function readChainId() {
   const eth = injected();
   if (!eth) return null;
   try {
-    return parseChainId(await eth.request({ method: 'eth_chainId' }));
+    return parseChainId(await request(eth, 'eth_chainId'));
   } catch {
     return parseChainId(eth.chainId);
   }
@@ -49,10 +55,7 @@ export async function switchToBase() {
     return { ok: false, reason: 'No injected browser wallet found. You can still play with the local test balance.' };
   }
   try {
-    await eth.request({
-      method: 'wallet_switchEthereumChain',
-      params: [{ chainId: BASE_CHAIN_HEX }],
-    });
+    await request(eth, 'wallet_switchEthereumChain', [{ chainId: BASE_CHAIN_HEX }]);
     const chainId = await readChainId();
     if (!isBaseChain(chainId)) {
       return { ok: false, reason: 'Wallet is still not on Base. Switch to Base (chain 8453) to finish login.' };
@@ -61,32 +64,23 @@ export async function switchToBase() {
   } catch (err) {
     const code = err && (err.code || err?.data?.originalError?.code);
     if (code === 4902) {
-      try {
-        await eth.request({
-          method: 'wallet_addEthereumChain',
-          params: [BASE_CHAIN_PARAMS],
-        });
-        const chainId = await readChainId();
-        if (!isBaseChain(chainId)) {
-          return { ok: false, reason: 'Base was added, but the wallet is not on Base yet. Switch to Base to finish login.' };
-        }
-        return { ok: true, chainId };
-      } catch (addErr) {
-        return { ok: false, reason: addErr && addErr.message ? addErr.message : 'Could not add the Base network.' };
-      }
+      return {
+        ok: false,
+        reason: 'This wallet does not have Base added. Add the Base network in the wallet, then switch to Base (chain 8453). Login will not add a network or send a transaction.',
+      };
     }
     return { ok: false, reason: err && err.message ? err.message : 'Switch to Base was cancelled.' };
   }
 }
 
 async function requestAccounts(eth) {
-  const accounts = await eth.request({ method: 'eth_requestAccounts' });
+  const accounts = await request(eth, 'eth_requestAccounts');
   return accounts && accounts[0] ? accounts[0] : null;
 }
 
 async function silentAccounts(eth) {
   try {
-    const accounts = await eth.request({ method: 'eth_accounts' });
+    const accounts = await request(eth, 'eth_accounts');
     return accounts && accounts[0] ? accounts[0] : null;
   } catch {
     return null;
