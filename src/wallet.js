@@ -6,6 +6,7 @@ const ALLOWED_METHODS = new Set([
   'eth_accounts',
   'eth_chainId',
   'wallet_switchEthereumChain',
+  'personal_sign',
 ]);
 
 function injected() {
@@ -52,7 +53,7 @@ export async function readChainId() {
 export async function switchToBase() {
   const eth = injected();
   if (!eth) {
-    return { ok: false, reason: 'No injected browser wallet found. You can still play with the local test balance.' };
+    return { ok: false, reason: 'No injected browser wallet found. Sign in with a Base wallet to play.' };
   }
   try {
     await request(eth, 'wallet_switchEthereumChain', [{ chainId: BASE_CHAIN_HEX }]);
@@ -96,7 +97,7 @@ export async function loginWithBase({ prompt = true } = {}) {
   if (!eth) {
     return {
       ok: false,
-      reason: 'No injected browser wallet found. You can still play with the local test balance.',
+      reason: 'No injected browser wallet found. Sign in with a Base wallet to play.',
       missingWallet: true,
     };
   }
@@ -134,6 +135,12 @@ export function watchWallet(handlers = {}) {
       eth.removeListener('chainChanged', onChain);
     }
   };
+}
+
+export async function signLoginMessage(address, message) {
+  const eth = injected();
+  if (!eth) throw new Error('No injected browser wallet found.');
+  return request(eth, 'personal_sign', [message, address]);
 }
 
 export function shortAddress(address) {

@@ -106,6 +106,31 @@ html, body {
   overflow-wrap: anywhere;
 }
 .login-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sign-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: rgba(7, 6, 12, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+  font-size: clamp(12px, 3.2vw, 14px);
+  line-height: 1.4;
+  margin: 10px 0;
+}
+.board-list, .admin-list { display: grid; gap: 8px; padding: 0; margin: 12px 0 0; }
+.board-list { list-style: none; }
+.board-row, .admin-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.board-row { display: flex; justify-content: space-between; gap: 8px; }
+.admin-card { display: grid; gap: 6px; }
+.admin-card label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.admin-card input { min-height: 40px; width: 100%; }
+#username-input { min-height: 44px; width: 100%; }
 .login-btn {
   min-height: 44px;
   padding: 10px 14px;
@@ -129,7 +154,7 @@ html, body {
   justify-content: center;
   gap: 8px;
 }
-.menu-tools .icon-btn { flex: 1 1 72px; min-width: 72px; }
+.menu-tools .icon-btn { flex: 1 1 72px; min-width: 72px; white-space: nowrap; }
 .icon-btn, button, select {
   appearance: none; border: 1px solid var(--line);
   background: linear-gradient(180deg, rgba(36, 26, 18, 0.96), rgba(12, 12, 18, 0.96));
@@ -530,11 +555,13 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .card button { flex: 1 1 100%; }
 }
 @media (max-width: 340px) {
+  .menu-screen { padding-bottom: 6px; }
   .login-actions, .login-btn { width: 100%; }
   h1 { font-size: clamp(24px, 8.4vw, 32px); letter-spacing: 0.04em; }
-  .menu-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .menu-tools .icon-btn { min-width: 0; }
-  .menu-shell { gap: 4px; }
+  .menu-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .menu-tools .icon-btn { min-width: 0; min-height: 40px; padding: 6px 4px; }
+  .menu-shell { gap: 3px; }
+  .menu-hero { min-height: 0; }
   .deck-rail { font-size: 10px; padding-bottom: 3px; }
   .login-card { padding: 6px 8px; gap: 6px; }
   .login-status { font-size: 12px; line-height: 1.25; }
@@ -543,7 +570,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .hero-rule { margin-bottom: 6px; }
   .test-banner { padding: 6px 8px; font-size: 12px; }
   .play-btn { min-height: 48px; font-size: 22px; }
-  #checkin-status { font-size: 11px; line-height: 1.25; margin: 0; }
+  #checkin-status { font-size: 10px; line-height: 1.2; margin: 0; }
   #app.toast-open .test-banner { display: none; }
   #app.toast-open .menu-hero { padding: 0; }
   #app.toast-open .hero-rule { display: none; }
@@ -571,8 +598,10 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 }
 @media (max-width: 340px) {
   #hangar-preview { height: min(88px, 15vh); }
-  .ship-btn { width: 72px; min-height: 72px; }
-  #menu-ship { width: 44px; height: 44px; }
+  .ship-btn { width: 64px; min-height: 64px; }
+  #menu-ship { width: 40px; height: 40px; }
+  .play-btn { width: min(168px, 52vw); min-height: 46px; letter-spacing: 0.08em; }
+  .menu-actions { gap: 8px; }
   #app.toast-open .ship-btn { width: 64px; min-height: 64px; }
   #app.toast-open #menu-ship { width: 36px; height: 36px; }
 }
