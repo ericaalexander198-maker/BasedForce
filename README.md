@@ -21,7 +21,7 @@ npm start
 
 ## Run with the player server
 
-The Vercel deploy serves the same `/api` routes as serverless functions. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). Local development still uses `data/players.json`.
+The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/login/nonce` and `/api/admin/players`. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). If that store is missing, the API returns 503. Local development still uses `data/players.json`.
 
 ```bash
 npm install
