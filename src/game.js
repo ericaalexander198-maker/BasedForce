@@ -1089,42 +1089,49 @@ export class Game {
     const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
     const g = ctx.createLinearGradient(0, 0, 0, this.h);
-    g.addColorStop(0, '#0b1024');
-    g.addColorStop(0.45, '#081628');
-    g.addColorStop(1, '#040910');
+    g.addColorStop(0, '#8aecf2');
+    g.addColorStop(0.45, '#3ec8d6');
+    g.addColorStop(1, '#2aa4c0');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    ctx.strokeStyle = 'rgba(120, 170, 210, 0.035)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < this.w; x += 36) {
+    for (let x = 0; x < this.w; x += 28) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, this.h);
       ctx.stroke();
     }
-    for (let y = 0; y < this.h; y += 36) {
+    ctx.strokeStyle = 'rgba(18, 110, 140, 0.16)';
+    for (let y = 0; y < this.h; y += 22) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(this.w, y);
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#3a4d78';
-    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = '#ffe08a';
+    ctx.globalAlpha = 0.22;
     ctx.beginPath();
-    ctx.arc(this.w * 0.18, this.h * 0.16, 80, 0, Math.PI * 2);
+    ctx.arc(this.w * 0.18, this.h * 0.16, 90, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#245860';
+    ctx.fillStyle = '#ff8ab4';
     ctx.beginPath();
-    ctx.arc(this.w * 0.84, this.h * 0.1, 64, 0, Math.PI * 2);
+    ctx.arc(this.w * 0.84, this.h * 0.1, 70, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7dffb0';
+    ctx.beginPath();
+    ctx.arc(this.w * 0.72, this.h * 0.78, 80, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    ctx.fillStyle = '#c5d4e4';
     this.stars.forEach((star) => {
-      ctx.globalAlpha = 0.28 + star.s * 0.16;
-      ctx.fillRect(star.x * this.w, star.y * this.h, star.s, star.s);
+      ctx.globalAlpha = 0.35 + star.s * 0.18;
+      ctx.fillStyle = star.s > 1.4 ? '#fff8d8' : '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(star.x * this.w, star.y * this.h, 4 + star.s * 2.2, 2.2 + star.s, 0, 0, Math.PI * 2);
+      ctx.fill();
     });
     ctx.globalAlpha = 1;
 
@@ -1132,7 +1139,7 @@ export class Game {
       ctx.save();
       ctx.translate(rock.x, rock.y);
       ctx.rotate(rock.spin);
-      ctx.fillStyle = '#8d97a8';
+      ctx.fillStyle = '#6d7f92';
       ctx.beginPath();
       ctx.moveTo(0, -rock.r);
       ctx.lineTo(rock.r * 0.8, -rock.r * 0.2);
@@ -1146,7 +1153,7 @@ export class Game {
     this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
-    this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#b8ffff'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
+    this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
     if (this.player && this.playing) {
@@ -1220,17 +1227,17 @@ export class Game {
       ctx.globalAlpha = Math.max(0, f.life);
       const width = ctx.measureText(f.text).width;
       const x = clamp(f.x, width * 0.5 + 10, this.w - width * 0.5 - 10);
-      ctx.fillStyle = 'rgba(4, 16, 24, 0.72)';
+      ctx.fillStyle = 'rgba(255, 250, 236, 0.88)';
       ctx.fillRect(x - width * 0.5 - 6, f.y - floaterSize * 0.7, width + 12, floaterSize * 1.4);
-      ctx.fillStyle = '#ffe7a0';
+      ctx.fillStyle = '#8a4a10';
       ctx.fillText(f.text, x, f.y);
     });
     ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = 1;
     if (this.paused) {
-      ctx.fillStyle = 'rgba(4,8,18,0.45)';
+      ctx.fillStyle = 'rgba(18, 80, 110, 0.38)';
       ctx.fillRect(0, 0, this.w, this.h);
-      ctx.fillStyle = '#ffe7a0';
+      ctx.fillStyle = '#fff8e8';
       ctx.font = '700 28px Segoe UI, sans-serif';
       ctx.fillText('Paused', this.w / 2, this.h / 2);
     }

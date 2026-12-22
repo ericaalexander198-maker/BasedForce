@@ -324,7 +324,17 @@ function drawHangarPreview() {
   canvas.width = Math.floor(w * dpr);
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#9aeff4');
+  sky.addColorStop(1, '#3ec8d6');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  for (let i = 0; i < 8; i += 1) {
+    ctx.beginPath();
+    ctx.ellipse((i * 47) % w, 18 + (i % 3) * 22, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
   drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.32);
 }
 
