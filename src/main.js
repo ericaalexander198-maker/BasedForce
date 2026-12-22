@@ -321,7 +321,7 @@ function renderLevels() {
     row.className = 'sortie-row';
     for (let i = from; i <= to; i += 1) {
       const btn = document.createElement('button');
-      const unlocked = i === 1 || i <= save.highestCleared + 1;
+      const unlocked = isAdminUsername(save.username) || i === 1 || i <= save.highestCleared + 1;
       const cfg = levelConfig(i);
       const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
       btn.type = 'button';
@@ -502,6 +502,7 @@ function renderHangar() {
 }
 
 function askStart(level) {
+  if (!isAdminUsername(save.username) && level !== 1 && level > save.highestCleared + 1) return;
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
