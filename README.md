@@ -43,7 +43,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 8. Each level rolls one of 15 final bosses. Stronger bosses only appear once the level's power limit allows them. The boss name is shown during the fight and on the result.
 9. Destroying enemies briefly speeds up the fighter. Some enemies also drop extra pickups such as pierce shots, cloak, overdrive, nova pulse, and magnet field.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
-11. Use **Options** for sound, music, light or dark theme, graphics quality, difficulty, screen shake, and an FPS readout. Music and gun sounds are original audio generated in the browser. Each fighter jet type has its own shooting sound.
+11. Use **Options** for sound, music, light or dark theme, graphics quality, difficulty, screen shake, and an FPS readout. Music and gun sounds are original audio generated in the browser. Each fighter jet type has its own shooting sound, with a different pitch, length, and tone.
 
 Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Shared leaderboard scores are written and read through the API. On Vercel that store is the connected Upstash Redis or Vercel KV database. Local `npm run api` uses `data/players.json`, or Redis when the Redis environment variables are set. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
 
@@ -60,6 +60,7 @@ This is a **testing phase**.
 - Play starts after the player chooses a username.
 - The public leaderboard shows username and score only.
 - The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API. If shared storage is missing, the admin panel and leaderboard say they are unavailable.
+- The admin username `basedforce1971` can start every level. Other players keep the normal level locks.
 - A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid and no tokens are sent.
 - $BLUST is still in-game accounting. No token contract is deployed.
 - Play requires a username. No real money is charged.
