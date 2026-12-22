@@ -21,4 +21,10 @@ export function readableError(value, fallback = 'Request failed.') {
   return fallback;
 }
 
-export const STORAGE_LOGIN_ERROR = 'Login cannot save the session until Vercel KV, Upstash Redis, or Vercel Blob is connected.';
+export const USERNAME_RULE = 'Username must be 3 to 16 letters, numbers, or underscores.';
+export const LEADERBOARD_UNAVAILABLE = 'Leaderboard is unavailable until Vercel KV, Upstash Redis, or Vercel Blob is connected.';
+
+export function cleanUsername(value) {
+  const username = String(value || '').trim();
+  return /^[A-Za-z0-9_]{3,16}$/.test(username) ? username : '';
+}

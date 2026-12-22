@@ -27,12 +27,11 @@
 
           <div class="login-card" id="login-card">
             <div class="login-copy">
-              <p class="eyebrow">Comms · Base login</p>
-              <p id="wallet-status" class="login-status">Connect a Base wallet and sign the login message. A username is required before play.</p>
+              <p class="eyebrow">Pilot name</p>
+              <p id="username-status" class="login-status">Choose a username before playing.</p>
             </div>
             <div class="login-actions">
-              <button id="btn-login" class="login-btn">Login with Base</button>
-              <button id="btn-disconnect" class="ghost hidden">Disconnect</button>
+              <button id="btn-username" class="login-btn">Set username</button>
             </div>
           </div>
 
@@ -48,7 +47,7 @@
             <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
             <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
             <button id="btn-leaderboard" class="icon-btn" aria-label="Leaderboard">Leaderboard</button>
-            <button id="btn-admin" class="icon-btn hidden" aria-label="Admin">Admin</button>
+            <button id="btn-admin" class="icon-btn hidden" aria-label="Admin" hidden>Admin</button>
           </div>
 
           <div class="menu-actions">
@@ -195,19 +194,6 @@
         </div>
       </section>
 
-      <section id="sign-prompt" class="screen hidden">
-        <div class="panel">
-          <p class="eyebrow">Comms · signature</p>
-          <h2>Sign in</h2>
-          <p>Read this message, then sign it in your wallet. The signature only proves you control the wallet.</p>
-          <pre id="sign-message" class="sign-message"></pre>
-          <div class="row">
-            <button id="btn-sign-yes" class="primary">Sign message</button>
-            <button id="btn-sign-no">Cancel</button>
-          </div>
-        </div>
-      </section>
-
       <section id="username-gate" class="screen hidden">
         <div class="panel">
           <p class="eyebrow">Pilot name</p>
@@ -260,18 +246,6 @@
           <div class="row">
             <button id="btn-confirm-yes" class="primary">Start</button>
             <button id="btn-confirm-no">Cancel</button>
-          </div>
-        </div>
-      </div>
-      <div id="chain-prompt" class="screen hidden">
-        <div class="panel">
-          <p class="eyebrow">Comms · network</p>
-          <h2>Switch to Base</h2>
-          <p id="chain-prompt-body">Login requires the Base network (chain 8453). Switch your wallet to Base to continue.</p>
-          <p class="muted">After Base is selected, login asks for a signature. It does not send a transaction, approve tokens, or ask for a recovery phrase.</p>
-          <div class="row">
-            <button id="btn-switch-base" class="primary">Switch to Base</button>
-            <button id="btn-switch-cancel">Cancel</button>
           </div>
         </div>
       </div>

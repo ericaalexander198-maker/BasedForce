@@ -1,6 +1,5 @@
 export const WEEKLY_POOL = 5_000_000;
 export const WEEKLY_TOP = 500;
-export const ADMIN_WALLET = '0xe9e99c7ed00f1f090809a9790a72436aedae0006';
 
 export function weeklyWeightSum() {
   return (WEEKLY_TOP * (WEEKLY_TOP + 1)) / 2;
