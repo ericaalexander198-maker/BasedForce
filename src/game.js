@@ -115,7 +115,7 @@ export class Game {
     this.fps = 60;
     this.frames = 0;
     this.fpsClock = 0;
-    this.settings = { graphics: 'medium', difficulty: 'standard', shake: true, showFps: false };
+    this.settings = { graphics: 'medium', difficulty: 'standard', shake: true, showFps: false, theme: 'light' };
     this.shotStats = { total: 0, aimed: 0 };
 
     canvas.addEventListener('pointerdown', (e) => this.onPointer(e));
@@ -339,7 +339,7 @@ export class Game {
             this.damageEnemy(enemy, dmg * 0.7, enemy.x, enemy.y);
           }
         });
-        this.hooks.onSfx('shoot');
+        this.hooks.onSfx('shoot', this.save.selectedSkin);
       }
       return;
     }
@@ -400,7 +400,7 @@ export class Game {
         shot(this.player.x + 12, this.player.y - nose, 0, -500, 'forward', '#b8ffff');
       }
     }
-    this.hooks.onSfx('shoot');
+    this.hooks.onSfx('shoot', this.save.selectedSkin);
   }
 
   drawLaser(ctx) {
@@ -1088,14 +1088,21 @@ export class Game {
     const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
+    const dark = this.settings.theme === 'dark';
     const g = ctx.createLinearGradient(0, 0, 0, this.h);
-    g.addColorStop(0, '#8aecf2');
-    g.addColorStop(0.45, '#3ec8d6');
-    g.addColorStop(1, '#2aa4c0');
+    if (dark) {
+      g.addColorStop(0, '#14182a');
+      g.addColorStop(0.45, '#0b1020');
+      g.addColorStop(1, '#07060c');
+    } else {
+      g.addColorStop(0, '#8aecf2');
+      g.addColorStop(0.45, '#3ec8d6');
+      g.addColorStop(1, '#2aa4c0');
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.strokeStyle = dark ? 'rgba(92, 231, 255, 0.08)' : 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = 1;
     for (let x = 0; x < this.w; x += 28) {
       ctx.beginPath();
@@ -1103,7 +1110,7 @@ export class Game {
       ctx.lineTo(x, this.h);
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(18, 110, 140, 0.16)';
+    ctx.strokeStyle = dark ? 'rgba(255, 180, 74, 0.08)' : 'rgba(18, 110, 140, 0.16)';
     for (let y = 0; y < this.h; y += 22) {
       ctx.beginPath();
       ctx.moveTo(0, y);
@@ -1111,16 +1118,16 @@ export class Game {
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#ffe08a';
-    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = dark ? '#5ce7ff' : '#ffe08a';
+    ctx.globalAlpha = dark ? 0.08 : 0.22;
     ctx.beginPath();
     ctx.arc(this.w * 0.18, this.h * 0.16, 90, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ff8ab4';
+    ctx.fillStyle = dark ? '#ffb44a' : '#ff8ab4';
     ctx.beginPath();
     ctx.arc(this.w * 0.84, this.h * 0.1, 70, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#7dffb0';
+    ctx.fillStyle = dark ? '#8dffc2' : '#7dffb0';
     ctx.beginPath();
     ctx.arc(this.w * 0.72, this.h * 0.78, 80, 0, Math.PI * 2);
     ctx.fill();
@@ -1128,7 +1135,7 @@ export class Game {
 
     this.stars.forEach((star) => {
       ctx.globalAlpha = 0.35 + star.s * 0.18;
-      ctx.fillStyle = star.s > 1.4 ? '#fff8d8' : '#ffffff';
+      ctx.fillStyle = dark ? (star.s > 1.4 ? '#d8f6ff' : '#9ad8ff') : (star.s > 1.4 ? '#fff8d8' : '#ffffff');
       ctx.beginPath();
       ctx.ellipse(star.x * this.w, star.y * this.h, 4 + star.s * 2.2, 2.2 + star.s, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1227,17 +1234,17 @@ export class Game {
       ctx.globalAlpha = Math.max(0, f.life);
       const width = ctx.measureText(f.text).width;
       const x = clamp(f.x, width * 0.5 + 10, this.w - width * 0.5 - 10);
-      ctx.fillStyle = 'rgba(255, 250, 236, 0.88)';
+      ctx.fillStyle = dark ? 'rgba(12, 10, 18, 0.88)' : 'rgba(255, 250, 236, 0.88)';
       ctx.fillRect(x - width * 0.5 - 6, f.y - floaterSize * 0.7, width + 12, floaterSize * 1.4);
-      ctx.fillStyle = '#8a4a10';
+      ctx.fillStyle = dark ? '#ffd089' : '#8a4a10';
       ctx.fillText(f.text, x, f.y);
     });
     ctx.textBaseline = 'alphabetic';
     ctx.globalAlpha = 1;
     if (this.paused) {
-      ctx.fillStyle = 'rgba(18, 80, 110, 0.38)';
+      ctx.fillStyle = dark ? 'rgba(4, 6, 14, 0.55)' : 'rgba(18, 80, 110, 0.38)';
       ctx.fillRect(0, 0, this.w, this.h);
-      ctx.fillStyle = '#fff8e8';
+      ctx.fillStyle = dark ? '#f4efe6' : '#fff8e8';
       ctx.font = '700 28px Segoe UI, sans-serif';
       ctx.fillText('Paused', this.w / 2, this.h / 2);
     }

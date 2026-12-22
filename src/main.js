@@ -33,7 +33,7 @@ import {
   saveUsername,
 } from './api.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
-import { cleanUsername, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
+import { ADMIN_UNAVAILABLE, cleanUsername, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
 
 const $ = (id) => document.getElementById(id);
 const save = loadSave();
@@ -141,6 +141,9 @@ function refreshStats() {
   $('btn-fps').textContent = save.settings.showFps ? 'On' : 'Off';
   $('opt-graphics').value = save.settings.graphics;
   $('opt-difficulty').value = save.settings.difficulty;
+  const themeLabel = save.settings.theme === 'dark' ? 'Dark' : 'Light';
+  $('btn-theme').textContent = themeLabel;
+  $('btn-theme-options').textContent = themeLabel;
   const checked = save.lastCheckIn === todayKey();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
@@ -154,7 +157,7 @@ function refreshStats() {
     $('username-status').textContent = 'Choose a username before playing.';
     $('btn-username').textContent = 'Set username';
   }
-  const adminOpen = Boolean(adminSession && save.sessionToken && isAdminUsername(save.username));
+  const adminOpen = isAdminUsername(save.username);
   $('btn-admin').classList.toggle('hidden', !adminOpen);
   $('btn-admin').hidden = !adminOpen;
   drawMenuShip();
@@ -214,7 +217,7 @@ async function openLeaderboard() {
 }
 
 async function openAdmin() {
-  if (!adminSession || !save.sessionToken || !isAdminUsername(save.username)) {
+  if (!isAdminUsername(save.username)) {
     toast('Admin access denied.');
     show('menu');
     return;
@@ -223,6 +226,10 @@ async function openAdmin() {
   $('admin-error').textContent = '';
   $('admin-plan').textContent = weeklyPlanNote();
   $('admin-list').innerHTML = '';
+  if (!save.sessionToken) {
+    $('admin-error').textContent = ADMIN_UNAVAILABLE;
+    return;
+  }
   try {
     const data = await fetchAdminPlayers(save.sessionToken);
     $('admin-plan').textContent = data.plan || weeklyPlanNote();
@@ -264,18 +271,35 @@ async function openAdmin() {
       $('admin-list').appendChild(card);
     });
   } catch (err) {
-    $('admin-error').textContent = err && (err.status === 403 || err.status === 401)
-      ? 'Admin access denied.'
-      : readableError(err && err.message, 'Admin panel unavailable.');
+    $('admin-error').textContent = err && err.status === 503
+      ? ADMIN_UNAVAILABLE
+      : err && (err.status === 403 || err.status === 401)
+        ? 'Admin access denied.'
+        : readableError(err && err.message, 'Admin panel unavailable.');
   }
+}
+
+function applyTheme() {
+  const theme = save.settings.theme === 'dark' ? 'dark' : 'light';
+  save.settings.theme = theme;
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#07060c' : '#3ec8d6');
 }
 
 function applySettings() {
   sfx.setEnabled(save.sound);
   music.setEnabled(save.music !== false);
+  applyTheme();
   game.setSettings(save.settings);
   persist();
   refreshStats();
+}
+
+function toggleTheme() {
+  save.settings.theme = save.settings.theme === 'dark' ? 'light' : 'dark';
+  applySettings();
+  sfx.ui();
 }
 
 function renderLevels() {
@@ -324,12 +348,18 @@ function drawHangarPreview() {
   canvas.width = Math.floor(w * dpr);
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dark = save.settings.theme === 'dark';
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#9aeff4');
-  sky.addColorStop(1, '#3ec8d6');
+  if (dark) {
+    sky.addColorStop(0, '#1a2238');
+    sky.addColorStop(1, '#07060c');
+  } else {
+    sky.addColorStop(0, '#9aeff4');
+    sky.addColorStop(1, '#3ec8d6');
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillStyle = dark ? 'rgba(154, 216, 255, 0.28)' : 'rgba(255,255,255,0.35)';
   for (let i = 0; i < 8; i += 1) {
     ctx.beginPath();
     ctx.ellipse((i * 47) % w, 18 + (i % 3) * 22, 16, 6, 0, 0, Math.PI * 2);
@@ -513,8 +543,8 @@ async function restoreSession() {
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
     persist();
     refreshStats();
-  } catch {
-    save.sessionToken = '';
+  } catch (err) {
+    if (!(err && err.status === 503)) save.sessionToken = '';
     adminSession = false;
     persist();
     refreshStats();
@@ -537,6 +567,9 @@ async function chooseUsername(raw) {
     save.username = username;
     save.sessionToken = '';
     adminSession = false;
+    if (err && err.status === 503) {
+      toast(readableError(err && err.message, 'Shared player storage is unavailable until Upstash Redis or Vercel KV is connected.'));
+    }
   }
   persist();
   refreshStats();
@@ -599,6 +632,8 @@ function bind() {
   $('btn-sound-options').addEventListener('click', toggleSound);
   $('btn-music').addEventListener('click', toggleMusic);
   $('btn-music-options').addEventListener('click', toggleMusic);
+  $('btn-theme').addEventListener('click', toggleTheme);
+  $('btn-theme-options').addEventListener('click', toggleTheme);
   $('btn-shake').addEventListener('click', () => {
     save.settings.shake = !save.settings.shake;
     applySettings();
@@ -673,8 +708,8 @@ game = new Game($('view'), {
     clearTimeout(banner._t);
     banner._t = setTimeout(() => banner.classList.add('hidden'), 1100);
   },
-  onSfx(name) {
-    if (typeof sfx[name] === 'function') sfx[name]();
+  onSfx(name, detail) {
+    if (typeof sfx[name] === 'function') sfx[name](detail);
   },
   onEnd(report) {
     const collected = Number(report.gifts.toFixed(2));
@@ -713,6 +748,7 @@ game = new Game($('view'), {
 });
 
 bind();
+applyTheme();
 applySettings();
 show('menu');
 if (!cleanUsername(save.username)) show('username');
