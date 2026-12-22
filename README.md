@@ -21,7 +21,7 @@ npm start
 
 ## Run with the player server
 
-The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/username` and `/api/admin/players`. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). If that store is missing, the shared leaderboard returns 503. Username play and the local save still work. Local development still uses `data/players.json`.
+The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/username` and `/api/admin/players`. Those functions need Upstash Redis or Vercel KV already connected to the Vercel project. The API reads `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. If those Redis credentials are missing, the shared leaderboard returns 503. Username play and the local save still work. Local development still uses `data/players.json` unless the Redis environment variables are set.
 
 ```bash
 npm install
@@ -45,7 +45,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
 11. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
 
-Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Leaderboard records are stored by the API when shared storage is connected. On Vercel that store is the connected KV, Redis, or Blob database. Local `npm run api` uses `data/players.json`. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
+Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Shared leaderboard scores are written and read through the API. On Vercel that store is the connected Upstash Redis or Vercel KV database. Local `npm run api` uses `data/players.json`, or Redis when the Redis environment variables are set. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
 
 ## Test economy only
 

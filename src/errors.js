@@ -22,7 +22,7 @@ export function readableError(value, fallback = 'Request failed.') {
 }
 
 export const USERNAME_RULE = 'Username must be 3 to 16 letters, numbers, or underscores.';
-export const LEADERBOARD_UNAVAILABLE = 'Leaderboard is unavailable until Vercel KV, Upstash Redis, or Vercel Blob is connected.';
+export const LEADERBOARD_UNAVAILABLE = 'Leaderboard is unavailable until Upstash Redis or Vercel KV is connected.';
 
 export function cleanUsername(value) {
   const username = String(value || '').trim();

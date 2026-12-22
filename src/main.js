@@ -182,8 +182,8 @@ async function syncProgress(addPoints = 0) {
     });
     save.points = result.player.points;
     persist();
-  } catch {
-    // Local save already kept the run. Shared storage can be missing.
+  } catch (err) {
+    toast(readableError(err && err.message, 'Shared score was not saved.'));
   }
 }
 
