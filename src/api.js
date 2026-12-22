@@ -48,3 +48,11 @@ export function saveProgress(token, payload) {
 export function fetchLeaderboard() {
   return request('/api/leaderboard');
 }
+
+export function fetchAdminPlayers(token) {
+  return request('/api/admin/players', { token });
+}
+
+export function patchAdminPlayer(token, username, payload) {
+  return request(`/api/admin/players/${encodeURIComponent(username)}`, { method: 'PATCH', token, body: payload });
+}

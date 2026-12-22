@@ -1,5 +1,10 @@
 export const WEEKLY_POOL = 5_000_000;
 export const WEEKLY_TOP = 500;
+export const ADMIN_USERNAME = 'basedforce1971';
+
+export function isAdminUsername(username) {
+  return username === ADMIN_USERNAME;
+}
 
 export function weeklyWeightSum() {
   return (WEEKLY_TOP * (WEEKLY_TOP + 1)) / 2;

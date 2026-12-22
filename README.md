@@ -59,7 +59,7 @@ This is a **testing phase**.
 - Daily check-in adds 25.00 $BLUST to the same local balance. Check-in is separate from the airdrop path.
 - Play starts after the player chooses a username.
 - The public leaderboard shows username and score only.
-- The admin panel stays hidden. Admin access is closed until an admin username is named. No username is treated as admin.
+- The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API.
 - A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid and no tokens are sent.
 - $BLUST is still in-game accounting. No token contract is deployed.
 - Play requires a username. No real money is charged.

@@ -25,12 +25,14 @@ import {
   writeSave,
 } from './save.js';
 import {
+  fetchAdminPlayers,
   fetchLeaderboard,
   fetchMe,
+  patchAdminPlayer,
   saveProgress,
   saveUsername,
 } from './api.js';
-import { weeklyPlanNote } from './weekly.js';
+import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { cleanUsername, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,6 +55,7 @@ const ui = {
   admin: $('admin'),
 };
 
+let adminSession = false;
 let pendingLevel = 1;
 let lastLevel = 1;
 let game;
@@ -151,7 +154,9 @@ function refreshStats() {
     $('username-status').textContent = 'Choose a username before playing.';
     $('btn-username').textContent = 'Set username';
   }
-  $('btn-admin').classList.add('hidden');
+  const adminOpen = Boolean(adminSession && save.sessionToken && isAdminUsername(save.username));
+  $('btn-admin').classList.toggle('hidden', !adminOpen);
+  $('btn-admin').hidden = !adminOpen;
   drawMenuShip();
 }
 
@@ -205,6 +210,63 @@ async function openLeaderboard() {
     row.className = 'board-row';
     row.textContent = message;
     $('leaderboard-list').appendChild(row);
+  }
+}
+
+async function openAdmin() {
+  if (!adminSession || !save.sessionToken || !isAdminUsername(save.username)) {
+    toast('Admin access denied.');
+    show('menu');
+    return;
+  }
+  show('admin');
+  $('admin-error').textContent = '';
+  $('admin-plan').textContent = weeklyPlanNote();
+  $('admin-list').innerHTML = '';
+  try {
+    const data = await fetchAdminPlayers(save.sessionToken);
+    $('admin-plan').textContent = data.plan || weeklyPlanNote();
+    const players = [...(data.rows || []), ...(data.unnamed || [])];
+    if (!players.length) {
+      $('admin-list').innerHTML = '<p class="muted">No players yet.</p>';
+      return;
+    }
+    players.forEach((player) => {
+      const card = document.createElement('form');
+      card.className = 'admin-card';
+      card.innerHTML = `
+        <strong>${player.username || 'No username'}</strong>
+        <label>Username <input name="username" value="${player.username || ''}" /></label>
+        <label>Points <input name="points" type="number" min="0" value="${player.points || 0}" /></label>
+        <label>$BLUST <input name="blustBalance" type="number" step="0.01" value="${Number(player.blustBalance || 0).toFixed(2)}" /></label>
+        <label>Level progress <input name="highestCleared" type="number" min="0" max="100" value="${player.highestCleared || 0}" /></label>
+        <label>Last login <input name="lastLogin" value="${player.lastLogin || ''}" /></label>
+        <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
+        <button class="primary" type="submit">Save player</button>
+      `;
+      card.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = new FormData(card);
+        try {
+          await patchAdminPlayer(save.sessionToken, player.username, {
+            username: String(form.get('username') || ''),
+            points: Number(form.get('points')),
+            blustBalance: Number(form.get('blustBalance')),
+            highestCleared: Number(form.get('highestCleared')),
+            lastLogin: String(form.get('lastLogin') || ''),
+          });
+          toast('Player saved.');
+          openAdmin();
+        } catch (err) {
+          $('admin-error').textContent = readableError(err && err.message, 'Could not save player.');
+        }
+      });
+      $('admin-list').appendChild(card);
+    });
+  } catch (err) {
+    $('admin-error').textContent = err && (err.status === 403 || err.status === 401)
+      ? 'Admin access denied.'
+      : readableError(err && err.message, 'Admin panel unavailable.');
   }
 }
 
@@ -438,11 +500,14 @@ async function restoreSession() {
     const me = await fetchMe(save.sessionToken);
     if (cleanUsername(me.player && me.player.username)) save.username = me.player.username;
     save.points = Number(me.player.points) || save.points;
+    adminSession = Boolean(me.admin) && isAdminUsername(save.username);
     persist();
     refreshStats();
   } catch {
     save.sessionToken = '';
+    adminSession = false;
     persist();
+    refreshStats();
   }
 }
 
@@ -456,10 +521,12 @@ async function chooseUsername(raw) {
     save.username = result.player.username;
     if (result.token) save.sessionToken = result.token;
     if (Number.isFinite(Number(result.player.points))) save.points = Number(result.player.points);
+    adminSession = Boolean(result.admin) && isAdminUsername(save.username);
   } catch (err) {
     if (err && (err.status === 409 || err.status === 400)) throw err;
     save.username = username;
     save.sessionToken = '';
+    adminSession = false;
   }
   persist();
   refreshStats();
@@ -496,6 +563,7 @@ function bind() {
   });
   $('btn-leaderboard').addEventListener('click', () => { sfx.ui(); openLeaderboard(); });
   $('btn-leaderboard-back').addEventListener('click', () => show('menu'));
+  $('btn-admin').addEventListener('click', () => { sfx.ui(); openAdmin(); });
   $('btn-admin-back').addEventListener('click', () => show('menu'));
   $('btn-username').addEventListener('click', () => {
     sfx.ui();
