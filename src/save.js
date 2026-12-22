@@ -74,6 +74,7 @@ function defaults() {
       difficulty: 'standard',
       shake: true,
       showFps: false,
+      theme: 'light',
     },
   };
 }
@@ -120,7 +121,11 @@ function migrate(raw) {
     fireModes: fire.modes,
     equippedFire: fire.equipped,
     pointsConverted: true,
-    settings: { ...base.settings, ...(raw.settings || {}) },
+    settings: {
+      ...base.settings,
+      ...(raw.settings || {}),
+      theme: raw.settings?.theme === 'dark' ? 'dark' : 'light',
+    },
     sound: raw.sound !== false,
     music: raw.music !== false,
     wallet: raw.wallet || null,

@@ -38,7 +38,76 @@ export class Sfx {
     osc.stop(ctx.currentTime + dur);
   }
 
-  shoot() { this.tone(720, 0.05, 'square', 0.025, -180); }
+  noise(dur, gain = 0.03, hp = 800) {
+    if (!this.enabled) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i += 1) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = hp;
+    const amp = ctx.createGain();
+    amp.gain.setValueAtTime(gain, ctx.currentTime);
+    amp.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    src.connect(filter).connect(amp).connect(ctx.destination);
+    src.start();
+    src.stop(ctx.currentTime + dur);
+  }
+
+  shoot(skinId = 'scout') {
+    const id = String(skinId || 'scout');
+    if (id === 'vanguard') {
+      this.tone(540, 0.045, 'square', 0.022, -90);
+      setTimeout(() => this.tone(610, 0.04, 'square', 0.018, -70), 28);
+      return;
+    }
+    if (id === 'eclipse') {
+      this.tone(1180, 0.035, 'sine', 0.028, -420);
+      this.noise(0.03, 0.012, 2400);
+      return;
+    }
+    if (id === 'aurora') {
+      this.tone(760, 0.07, 'triangle', 0.03, 180);
+      this.tone(1140, 0.05, 'sine', 0.016, 90);
+      return;
+    }
+    if (id === 'titan') {
+      this.tone(140, 0.09, 'sawtooth', 0.045, -40);
+      this.noise(0.06, 0.02, 400);
+      return;
+    }
+    if (id === 'nova') {
+      this.tone(980, 0.04, 'square', 0.02, 260);
+      this.tone(1480, 0.06, 'triangle', 0.018, -200);
+      return;
+    }
+    if (id === 'wraith') {
+      this.tone(880, 0.08, 'sawtooth', 0.02, -520);
+      this.tone(440, 0.05, 'sine', 0.014, -80);
+      return;
+    }
+    if (id === 'helios') {
+      this.tone(620, 0.05, 'triangle', 0.028, 340);
+      this.noise(0.045, 0.016, 1600);
+      return;
+    }
+    if (id === 'bastion') {
+      this.tone(180, 0.05, 'square', 0.034, -30);
+      setTimeout(() => this.tone(150, 0.07, 'sawtooth', 0.03, -20), 36);
+      return;
+    }
+    if (id === 'comet') {
+      this.tone(420, 0.07, 'sawtooth', 0.026, 480);
+      this.noise(0.05, 0.018, 900);
+      return;
+    }
+    this.tone(720, 0.05, 'square', 0.025, -180);
+  }
   hit() { this.tone(180, 0.08, 'sawtooth', 0.04, -80); }
   explode() { this.tone(90, 0.22, 'sawtooth', 0.07, -50); }
   gift() { this.tone(880, 0.12, 'triangle', 0.05, 220); }

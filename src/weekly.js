@@ -3,7 +3,7 @@ export const WEEKLY_TOP = 500;
 export const ADMIN_USERNAME = 'basedforce1971';
 
 export function isAdminUsername(username) {
-  return username === ADMIN_USERNAME;
+  return String(username || '').trim().toLowerCase() === ADMIN_USERNAME;
 }
 
 export function weeklyWeightSum() {

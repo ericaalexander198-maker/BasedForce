@@ -669,3 +669,146 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   .menu-tools .icon-btn { flex: 0 1 120px; }
   h1 { font-size: clamp(40px, 4.6vw, 64px); }
 }
+
+html[data-theme="dark"] {
+  --bg: #07060c;
+  --panel: rgba(12, 10, 18, 0.96);
+  --line: rgba(255, 176, 74, 0.55);
+  --text: #f4efe6;
+  --muted: #c2b6a4;
+  --cyan: #5ce7ff;
+  --gold: #ffb44a;
+  --ok: #8dffc2;
+  --ion: #5ce7ff;
+}
+html[data-theme="dark"] body {
+  background:
+    linear-gradient(90deg, rgba(255, 180, 74, 0.16) 0 3px, transparent 3px calc(100% - 3px), rgba(92, 231, 255, 0.18) calc(100% - 3px)),
+    radial-gradient(circle at 50% -10%, rgba(255, 180, 74, 0.16), transparent 36%),
+    radial-gradient(circle at 80% 110%, rgba(92, 231, 255, 0.12), transparent 32%),
+    var(--bg);
+  color: var(--text);
+}
+html[data-theme="dark"] .screen {
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 180, 74, 0.05) 0 1px, transparent 1px 18px),
+    linear-gradient(90deg, rgba(255, 180, 74, 0.08), transparent 18%, transparent 82%, rgba(92, 231, 255, 0.08)),
+    rgba(7, 6, 12, 0.42);
+}
+html[data-theme="dark"] .menu-screen { background: transparent; }
+html[data-theme="dark"] .deck-rail {
+  color: var(--gold);
+  border-bottom-color: rgba(255, 180, 74, 0.45);
+}
+html[data-theme="dark"] .trophy,
+html[data-theme="dark"] .menu-readouts,
+html[data-theme="dark"] .hud-gifts,
+html[data-theme="dark"] .hud-score,
+html[data-theme="dark"] .hud-drone,
+html[data-theme="dark"] .login-card {
+  background: linear-gradient(135deg, rgba(28, 20, 14, 0.96), rgba(10, 12, 20, 0.94));
+  box-shadow: 0 0 0 1px rgba(92, 231, 255, 0.08);
+  border-left-color: var(--gold);
+}
+html[data-theme="dark"] .menu-readouts,
+html[data-theme="dark"] .trophy,
+html[data-theme="dark"] .eyebrow,
+html[data-theme="dark"] .hud-gifts,
+html[data-theme="dark"] .hud-fire,
+html[data-theme="dark"] .wave-banner,
+html[data-theme="dark"] .result-top,
+html[data-theme="dark"] .big-score,
+html[data-theme="dark"] .airdrop-board strong,
+html[data-theme="dark"] .level-index,
+html[data-theme="dark"] .level-reward,
+html[data-theme="dark"] .card small.gate { color: var(--gold); }
+html[data-theme="dark"] .login-status,
+html[data-theme="dark"] .muted,
+html[data-theme="dark"] #hud-wave { color: var(--muted); }
+html[data-theme="dark"] .sign-message,
+html[data-theme="dark"] .board-row,
+html[data-theme="dark"] .admin-card,
+html[data-theme="dark"] .card {
+  background: rgba(16, 12, 18, 0.88);
+}
+html[data-theme="dark"] input,
+html[data-theme="dark"] select {
+  background: #141018;
+  color: var(--text);
+}
+html[data-theme="dark"] .icon-btn,
+html[data-theme="dark"] button,
+html[data-theme="dark"] select {
+  background: linear-gradient(180deg, rgba(36, 26, 18, 0.96), rgba(12, 12, 18, 0.96));
+  color: var(--text);
+  box-shadow: inset 3px 0 0 rgba(92, 231, 255, 0.55);
+}
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] #hud-score,
+html[data-theme="dark"] .hud-fps,
+html[data-theme="dark"] .move-hint { color: #fff6ea; }
+html[data-theme="dark"] h1 { text-shadow: 0 0 18px rgba(255, 180, 74, 0.35); }
+html[data-theme="dark"] h3,
+html[data-theme="dark"] .sortie-label,
+html[data-theme="dark"] .hud-drone { color: var(--cyan); }
+html[data-theme="dark"] .test-banner {
+  background: rgba(255, 180, 74, 0.08);
+  border-color: rgba(255, 180, 74, 0.45);
+  color: var(--gold);
+}
+html[data-theme="dark"] .play-btn,
+html[data-theme="dark"] button.primary,
+html[data-theme="dark"] .login-btn {
+  background: linear-gradient(180deg, #ffe8b8, #e08920);
+  color: #1a0d04;
+}
+html[data-theme="dark"] .ship-btn {
+  background: linear-gradient(180deg, rgba(36, 26, 18, 0.96), rgba(12, 12, 18, 0.96));
+}
+html[data-theme="dark"] .panel {
+  background:
+    linear-gradient(180deg, rgba(255, 180, 74, 0.08), transparent 28%),
+    var(--panel);
+  box-shadow: 0 18px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255, 180, 74, 0.12);
+}
+html[data-theme="dark"] button.ghost { background: transparent; }
+html[data-theme="dark"] .airdrop-board div,
+html[data-theme="dark"] .sortie-band,
+html[data-theme="dark"] .level-grid button {
+  background: rgba(12, 10, 16, 0.78);
+}
+html[data-theme="dark"] .sortie-band::before { box-shadow: 0 0 0 2px #07060c; }
+html[data-theme="dark"] .hangar-preview-wrap {
+  background: radial-gradient(circle at 50% 40%, #3a2414, #0b0a10 72%);
+}
+html[data-theme="dark"] #hud-score,
+html[data-theme="dark"] #hud-wave,
+html[data-theme="dark"] #hud-hp,
+html[data-theme="dark"] #hud-boss-name,
+html[data-theme="dark"] #hud-boss-hp,
+html[data-theme="dark"] .hud-gifts,
+html[data-theme="dark"] .hud-drone,
+html[data-theme="dark"] .hud-fire,
+html[data-theme="dark"] .wave-banner,
+html[data-theme="dark"] .health-wrap,
+html[data-theme="dark"] .move-hint {
+  text-shadow: 0 1px 0 #07060c, 0 0 6px rgba(0, 0, 0, 0.85);
+}
+html[data-theme="dark"] .hud-drone,
+html[data-theme="dark"] .hud-fire,
+html[data-theme="dark"] .wave-banner,
+html[data-theme="dark"] .health-wrap,
+html[data-theme="dark"] .hud-boss {
+  background: rgba(7, 6, 12, 0.78);
+}
+html[data-theme="dark"] .hud-boss { color: #ffd0d8; }
+html[data-theme="dark"] .health-wrap { color: var(--ok); }
+html[data-theme="dark"] .toast {
+  background: rgba(16, 12, 10, 0.96);
+  color: var(--text);
+}
+html[data-theme="dark"] button:disabled {
+  opacity: 0.72;
+  color: #d8cbb8;
+}
