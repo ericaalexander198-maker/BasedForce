@@ -21,7 +21,7 @@ npm start
 
 ## Run with the player server
 
-The leaderboard and admin panel need the local API, which stores players in `data/players.json`.
+The Vercel deploy serves the same `/api` routes as serverless functions. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). Local development still uses `data/players.json`.
 
 ```bash
 npm install
@@ -45,7 +45,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
 11. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
 
-Local progress, skins, fire modes, settings, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Saved wallet addresses are kept so the player can sign in again. Leaderboard and admin records are stored by the API in `data/players.json`.
+Local progress, skins, fire modes, settings, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Saved wallet addresses are kept so the player can sign in again. Leaderboard and admin records are stored by the API. On Vercel that store is the connected KV, Redis, or Blob database. Local `npm run api` uses `data/players.json`.
 
 ## Test economy only
 

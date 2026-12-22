@@ -12,6 +12,7 @@
     "start": "BASEDFORCE_SERVE_DIST=1 node server.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
     "ethers": "^6.15.0"
   },
   "devDependencies": {
