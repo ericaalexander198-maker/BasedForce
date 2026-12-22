@@ -39,7 +39,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
 5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
 6. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits.
-7. Enemy waves arrive as named patterns: Gate, Pincer, Sweep, Dive, and Crossfire. Spawns are spread across the playfield instead of bunching in one spot. Clear the pattern before the next wave starts. The starter forward shot deals 2 damage. Early light enemies have 18 HP, mid enemies 36 HP, and heavy enemies 54 HP, and later levels raise that HP faster than before. Boss HP follows the named boss and rises more on later levels.
+7. Enemy waves arrive as named patterns: Gate, Pincer, Sweep, Dive, and Crossfire. Spawns are spread across the playfield instead of bunching in one spot. Clear the pattern before the next wave starts. The starter forward shot deals 2 damage. Early light enemies have 14 HP, mid enemies 29 HP, and heavy enemies 43 HP, and later levels raise that HP faster than before. Boss HP follows the named boss and rises more on later levels.
 8. Each level rolls one of 15 final bosses. Stronger bosses only appear once the level's power limit allows them. The boss name is shown during the fight and on the result.
 9. Destroying enemies briefly speeds up the fighter. Some enemies also drop extra pickups such as pierce shots, cloak, overdrive, nova pulse, and magnet field.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
@@ -60,7 +60,7 @@ This is a **testing phase**.
 - Play starts after the player chooses a username.
 - The public leaderboard shows username and score only.
 - The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API. If shared storage is missing, the admin panel and leaderboard say they are unavailable.
-- The admin username `basedforce1971` can start every level. Other players keep the normal level locks.
+- The admin username `basedforce1971` can start every level and use every hangar skin, fire mode, and upgrade. Other players keep the normal level and hangar locks.
 - A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid and no tokens are sent.
 - $BLUST is still in-game accounting. No token contract is deployed.
 - Play requires a username. No real money is charged.

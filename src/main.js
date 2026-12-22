@@ -15,11 +15,13 @@ import {
   ABILITIES,
   FIRE_MODES,
   SKINS,
+  applyAdminUnlocks,
   fireModeById,
   formatTokens,
   loadSave,
   nextCost,
   nextGate,
+  sanitizeLoadout,
   skinById,
   todayKey,
   writeSave,
@@ -36,7 +38,8 @@ import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { ADMIN_UNAVAILABLE, cleanUsername, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
 
 const $ = (id) => document.getElementById(id);
-const save = loadSave();
+const save = sanitizeLoadout(loadSave());
+writeSave(save);
 const sfx = new Sfx();
 const music = new Music(sfx);
 sfx.setEnabled(save.sound);
@@ -62,6 +65,10 @@ let game;
 let previewTick = 0;
 
 function persist() { writeSave(save); }
+
+function playSave() {
+  return applyAdminUnlocks(save);
+}
 
 function visiblePanel() {
   const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'username-gate'];
@@ -379,16 +386,17 @@ function buyLabel(cost, gate, maxed) {
 }
 
 function renderHangar() {
+  const loadout = playSave();
   const equipped = skinById(save.selectedSkin);
   const fire = fireModeById(save.equippedFire);
-  const fireTier = fire.id === 'forward' ? 0 : (save.fireModes[fire.id] || 0);
+  const fireTier = fire.id === 'forward' ? 0 : (loadout.fireModes[fire.id] || 0);
   $('hangar-skin-name').textContent = `Equipped: ${equipped.name}`;
   $('hangar-fire-name').textContent = fireTier ? `Fire mode: ${fire.name} ${fireTier}/${fire.max}` : `Fire mode: ${fire.name}`;
   drawHangarPreview();
   const skins = $('skin-list');
   skins.innerHTML = '';
   SKINS.forEach((skin) => {
-    const owned = save.unlockedSkins.includes(skin.id);
+    const owned = loadout.unlockedSkins.includes(skin.id);
     const card = document.createElement('div');
     card.className = 'card';
     const swatch = document.createElement('canvas');
@@ -430,7 +438,7 @@ function renderHangar() {
   const fires = $('fire-list');
   fires.innerHTML = '';
   FIRE_MODES.forEach((mode) => {
-    const level = mode.id === 'forward' ? 0 : (save.fireModes[mode.id] || 0);
+    const level = mode.id === 'forward' ? 0 : (loadout.fireModes[mode.id] || 0);
     const card = document.createElement('div');
     card.className = 'card';
     const cost = nextCost(mode, level);
@@ -476,7 +484,7 @@ function renderHangar() {
   const abilities = $('ability-list');
   abilities.innerHTML = '';
   ABILITIES.forEach((ab) => {
-    const level = save.abilities[ab.id] || 0;
+    const level = loadout.abilities[ab.id] || 0;
     const card = document.createElement('div');
     card.className = 'card';
     const cost = nextCost(ab, level);
@@ -515,7 +523,7 @@ function startLevel(level) {
   lastLevel = level;
   show('play');
   $('btn-pause').textContent = '❚❚';
-  game.startLevel(level, JSON.parse(JSON.stringify(save)));
+  game.startLevel(level, JSON.parse(JSON.stringify(playSave())));
 }
 
 function toggleSound() {
@@ -542,6 +550,7 @@ async function restoreSession() {
     if (cleanUsername(me.player && me.player.username)) save.username = me.player.username;
     save.points = Number(me.player.points) || save.points;
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
+    sanitizeLoadout(save);
     persist();
     refreshStats();
   } catch (err) {
@@ -572,6 +581,7 @@ async function chooseUsername(raw) {
       toast(readableError(err && err.message, 'Shared player storage is unavailable until Upstash Redis or Vercel KV is connected.'));
     }
   }
+  sanitizeLoadout(save);
   persist();
   refreshStats();
 }
