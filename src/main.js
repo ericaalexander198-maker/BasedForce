@@ -29,9 +29,21 @@ import {
   isBaseChain,
   loginWithBase,
   shortAddress,
+  signLoginMessage,
   switchToBase,
   watchWallet,
 } from './wallet.js';
+import {
+  fetchAdminPlayers,
+  fetchLeaderboard,
+  fetchMe,
+  patchAdminPlayer,
+  requestNonce,
+  saveProgress,
+  saveUsername,
+  verifyLogin,
+} from './api.js';
+import { weeklyPlanNote } from './weekly.js';
 
 const $ = (id) => document.getElementById(id);
 const save = loadSave();
@@ -49,7 +61,14 @@ const ui = {
   result: $('result'),
   confirm: $('confirm'),
   chain: $('chain-prompt'),
+  sign: $('sign-prompt'),
+  username: $('username-gate'),
+  leaderboard: $('leaderboard'),
+  admin: $('admin'),
 };
+
+let pendingSign = null;
+let adminSession = false;
 
 let pendingLevel = 1;
 let lastLevel = 1;
@@ -109,6 +128,10 @@ function show(name) {
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
     ui.chain.classList.add('hidden');
+    ui.sign.classList.add('hidden');
+    ui.username.classList.add('hidden');
+    ui.leaderboard.classList.add('hidden');
+    ui.admin.classList.add('hidden');
     music.setMode('combat');
   } else {
     music.setMode('menu');
@@ -119,7 +142,7 @@ function drawMenuShip() {
   const canvas = $('menu-ship');
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 88, 88);
-  drawFighter(ctx, save.selectedSkin, 44, 48, 1.45);
+  drawFighter(ctx, save.selectedSkin, 44, 48, 1.25);
 }
 
 function refreshStats() {
@@ -136,29 +159,138 @@ function refreshStats() {
   const checked = save.lastCheckIn === todayKey();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} test tokens. Starting a level is free.`;
+    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} $BLUST. Starting a level is free.`;
   $('btn-checkin').disabled = checked;
   $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
   const loginBtn = $('btn-login');
   const disconnectBtn = $('btn-disconnect');
-  if (save.wallet && isBaseChain(save.walletChainId)) {
-    $('wallet-status').textContent = `Logged in on Base: ${shortAddress(save.wallet)}. Play still uses the local test balance.`;
-    loginBtn.textContent = shortAddress(save.wallet);
+  if (save.sessionToken && save.username) {
+    $('wallet-status').textContent = `Signed in as ${save.username}. Wallet ${shortAddress(save.wallet)} on Base.`;
+    loginBtn.textContent = save.username;
     disconnectBtn.classList.remove('hidden');
-  } else if (save.wallet) {
+  } else if (save.sessionToken) {
+    $('wallet-status').textContent = 'Signed in. Choose a username before playing.';
+    loginBtn.textContent = 'Set username';
+    disconnectBtn.classList.remove('hidden');
+  } else if (save.wallet && !isBaseChain(save.walletChainId)) {
     $('wallet-status').textContent = `Wallet ${shortAddress(save.wallet)} needs Base (chain 8453) to finish login.`;
     loginBtn.textContent = 'Switch to Base';
     disconnectBtn.classList.remove('hidden');
   } else if (!hasInjectedWallet()) {
-    $('wallet-status').textContent = 'No wallet found. You can still play. Login only asks the wallet for your address.';
+    $('wallet-status').textContent = 'No wallet found. Sign in with a Base wallet to play.';
     loginBtn.textContent = 'Login with Base';
     disconnectBtn.classList.add('hidden');
   } else {
-    $('wallet-status').textContent = 'Connect a wallet on Base. Login only asks for your address. No signature or transaction.';
+    $('wallet-status').textContent = 'Connect a Base wallet, then sign the login message. No transaction is sent.';
     loginBtn.textContent = 'Login with Base';
-    disconnectBtn.classList.add('hidden');
+    disconnectBtn.classList.toggle('hidden', !save.wallet);
   }
+  $('btn-admin').classList.toggle('hidden', !save.sessionToken);
   drawMenuShip();
+}
+
+function canPlay() {
+  return Boolean(save.sessionToken && save.username);
+}
+
+function requirePlay() {
+  if (!save.sessionToken) {
+    toast('Sign in with a Base wallet before playing.');
+    return false;
+  }
+  if (!save.username) {
+    show('username');
+    return false;
+  }
+  return true;
+}
+
+async function syncProgress(addPoints = 0) {
+  if (!save.sessionToken || !save.username) return;
+  try {
+    const result = await saveProgress(save.sessionToken, {
+      addPoints,
+      blustBalance: save.testBalance,
+      highestCleared: save.highestCleared,
+    });
+    save.points = result.player.points;
+    persist();
+  } catch (err) {
+    toast(err.message || 'Could not save progress.');
+  }
+}
+
+async function openLeaderboard() {
+  show('leaderboard');
+  $('leaderboard-plan').textContent = weeklyPlanNote();
+  $('leaderboard-list').innerHTML = '<li class="board-row">Loading leaderboard…</li>';
+  try {
+    const data = await fetchLeaderboard();
+    $('leaderboard-plan').textContent = data.plan || weeklyPlanNote();
+    if (!data.rows.length) {
+      $('leaderboard-list').innerHTML = '<li class="board-row">No scores yet.</li>';
+      return;
+    }
+    $('leaderboard-list').innerHTML = data.rows.map((row) => (
+      `<li class="board-row"><span>${row.rank}. ${row.username}</span><span>${row.points}</span></li>`
+    )).join('');
+  } catch (err) {
+    $('leaderboard-list').innerHTML = `<li class="board-row">${err.message || 'Leaderboard unavailable.'}</li>`;
+  }
+}
+
+async function openAdmin() {
+  show('admin');
+  $('admin-error').textContent = '';
+  $('admin-plan').textContent = weeklyPlanNote();
+  $('admin-list').innerHTML = '';
+  try {
+    const data = await fetchAdminPlayers(save.sessionToken);
+    $('admin-plan').textContent = data.plan || weeklyPlanNote();
+    const players = [...(data.rows || []), ...(data.unnamed || [])];
+    if (!players.length) {
+      $('admin-list').innerHTML = '<p class="muted">No players yet.</p>';
+      return;
+    }
+    players.forEach((player) => {
+      const card = document.createElement('form');
+      card.className = 'admin-card';
+      card.innerHTML = `
+        <strong>${player.username || 'No username'}</strong>
+        <label>Username <input name="username" value="${player.username || ''}" /></label>
+        <label>Wallet <input name="wallet" value="${player.wallet}" /></label>
+        <label>Points <input name="points" type="number" min="0" value="${player.points || 0}" /></label>
+        <label>$BLUST <input name="blustBalance" type="number" step="0.01" value="${Number(player.blustBalance || 0).toFixed(2)}" /></label>
+        <label>Level progress <input name="highestCleared" type="number" min="0" max="100" value="${player.highestCleared || 0}" /></label>
+        <label>Last login <input name="lastLogin" value="${player.lastLogin || ''}" /></label>
+        <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
+        <button class="primary" type="submit">Save player</button>
+      `;
+      card.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = new FormData(card);
+        try {
+          await patchAdminPlayer(save.sessionToken, player.wallet, {
+            username: String(form.get('username') || ''),
+            wallet: String(form.get('wallet') || ''),
+            points: Number(form.get('points')),
+            blustBalance: Number(form.get('blustBalance')),
+            highestCleared: Number(form.get('highestCleared')),
+            lastLogin: String(form.get('lastLogin') || ''),
+          });
+          toast('Player saved.');
+          openAdmin();
+        } catch (err) {
+          $('admin-error').textContent = err.message || 'Could not save player.';
+        }
+      });
+      $('admin-list').appendChild(card);
+    });
+  } catch (err) {
+    $('admin-error').textContent = err.status === 403 || err.status === 401
+      ? 'Admin access denied.'
+      : (err.message || 'Admin panel unavailable.');
+  }
 }
 
 function applySettings() {
@@ -175,7 +307,7 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} test tokens per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. Test accounting only.`;
+  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} $BLUST per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. $BLUST is in-game accounting only.`;
   for (let sector = 0; sector < 10; sector += 1) {
     const band = document.createElement('section');
     band.className = 'sortie-band';
@@ -193,8 +325,8 @@ function renderLevels() {
       const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
       btn.type = 'button';
       btn.disabled = !unlocked;
-      btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} test tokens`);
-      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-copy"><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)} test tokens</span></span>`;
+      btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} $BLUST`);
+      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-copy"><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)} $BLUST</span></span>`;
       if (i <= save.highestCleared) btn.classList.add('cleared');
       if (unlocked && i > save.highestCleared) btn.classList.add('ready');
       if (!unlocked) btn.classList.add('locked');
@@ -216,7 +348,7 @@ function drawHangarPreview() {
   canvas.height = Math.floor(h * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.7);
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.32);
 }
 
 function canBuy(cost, gate) {
@@ -287,7 +419,7 @@ function renderHangar() {
     const cost = nextCost(mode, level);
     const gate = nextGate(mode, level);
     const tierText = mode.id === 'forward' ? 'Starter' : `${level}/${mode.max}`;
-    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} test tokens</small>` : '';
+    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} $BLUST</small>` : '';
     card.innerHTML = `<div><strong>${mode.name} ${tierText}</strong><small>${mode.blurb}</small>${gateNote}</div>`;
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -332,7 +464,7 @@ function renderHangar() {
     card.className = 'card';
     const cost = nextCost(ab, level);
     const gate = nextGate(ab, level);
-    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} test tokens</small>` : '';
+    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} $BLUST</small>` : '';
     card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small>${gateNote}</div>`;
     const btn = document.createElement('button');
     btn.textContent = buyLabel(cost, gate, level >= ab.max);
@@ -357,7 +489,7 @@ function askStart(level) {
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
   const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
-  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}. Test only.`;
+  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)} $BLUST. Accounting only.`;
   ui.confirm.classList.remove('hidden');
 }
 
@@ -385,17 +517,41 @@ function unlockAudio() {
   if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
 }
 
-function finishLogin(result, announce = true) {
-  save.wallet = result.address;
-  save.walletChainId = result.chainId;
+async function beginSignIn(address, chainId) {
+  save.wallet = address;
+  save.walletChainId = chainId;
+  persist();
+  const nonce = await requestNonce(address, chainId);
+  pendingSign = { address, message: nonce.message };
+  $('sign-message').textContent = nonce.message;
+  show('sign');
+}
+
+async function finishSignedLogin(result) {
+  save.sessionToken = result.token;
+  save.wallet = result.player.wallet;
+  save.walletChainId = 8453;
+  save.username = result.player.username || '';
+  save.points = Number(result.player.points) || 0;
+  if (Number.isFinite(Number(result.player.blustBalance))) save.testBalance = Number(result.player.blustBalance);
+  save.highestCleared = Math.max(0, Math.floor(Number(result.player.highestCleared) || 0));
+  adminSession = Boolean(result.admin);
   persist();
   refreshStats();
-  if (announce) toast(`Logged in on Base as ${shortAddress(result.address)}. No transaction was sent.`);
+  if (!save.username) show('username');
+  else {
+    show('menu');
+    toast(`Signed in as ${save.username}. No transaction was sent.`);
+  }
 }
 
 function clearLogin() {
   save.wallet = null;
   save.walletChainId = null;
+  save.sessionToken = '';
+  save.username = '';
+  adminSession = false;
+  pendingSign = null;
   persist();
   refreshStats();
 }
@@ -406,9 +562,34 @@ function showChainPrompt(reason) {
 }
 
 async function attemptLogin(prompt) {
+  if (!prompt && save.sessionToken) {
+    try {
+      const me = await fetchMe(save.sessionToken);
+      save.username = me.player.username || '';
+      save.points = Number(me.player.points) || 0;
+      save.wallet = me.player.wallet;
+      adminSession = Boolean(me.admin);
+      persist();
+      refreshStats();
+      if (!save.username) show('username');
+      return me;
+    } catch {
+      save.sessionToken = '';
+      adminSession = false;
+      persist();
+    }
+  }
   const result = await loginWithBase({ prompt });
   if (result.ok) {
-    finishLogin(result, prompt);
+    if (!prompt) {
+      refreshStats();
+      return result;
+    }
+    try {
+      await beginSignIn(result.address, result.chainId);
+    } catch (err) {
+      toast(err.message || 'Could not start sign-in.');
+    }
     return result;
   }
   if (result.needsSwitch) {
@@ -440,10 +621,54 @@ function bind() {
     persist();
     sfx.checkin();
     refreshStats();
-    toast(`Checked in. +${CHECK_IN_REWARD.toFixed(2)} test tokens added to the local test balance.`);
+    toast(`Checked in. +${CHECK_IN_REWARD.toFixed(2)} $BLUST added to the local balance.`);
+    syncProgress(0);
   });
-  $('btn-play').addEventListener('click', () => { sfx.ui(); renderLevels(); show('levels'); });
-  $('btn-hangar').addEventListener('click', () => { sfx.ui(); renderHangar(); show('hangar'); });
+  $('btn-play').addEventListener('click', () => {
+    sfx.ui();
+    if (!requirePlay()) return;
+    renderLevels();
+    show('levels');
+  });
+  $('btn-hangar').addEventListener('click', () => {
+    sfx.ui();
+    if (!requirePlay()) return;
+    renderHangar();
+    show('hangar');
+  });
+  $('btn-leaderboard').addEventListener('click', () => { sfx.ui(); openLeaderboard(); });
+  $('btn-leaderboard-back').addEventListener('click', () => show('menu'));
+  $('btn-admin').addEventListener('click', () => { sfx.ui(); openAdmin(); });
+  $('btn-admin-back').addEventListener('click', () => show('menu'));
+  $('btn-sign-no').addEventListener('click', () => {
+    pendingSign = null;
+    show('menu');
+  });
+  $('btn-sign-yes').addEventListener('click', async () => {
+    if (!pendingSign) return;
+    try {
+      const signature = await signLoginMessage(pendingSign.address, pendingSign.message);
+      const result = await verifyLogin(pendingSign.address, signature);
+      pendingSign = null;
+      await finishSignedLogin(result);
+    } catch (err) {
+      toast(err.message || 'Sign-in was cancelled.');
+    }
+  });
+  $('btn-username-save').addEventListener('click', async () => {
+    const username = $('username-input').value.trim();
+    $('username-error').textContent = '';
+    try {
+      const result = await saveUsername(save.sessionToken, username);
+      save.username = result.player.username;
+      persist();
+      refreshStats();
+      show('menu');
+      toast(`Username saved: ${save.username}`);
+    } catch (err) {
+      $('username-error').textContent = err.message || 'Could not save username.';
+    }
+  });
   $('btn-options').addEventListener('click', () => { sfx.ui(); refreshStats(); show('options'); });
   $('btn-levels-back').addEventListener('click', () => show('menu'));
   $('btn-hangar-back').addEventListener('click', () => show('menu'));
@@ -470,8 +695,12 @@ function bind() {
   });
   $('btn-login').addEventListener('click', async () => {
     sfx.ui();
-    if (save.wallet && isBaseChain(save.walletChainId)) {
-      toast(`Already logged in as ${shortAddress(save.wallet)} on Base.`);
+    if (save.sessionToken && !save.username) {
+      show('username');
+      return;
+    }
+    if (save.sessionToken && save.username) {
+      toast(`Already signed in as ${save.username}.`);
       return;
     }
     await attemptLogin(true);
@@ -492,16 +721,14 @@ function bind() {
       return;
     }
     ui.chain.classList.add('hidden');
-    await attemptLogin(false);
-    if (save.wallet && isBaseChain(save.walletChainId)) {
-      toast(`Logged in on Base as ${shortAddress(save.wallet)}. No transaction was sent.`);
-    }
+    await attemptLogin(true);
   });
   $('btn-confirm-no').addEventListener('click', () => {
     ui.confirm.classList.add('hidden');
   });
   $('btn-confirm-yes').addEventListener('click', () => {
     ui.confirm.classList.add('hidden');
+    if (!requirePlay()) return;
     startLevel(pendingLevel);
   });
   $('btn-pause').addEventListener('click', () => {
@@ -515,6 +742,7 @@ function bind() {
   };
   $('btn-result-menu').addEventListener('click', goMenu);
   $('btn-result-home').addEventListener('click', goMenu);
+  $('btn-result-board').addEventListener('click', () => openLeaderboard());
   $('btn-result-again').addEventListener('click', () => {
     game.stop();
     renderLevels();
@@ -562,7 +790,9 @@ game = new Game($('view'), {
     save.airdropEarned = Number(((save.airdropEarned || 0) + tokens).toFixed(2));
     save.testBalance = Number((save.testBalance + tokens).toFixed(2));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
+    save.points = Math.max(0, Math.floor(Number(save.points) || 0)) + Math.max(0, Math.floor(Number(report.score) || 0));
     persist();
+    syncProgress(Math.max(0, Math.floor(Number(report.score) || 0)));
     refreshStats();
     $('result-title').textContent = report.won ? 'Victory' : 'Game over';
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
@@ -571,7 +801,7 @@ game = new Game($('view'), {
     $('result-best').textContent = `Level ${report.level}`;
     $('result-body').textContent = report.won
       ? `Level ${report.level} cleared. Only collected gift crates count.`
-      : `Level ${report.level} failed. Collected test tokens are kept.`;
+      : `Level ${report.level} failed. Collected $BLUST is kept.`;
     const shots = report.shotStats || { total: 0, aimed: 0 };
     const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
     const bossLine = report.bossSeen && report.bossName ? `<li>Boss: ${report.bossName}</li>` : '';
@@ -579,9 +809,10 @@ game = new Game($('view'), {
       <li>Kills: ${report.kills}</li>
       ${bossLine}
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
-      <li>Test tokens collected: ${formatTokens(tokens)}</li>
+      <li>$BLUST collected: ${formatTokens(tokens)}</li>
       <li>Airdrop earned: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
+      <li>Points: ${save.points}</li>
     `;
     $('btn-result-again').textContent = 'Continue';
     show('result');
@@ -618,7 +849,7 @@ watchWallet({
     attemptLogin(false);
   },
 });
-if (save.wallet) attemptLogin(false);
+if (save.sessionToken || save.wallet) attemptLogin(false);
 setInterval(() => {
   if (!$('hangar').classList.contains('hidden')) {
     previewTick += 0.12;

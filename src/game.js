@@ -453,7 +453,7 @@ export class Game {
 
   fighterScale() {
     const target = this.w < 700 ? Math.min(this.w * 0.22, this.h * 0.105) : Math.min(this.w * 0.11, this.h * 0.14);
-    return Math.max(1.42, Math.min(2.05, target / 46));
+    return Math.max(1.2, Math.min(1.74, (target / 46) * 0.86));
   }
 
   bossScale() {
@@ -972,7 +972,7 @@ export class Game {
       this.floaters.push({
         x: clamp(this.player.x + side, 70, this.w - 70),
         y: Math.max(this.hudSafeTop() + 24, this.player.y - 86),
-        text: `+${gift.value.toFixed(2)} test tokens`,
+        text: `+${gift.value.toFixed(2)} $BLUST`,
         life: 0.95,
       });
       this.hooks.onSfx('gift');

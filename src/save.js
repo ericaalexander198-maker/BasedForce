@@ -49,9 +49,13 @@ function emptyFireModes() {
 
 function defaults() {
   return {
-    version: 3,
+    version: 4,
     testBalance: 50,
+    points: 0,
     highestCleared: 0,
+    username: '',
+    sessionToken: '',
+    progressResetV1: true,
     lastCheckIn: null,
     checkInStreak: 0,
     selectedSkin: 'scout',
@@ -100,11 +104,17 @@ function migrate(raw) {
   ABILITIES.forEach((ability) => {
     abilities[ability.id] = Math.max(0, Math.min(ability.max, Number(raw.abilities?.[ability.id]) || 0));
   });
+  const progressReset = raw.progressResetV1 === true;
   return {
     ...base,
     ...raw,
-    version: 3,
+    version: 4,
     testBalance: Number(testBalance.toFixed(2)),
+    points: Math.max(0, Math.floor(Number(raw.leaderboardPoints ?? raw.runPoints) || 0)),
+    highestCleared: progressReset ? Math.max(0, Math.floor(Number(raw.highestCleared) || 0)) : 0,
+    progressResetV1: true,
+    username: typeof raw.username === 'string' ? raw.username : '',
+    sessionToken: typeof raw.sessionToken === 'string' ? raw.sessionToken : '',
     unlockedSkins: Array.isArray(raw.unlockedSkins) ? raw.unlockedSkins : ['scout'],
     abilities,
     fireModes: fire.modes,
@@ -116,7 +126,6 @@ function migrate(raw) {
     wallet: raw.wallet || null,
     walletChainId: raw.walletChainId ?? null,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
-    points: undefined,
   };
 }
 
@@ -141,13 +150,11 @@ export function loadSave() {
 }
 
 export function writeSave(state) {
-  const copy = { ...state };
-  delete copy.points;
-  localStorage.setItem(KEY, JSON.stringify(copy));
+  localStorage.setItem(KEY, JSON.stringify(state));
 }
 
 export function formatTokens(value) {
-  return `${Number(value).toFixed(2)} test tokens`;
+  return `${Number(value).toFixed(2)} $BLUST`;
 }
 
 export function skinById(id) {

@@ -21,14 +21,14 @@
               <span id="stat-best">Level 0</span>
             </div>
             <div class="menu-readouts">
-              <span id="stat-tokens">0.00 test tokens</span>
+              <span id="stat-tokens">0.00 $BLUST</span>
             </div>
           </div>
 
           <div class="login-card" id="login-card">
             <div class="login-copy">
               <p class="eyebrow">Comms · Base login</p>
-              <p id="wallet-status" class="login-status">Connect a wallet on Base. Login only asks for your address. Play still works without a wallet.</p>
+              <p id="wallet-status" class="login-status">Connect a Base wallet and sign the login message. A username is required before play.</p>
             </div>
             <div class="login-actions">
               <button id="btn-login" class="login-btn">Login with Base</button>
@@ -40,13 +40,15 @@
             <p class="eyebrow">Vertical sortie · testing phase</p>
             <h1>BasedForce</h1>
             <p class="hero-rule" aria-hidden="true"></p>
-            <p class="test-banner">Test economy only. Starting a level is free. No real money is charged.</p>
+            <p class="test-banner">$BLUST is in-game accounting for now. Starting a level is free. No token is deployed and no funds are sent.</p>
           </div>
           <div class="menu-tools">
             <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
             <button id="btn-music" class="icon-btn" aria-label="Music">Music</button>
             <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
             <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
+            <button id="btn-leaderboard" class="icon-btn" aria-label="Leaderboard">Leaderboard</button>
+            <button id="btn-admin" class="icon-btn hidden" aria-label="Admin">Admin</button>
           </div>
 
           <div class="menu-actions">
@@ -56,7 +58,7 @@
               <span>Hangar</span>
             </button>
           </div>
-          <p id="checkin-status" class="muted">Optional daily check-in adds 25.00 test tokens. Starting a level is free.</p>
+          <p id="checkin-status" class="muted">Optional daily check-in adds 25.00 $BLUST. Starting a level is free.</p>
         </div>
       </section>
 
@@ -83,7 +85,7 @@
               <strong id="airdrop-earned">0.00</strong>
             </div>
           </div>
-          <p class="muted" id="level-board-note">Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays 10,000.00 test tokens per player. The 100,000,000 airdrop pool covers 10,000 full-path players, not the 50,000 player target. Test accounting only.</p>
+          <p class="muted" id="level-board-note">Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays 10,000.00 $BLUST per player. The 100,000,000 airdrop pool covers 10,000 full-path players, not the 50,000 player target. $BLUST is in-game accounting only.</p>
           <div id="level-grid" class="level-grid sortie-ladder"></div>
         </div>
       </section>
@@ -97,7 +99,7 @@
             </div>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend test tokens on fighter skins, fire modes, abilities, and SAM drone levels. Later tiers stay locked until you clear the listed level. Two SAM drones always fly beside your fighter.</p>
+          <p class="muted">Spend $BLUST on fighter skins, fire modes, abilities, and SAM drone levels. Later tiers stay locked until you clear the listed level. Two SAM drones always fly beside your fighter.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -187,8 +189,64 @@
           <ul id="result-list" class="reward-list"></ul>
           <div class="row">
             <button id="btn-result-again" class="primary continue-btn">Continue</button>
+            <button id="btn-result-board">Leaderboard</button>
             <button id="btn-result-menu">Menu</button>
           </div>
+        </div>
+      </section>
+
+      <section id="sign-prompt" class="screen hidden">
+        <div class="panel">
+          <p class="eyebrow">Comms · signature</p>
+          <h2>Sign in</h2>
+          <p>Read this message, then sign it in your wallet. The signature only proves you control the wallet.</p>
+          <pre id="sign-message" class="sign-message"></pre>
+          <div class="row">
+            <button id="btn-sign-yes" class="primary">Sign message</button>
+            <button id="btn-sign-no">Cancel</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="username-gate" class="screen hidden">
+        <div class="panel">
+          <p class="eyebrow">Pilot name</p>
+          <h2>Choose a username</h2>
+          <p>A username is required before play. The public leaderboard shows the username and score only.</p>
+          <label class="opt">Username <input id="username-input" maxlength="16" autocomplete="username" /></label>
+          <p id="username-error" class="muted"></p>
+          <div class="row">
+            <button id="btn-username-save" class="primary">Save username</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="leaderboard" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Sortie board</p>
+              <h2>Leaderboard</h2>
+            </div>
+            <button id="btn-leaderboard-back" class="ghost">Back</button>
+          </div>
+          <p class="muted" id="leaderboard-plan"></p>
+          <ol id="leaderboard-list" class="board-list"></ol>
+        </div>
+      </section>
+
+      <section id="admin" class="screen hidden">
+        <div class="panel wide">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Admin sector</p>
+              <h2>Players</h2>
+            </div>
+            <button id="btn-admin-back" class="ghost">Back</button>
+          </div>
+          <p class="muted" id="admin-plan"></p>
+          <p id="admin-error" class="muted"></p>
+          <div id="admin-list" class="admin-list"></div>
         </div>
       </section>
 
@@ -210,7 +268,7 @@
           <p class="eyebrow">Comms · network</p>
           <h2>Switch to Base</h2>
           <p id="chain-prompt-body">Login requires the Base network (chain 8453). Switch your wallet to Base to continue.</p>
-          <p class="muted">This login only reads your address. It does not ask for a signature, transaction, token approval, or recovery phrase.</p>
+          <p class="muted">After Base is selected, login asks for a signature. It does not send a transaction, approve tokens, or ask for a recovery phrase.</p>
           <div class="row">
             <button id="btn-switch-base" class="primary">Switch to Base</button>
             <button id="btn-switch-cancel">Cancel</button>
