@@ -2,21 +2,21 @@ import { BULLET_STYLES, drawBullet, drawEnemy, drawFighter, drawGift, drawMissil
 
 const SAM_COLORS = {
   wasp: '#ffe14a',
-  cobra: '#7dff6a',
-  rook: '#9aa7ff',
+  cobra: '#ffb14a',
+  rook: '#ff7ab0',
   talon: '#ff9a4a',
   falcon: '#ff9f43',
   raptor: '#ff4d2e',
-  harrier: '#5aa0ff',
-  gale: '#5ce1ff',
+  harrier: '#ff8a5a',
+  gale: '#ff6b4a',
   obsidian: '#ffd36a',
-  bomber: '#c4a06a',
-  warden: '#6ad0ff',
-  tempest: '#5ce1ff',
+  bomber: '#e0b06a',
+  warden: '#ff9a6a',
+  tempest: '#ff7a45',
   queen: '#e0a0ff',
   dread: '#ff8a3a',
   omen: '#ff6b9a',
-  apex: '#f4f7ff',
+  apex: '#ffe7c2',
 };
 
 const ENEMY_SHOTS = {
@@ -26,35 +26,35 @@ const ENEMY_SHOTS = {
   weaver: { kind: 'diamond', color: '#f0c14a', speed: 0.8 },
   spiral: { kind: 'ring', color: '#b57bff', speed: 0.72 },
   mine: { kind: 'star', color: '#ff6b4a', speed: 0.55 },
-  bulwark: { kind: 'orb', color: '#8ea4bb', speed: 0.75 },
-  prism: { kind: 'diamond', color: '#5ce1ff', speed: 0.7 },
+  bulwark: { kind: 'orb', color: '#ffb08a', speed: 0.75 },
+  prism: { kind: 'diamond', color: '#ff6a4a', speed: 0.7 },
   hexwing: { kind: 'shard', color: '#ff4fd8', speed: 0.7 },
   howler: { kind: 'pulse', color: '#ff7a45', speed: 0.8 },
-  carrier: { kind: 'orb', color: '#2fd6a8', speed: 0.78 },
-  sentinel: { kind: 'beam', color: '#7aa2ff', speed: 0.82 },
+  carrier: { kind: 'orb', color: '#ff8a3a', speed: 0.78 },
+  sentinel: { kind: 'beam', color: '#ff5d73', speed: 0.82 },
   razor: { kind: 'shard', color: '#ff4d6d', speed: 0.85 },
   wasp: { kind: 'pellet', color: '#ffd23a', speed: 0.95 },
-  viper: { kind: 'dart', color: '#3dffb0', speed: 0.78 },
+  viper: { kind: 'dart', color: '#ffd23a', speed: 0.78 },
   talon: { kind: 'shard', color: '#ff7a3a', speed: 0.7 },
-  cobra: { kind: 'pulse', color: '#7dff6a', speed: 0.75 },
-  rook: { kind: 'diamond', color: '#9aa7ff', speed: 0.78 },
+  cobra: { kind: 'pulse', color: '#ffb14a', speed: 0.75 },
+  rook: { kind: 'diamond', color: '#ff7ab0', speed: 0.78 },
   falcon: { kind: 'dart', color: '#ff9f43', speed: 0.9 },
   hornet: { kind: 'pellet', color: '#ffd000', speed: 1.02 },
-  phantom: { kind: 'needle', color: '#c9b8ff', speed: 0.86 },
-  striker: { kind: 'beam', color: '#3ec6ff', speed: 0.84 },
+  phantom: { kind: 'needle', color: '#e0b0ff', speed: 0.86 },
+  striker: { kind: 'beam', color: '#ff8a3a', speed: 0.84 },
   lynx: { kind: 'shard', color: '#ff6b9a', speed: 0.88 },
-  kestrel: { kind: 'dart', color: '#7dffb0', speed: 0.92 },
-  mantis: { kind: 'needle', color: '#b6ff4a', speed: 0.8 },
-  spectre: { kind: 'ring', color: '#8ad4ff', speed: 0.68 },
+  kestrel: { kind: 'dart', color: '#ffe14a', speed: 0.92 },
+  mantis: { kind: 'needle', color: '#ffd000', speed: 0.8 },
+  spectre: { kind: 'ring', color: '#d46bff', speed: 0.68 },
   raptor: { kind: 'shard', color: '#ff4d2e', speed: 0.86 },
   scythe: { kind: 'star', color: '#d46bff', speed: 0.74 },
-  bomber: { kind: 'orb', color: '#c4a06a', speed: 0.62 },
-  vortex: { kind: 'ring', color: '#4d7cff', speed: 0.7 },
-  needle: { kind: 'needle', color: '#f4f7ff', speed: 1.08 },
+  bomber: { kind: 'orb', color: '#e0b06a', speed: 0.62 },
+  vortex: { kind: 'ring', color: '#c47bff', speed: 0.7 },
+  needle: { kind: 'needle', color: '#ffe7c2', speed: 1.08 },
   forge: { kind: 'diamond', color: '#ff8a3a', speed: 0.72 },
-  mirage: { kind: 'pulse', color: '#7af0e0', speed: 0.76 },
-  harrier: { kind: 'beam', color: '#5aa0ff', speed: 0.8 },
-  gale: { kind: 'pellet', color: '#5ce1ff', speed: 0.98 },
+  mirage: { kind: 'pulse', color: '#ff6b9a', speed: 0.76 },
+  harrier: { kind: 'beam', color: '#ff9f43', speed: 0.8 },
+  gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
@@ -478,7 +478,7 @@ export class Game {
     const hud = document.getElementById('hud');
     if (!hud || hud.classList.contains('hidden')) return 12;
     let bottom = 12;
-    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-boss, .hud-drone, .hud-fire, .wave-banner').forEach((el) => {
+    hud.querySelectorAll('.hud-bar, .hud-bar > *, .hud-loadout, .hud-boss, .hud-drone, .hud-fire, .wave-banner').forEach((el) => {
       if (el.classList.contains('hidden')) return;
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
@@ -705,8 +705,8 @@ export class Game {
   damageEnemy(enemy, amount, x, y) {
     if (enemy.hp <= 0) return;
     enemy.hp -= amount;
-    enemy.flash = 0.08;
-    this.burst(x, y, '#9af4ff', 4);
+    enemy.flash = 0.1;
+    this.burst(x, y, '#fff4c8', 5);
     this.hooks.onSfx('hit');
   }
 
@@ -940,7 +940,8 @@ export class Game {
       this.score += enemy.r > 30 ? 250 : 40;
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
       this.hooks.onSfx('explode');
-      this.burst(enemy.x, enemy.y, '#ffb15a', 12);
+      this.burst(enemy.x, enemy.y, '#ffb15a', enemy.r > 30 ? 18 : 12);
+      if (enemy.r > 30 && this.settings.shake) this.shake = 0.32;
       this.dropLoot(enemy);
     });
     this.enemies = this.enemies.filter((e) => e.hp > 0);
@@ -1062,41 +1063,41 @@ export class Game {
     const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
     const g = ctx.createLinearGradient(0, 0, 0, this.h);
-    g.addColorStop(0, '#16104a');
-    g.addColorStop(0.42, '#0c2348');
-    g.addColorStop(1, '#050d1c');
+    g.addColorStop(0, '#0b1024');
+    g.addColorStop(0.45, '#081628');
+    g.addColorStop(1, '#040910');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    ctx.strokeStyle = 'rgba(90, 190, 255, 0.06)';
+    ctx.strokeStyle = 'rgba(120, 170, 210, 0.035)';
     ctx.lineWidth = 1;
-    for (let x = 0; x < this.w; x += 28) {
+    for (let x = 0; x < this.w; x += 36) {
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, this.h);
       ctx.stroke();
     }
-    for (let y = 0; y < this.h; y += 28) {
+    for (let y = 0; y < this.h; y += 36) {
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(this.w, y);
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#7b5cff';
-    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = '#3a4d78';
+    ctx.globalAlpha = 0.12;
     ctx.beginPath();
-    ctx.arc(this.w * 0.2, this.h * 0.18, 90, 0, Math.PI * 2);
+    ctx.arc(this.w * 0.18, this.h * 0.16, 80, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#2ec8c0';
+    ctx.fillStyle = '#245860';
     ctx.beginPath();
-    ctx.arc(this.w * 0.82, this.h * 0.12, 70, 0, Math.PI * 2);
+    ctx.arc(this.w * 0.84, this.h * 0.1, 64, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    ctx.fillStyle = '#d7ecff';
+    ctx.fillStyle = '#c5d4e4';
     this.stars.forEach((star) => {
-      ctx.globalAlpha = 0.45 + star.s * 0.2;
+      ctx.globalAlpha = 0.28 + star.s * 0.16;
       ctx.fillRect(star.x * this.w, star.y * this.h, star.s, star.s);
     });
     ctx.globalAlpha = 1;
@@ -1121,9 +1122,7 @@ export class Game {
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#b8ffff'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
-    this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'orb'));
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
-    this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
       if (!blink) {
@@ -1169,6 +1168,15 @@ export class Game {
         ctx.lineTo(this.player.x + 8, this.player.y + 22);
         ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(255, 248, 230, 0.95)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, Math.max(4, this.player.r * 0.28), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fff8e6';
+      ctx.beginPath();
+      ctx.arc(this.player.x, this.player.y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     }
     this.particles.forEach((p) => {
       ctx.globalAlpha = Math.max(0, p.life * 2);
@@ -1176,6 +1184,8 @@ export class Game {
       ctx.fillRect(p.x, p.y, 3, 3);
     });
     ctx.globalAlpha = 1;
+    this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'orb'));
+    this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     const floaterSize = Math.max(13, Math.min(18, this.w * 0.042));
     ctx.font = `800 ${floaterSize}px Segoe UI, sans-serif`;
     ctx.textAlign = 'center';

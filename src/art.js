@@ -996,13 +996,13 @@ export function drawPowerup(ctx, kind, x, y) {
 export const BULLET_STYLES = {
   orb: { shape: 'orb', color: '#ff7a45', r: 5 },
   dart: { shape: 'dart', color: '#ffe14a', r: 5 },
-  diamond: { shape: 'diamond', color: '#7af0ff', r: 5.4 },
-  ring: { shape: 'ring', color: '#c9a6ff', r: 6 },
+  diamond: { shape: 'diamond', color: '#ff6a4a', r: 5.4 },
+  ring: { shape: 'ring', color: '#d46bff', r: 6 },
   pellet: { shape: 'pellet', color: '#ff9ad2', r: 3.4 },
-  beam: { shape: 'beam', color: '#9af4ff', r: 4 },
+  beam: { shape: 'beam', color: '#ff8a3a', r: 4 },
   star: { shape: 'star', color: '#ffd36a', r: 6 },
-  shard: { shape: 'shard', color: '#7dffb0', r: 5.2 },
-  needle: { shape: 'needle', color: '#f4f7ff', r: 4 },
+  shard: { shape: 'shard', color: '#ff7a3a', r: 5.2 },
+  needle: { shape: 'needle', color: '#ffe7c2', r: 4 },
   pulse: { shape: 'pulse', color: '#ff6b9a', r: 5.6 },
 };
 
@@ -1097,6 +1097,13 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
       ctx.arc(0, 0, 5, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(8, 6, 14, 0.9)';
+    ctx.stroke();
+    ctx.fillStyle = '#fff8ee';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.7, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   } else if (kind === 'triple') {
     ctx.fillStyle = color;
@@ -1135,7 +1142,9 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
     ctx.restore();
   } else {
     ctx.fillStyle = color;
-    ctx.fillRect(x - 2, y - 8, 4, 14);
+    ctx.fillRect(x - 2.2, y - 9, 4.4, 16);
+    ctx.fillStyle = '#f4ffff';
+    ctx.fillRect(x - 0.8, y - 7, 1.6, 12);
   }
 }
 
