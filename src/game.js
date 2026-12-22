@@ -62,18 +62,17 @@ import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-function randomGiftTimes(count, waves) {
-  const start = 6;
-  const end = 24 + waves * 7;
-  const times = [];
-  let guard = 0;
-  while (times.length < count && guard < 80) {
-    guard += 1;
-    const t = start + Math.random() * (end - start);
-    if (times.every((other) => Math.abs(other - t) >= 3.2)) times.push(t);
+function planGiftDrops(count, waves) {
+  const span = Math.max(1, waves + 1);
+  const plan = [];
+  for (let i = 0; i < count; i += 1) {
+    const wave = 1 + Math.min(span - 1, Math.floor((i * span) / count + Math.random() * 0.85));
+    plan.push({
+      wave,
+      delay: 0.8 + Math.random() * 1.8,
+    });
   }
-  while (times.length < count) times.push(start + (times.length + 1) * ((end - start) / (count + 1)));
-  return times.sort((a, b) => a - b);
+  return plan;
 }
 
 const DROP_KINDS = ['shield', 'lane', 'repair', 'bomb', 'rapid', 'speed', 'pierce', 'cloak', 'overdrive', 'nova', 'magnet'];
@@ -181,10 +180,11 @@ export class Game {
     this.collected = 0;
     const giftCount = this.cfg.level < 40 ? 5 : 4;
     const giftValues = splitGiftBudget(this.cfg.giftBudget, giftCount);
-    const dropTimes = randomGiftTimes(giftCount, this.cfg.waves);
+    const dropPlan = planGiftDrops(giftCount, this.cfg.waves);
     this.giftPlan = giftValues.map((value, i) => ({
       value,
-      at: dropTimes[i],
+      wave: dropPlan[i].wave,
+      delay: dropPlan[i].delay,
       dropped: false,
     }));
     this.giftTotal = giftCount;
@@ -429,6 +429,7 @@ export class Game {
         const boss = bossForLevel(this.level);
         const type = boss.id;
         this.bossType = type;
+        this.waveClock = 0;
         this.spawnEnemy(type, this.w * 0.5, -50);
         this.hooks.onHud(this.hud());
       }
@@ -440,10 +441,11 @@ export class Game {
     this.hooks.onWave(pattern.banner);
     const pool = enemyPoolForLevel(this.level);
     const count = this.cfg.enemiesPerWave + (this.waveIndex % 3);
-    this.spawnQueue = formationSlots(count, this.waveIndex, this.w).map((slot, i) => ({
+    this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
       type: pool[i % pool.length],
       x: slot.x,
       y: slot.y,
+      holdY: slot.y,
       role: slot.role,
       delay: 0.15 + i * this.cfg.spawnGap,
     }));
@@ -485,26 +487,26 @@ export class Game {
     return bottom + 16;
   }
 
-  spawnEnemy(type, x, y, role = 'hold') {
+  spawnEnemy(type, x, y, role = 'hold', holdY) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
     const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
-    const bossLevel = 1 + ((this.level - 1) / 99) * 0.4;
-    const base = boss ? Math.round(bossById(type).hp * 2.1 * bossLevel) : body;
+    const base = boss ? Math.round(bossById(type).hp * (this.cfg.bossHpMul || 2.1)) : body;
     const hp = Math.max(1, Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp));
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
+    const placedY = Math.max(y, minY);
     this.enemies.push({
       type,
       x,
-      y: Math.max(y, minY),
+      y: placedY,
       r: art.r,
       hp,
       maxHp: hp,
       fire: 0.55 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdY: Math.max(minY + 6, boss ? minY + 10 : minY + 28 + Math.random() * 36),
+      holdY: Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
       flash: 0,
       scale,
       role,
@@ -594,7 +596,7 @@ export class Game {
     }
 
     planned.forEach((shot) => {
-      if (Math.random() < 0.2) {
+      if (Math.random() < (this.cfg.aimedShare || 0.2)) {
         const aimed = this.aimShot(enemy, spd);
         this.pushEnemyShot(enemy, aimed.vx, aimed.vy, true);
       } else {
@@ -616,6 +618,40 @@ export class Game {
         trail: [],
       });
     }
+  }
+
+  arenaHasEnemies() {
+    return this.spawning || this.enemies.some((enemy) => enemy.hp > 0);
+  }
+
+  dropGift(gift) {
+    if (gift.dropped) return;
+    gift.dropped = true;
+    const safe = this.hudSafeTop() + 28;
+    this.gifts.push({
+      x: 36 + Math.random() * Math.max(40, this.w - 72),
+      y: safe,
+      value: gift.value,
+      vy: 78,
+      r: 12,
+    });
+  }
+
+  dropDueGifts(forceLastStand = false) {
+    const dyingOnArena = this.enemies.length > 0;
+    const combat = this.arenaHasEnemies() || (forceLastStand && dyingOnArena);
+    if (!combat) return;
+    const living = this.enemies.filter((enemy) => enemy.hp > 0).length;
+    const lastStand = living > 0 && !this.spawning && living <= 2;
+    this.giftPlan.forEach((gift) => {
+      if (gift.dropped) return;
+      const due = this.waveIndex > gift.wave
+        || (this.waveIndex === gift.wave && (this.waveClock || 0) >= gift.delay);
+      const flush = this.waveIndex >= gift.wave && (
+        lastStand || (forceLastStand && living === 0 && this.enemies.length > 0)
+      );
+      if (due || flush) this.dropGift(gift);
+    });
   }
 
   dropLoot(enemy) {
@@ -739,19 +775,7 @@ export class Game {
     this.magnetBoost = Math.max(0, (this.magnetBoost || 0) - dt);
     this.killSpeed = Math.max(1, this.killSpeed - dt * 0.06);
 
-    this.giftPlan.forEach((gift) => {
-      if (!gift.dropped && this.levelTime >= gift.at) {
-        gift.dropped = true;
-        const safe = this.hudSafeTop() + 28;
-        this.gifts.push({
-          x: 36 + Math.random() * Math.max(40, this.w - 72),
-          y: safe,
-          value: gift.value,
-          vy: 78,
-          r: 12,
-        });
-      }
-    });
+    this.dropDueGifts();
     this.hazardTimer -= dt;
     if (this.hazardTimer <= 0) {
       this.hazardTimer = Math.max(0.7, 2.2 - this.level * 0.012);
@@ -830,7 +854,7 @@ export class Game {
     }
     if (this.spawning) {
       this.spawnQueue.forEach((item) => { item.delay -= dt; });
-      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role));
+      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role, item.holdY));
       this.spawnQueue = this.spawnQueue.filter((item) => item.delay > 0);
       if (!this.spawnQueue.length) this.spawning = false;
     }
@@ -935,6 +959,9 @@ export class Game {
       });
     });
 
+    const livingEnemies = this.enemies.filter((e) => e.hp > 0);
+    if (livingEnemies.length === 0 && this.enemies.length > 0) this.dropDueGifts(true);
+    else this.dropDueGifts();
     this.enemies.filter((e) => e.hp <= 0).forEach((enemy) => {
       this.kills += 1;
       this.score += enemy.r > 30 ? 250 : 40;
@@ -1049,8 +1076,7 @@ export class Game {
 
     if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
       if (this.bossSpawned) {
-        const waiting = this.giftPlan.some((gift) => !gift.dropped) || this.gifts.length > 0;
-        if (!waiting) this.finish(true);
+        if (this.gifts.length === 0) this.finish(true);
       } else {
         this.waveTimer = 0.9;
       }

@@ -284,7 +284,7 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Starting a level is free. Gift crates drop at random times. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} $BLUST per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. $BLUST is in-game accounting only.`;
+  $('level-board-note').textContent = `Starting a level is free. Gift crates drop during the fight while enemies are still on the arena. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} $BLUST per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. $BLUST is in-game accounting only.`;
   for (let sector = 0; sector < 10; sector += 1) {
     const band = document.createElement('section');
     band.className = 'sortie-band';
@@ -466,7 +466,7 @@ function askStart(level) {
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
   const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
-  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop at random times. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)} $BLUST. Accounting only.`;
+  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop during the fight while enemies are still on the arena. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)} $BLUST. Accounting only.`;
   ui.confirm.classList.remove('hidden');
 }
 

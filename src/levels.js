@@ -13,16 +13,19 @@ export const DIFFICULTY = {
 export function levelConfig(level) {
   const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
   const t = (L - 1) / 99;
+  const climb = t;
   return {
     level: L,
-    waves: 4 + Math.floor(t * 6),
-    enemiesPerWave: 4 + Math.floor(t * 12),
-    enemyHpMul: 1 + t * 2.4,
-    enemySpeedMul: 1 + t * 0.55,
-    fireInterval: Math.max(0.4, 1.8 - t * 1.25),
-    bulletSpeed: 180 + t * 220,
+    waves: 4 + Math.floor(t * 7),
+    enemiesPerWave: 4 + Math.floor(t * 13),
+    enemyHpMul: 1 + climb * 2.95,
+    enemySpeedMul: 1 + climb * 0.58,
+    fireInterval: Math.max(0.38, 1.78 - climb * 1.32),
+    bulletSpeed: 184 + climb * 250,
     giftBudget: giftBudgetForLevel(L),
-    spawnGap: Math.max(0.22, 0.55 - t * 0.22),
+    spawnGap: Math.max(0.16, 0.52 - climb * 0.30),
+    aimedShare: 0.2 + climb * 0.08,
+    bossHpMul: 2.38 * (1 + climb * 0.68),
   };
 }
 
@@ -96,38 +99,33 @@ export function isBossType(type) {
   return BOSSES.some((boss) => boss.id === type);
 }
 
-export function formationSlots(count, waveIndex, width) {
+export function formationSlots(count, waveIndex, width, height = 760, top = 72) {
   const slots = [];
   const pattern = wavePatternFor(waveIndex).id;
-  const margin = 36;
+  const marginX = 26;
+  const minY = top + 18;
+  const maxY = Math.max(minY + 120, Math.min(height * 0.40, height - 260));
+  const cols = Math.max(3, Math.min(count, Math.round(Math.sqrt(count * 1.7))));
+  const rows = Math.max(2, Math.ceil(count / cols));
+  const cells = [];
+  for (let i = 0; i < rows * cols; i += 1) cells.push(i);
+  const rot = (Math.max(1, waveIndex) * 3) % cells.length;
+  const order = cells.slice(rot).concat(cells.slice(0, rot));
+  if (waveIndex % 2 === 0) order.reverse();
   for (let i = 0; i < count; i += 1) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const row = Math.floor(i / 2);
-    let x = width * 0.5;
-    let y = -40 - row * 42;
+    const cell = order[i % order.length];
+    const col = cell % cols;
+    const row = Math.floor(cell / cols);
+    const jitterX = ((i * 17 + waveIndex * 11) % 13) - 6;
+    const jitterY = ((i * 13 + waveIndex * 7) % 11) - 5;
+    const x = Math.max(marginX, Math.min(width - marginX, marginX + ((col + 0.5) / cols) * (width - marginX * 2) + jitterX));
+    const y = Math.max(minY, Math.min(maxY, minY + ((row + 0.5) / rows) * (maxY - minY) + jitterY));
     let role = 'hold';
-    if (pattern === 'gate') {
-      const lane = i % 2 === 0 ? 0.28 : 0.72;
-      x = width * lane + ((row % 2) * 10 - 5);
-      y = -36 - row * 48;
-      role = 'gate';
-    } else if (pattern === 'pincer') {
-      x = side < 0 ? margin + 18 : width - margin - 18;
-      y = -30 - row * 40;
-      role = side < 0 ? 'left' : 'right';
-    } else if (pattern === 'sweep') {
-      x = margin + ((i + 0.5) / count) * (width - margin * 2);
-      y = -44 - (i % 2) * 28;
-      role = 'sweep';
-    } else if (pattern === 'dive') {
-      x = margin + ((i + 0.5) / count) * (width - margin * 2);
-      y = -50 - (i % 3) * 22;
-      role = i % 2 === 0 ? 'dive-a' : 'dive-b';
-    } else {
-      x = side < 0 ? width * 0.3 : width * 0.7;
-      y = -34 - row * 44;
-      role = side < 0 ? 'cross-left' : 'cross-right';
-    }
+    if (pattern === 'gate') role = 'gate';
+    else if (pattern === 'pincer') role = x < width * 0.5 ? 'left' : 'right';
+    else if (pattern === 'sweep') role = 'sweep';
+    else if (pattern === 'dive') role = i % 2 === 0 ? 'dive-a' : 'dive-b';
+    else role = x < width * 0.5 ? 'cross-left' : 'cross-right';
     slots.push({ x, y, role });
   }
   return slots;
