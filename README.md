@@ -21,7 +21,7 @@ npm start
 
 ## Run with the player server
 
-The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/login/nonce` and `/api/admin/players`. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). If that store is missing, the API returns 503. Local development still uses `data/players.json`.
+The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/username` and `/api/admin/players`. Those functions need a store already connected to the Vercel project: Vercel KV (`KV_REST_API_URL` and `KV_REST_API_TOKEN`), Upstash Redis (`UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`), or Vercel Blob (`BLOB_READ_WRITE_TOKEN`). If that store is missing, the shared leaderboard returns 503. Username play and the local save still work. Local development still uses `data/players.json`.
 
 ```bash
 npm install
@@ -34,7 +34,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 ## How to play
 
 1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
-2. Sign in with a Base wallet and a login signature, then choose a username before playing. Daily check-in is optional and adds 25.00 $BLUST.
+2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST.
 3. Drag with mouse or touch to move. Gift crates appear at different times during the level, so finish the fight to collect the full reward.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
 5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
@@ -45,7 +45,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
 11. Use **Options** for sound, music, graphics quality, difficulty, screen shake, and an FPS readout. Music is original audio generated in the browser.
 
-Local progress, skins, fire modes, settings, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Saved wallet addresses are kept so the player can sign in again. Leaderboard and admin records are stored by the API. On Vercel that store is the connected KV, Redis, or Blob database. Local `npm run api` uses `data/players.json`.
+Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Leaderboard records are stored by the API when shared storage is connected. On Vercel that store is the connected KV, Redis, or Blob database. Local `npm run api` uses `data/players.json`. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
 
 ## Test economy only
 
@@ -57,10 +57,10 @@ This is a **testing phase**.
 - Gift crates drop $BLUST during the level. Level 1 pays 60.00 and level 100 pays 140.00 if every crate is collected. The full 100-level reward path pays 10,000.00. Each player is capped at 10,000.00 airdrop $BLUST.
 - 50,000 full-path players would need 500,000,000 $BLUST. The 100,000,000 airdrop pool covers 10,000 full-path players, not the 50,000 player target. Rewards were not reduced to fit that target.
 - Daily check-in adds 25.00 $BLUST to the same local balance. Check-in is separate from the airdrop path.
-- **Login with Base** connects an injected wallet, requires Base (chain id 8453), and asks the wallet to sign a login message. The signature is not a transaction, token approval, payment, or recovery-phrase request. After sign-in, a username is required before play.
-- The public leaderboard shows username and score only. It does not show wallet addresses.
-- The admin wallet can open the admin panel after the same Base sign-in. The API rejects admin reads and edits from any other wallet.
-- A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard and in the admin panel. Nothing is paid and no tokens are sent.
+- Play starts after the player chooses a username.
+- The public leaderboard shows username and score only.
+- The admin panel stays hidden. Admin access is closed until an admin username is named. No username is treated as admin.
+- A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid and no tokens are sent.
 - $BLUST is still in-game accounting. No token contract is deployed.
-- Play requires a signed Base login and a username. A wallet with no funds is enough. No real money is charged.
+- Play requires a username. No real money is charged.
 - No token is deployed, and no live payment processor is integrated.
