@@ -1,3 +1,5 @@
+import { readableError } from './errors.js';
+
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
 
@@ -70,7 +72,7 @@ export async function switchToBase() {
         reason: 'This wallet does not have Base added. Add the Base network in the wallet, then switch to Base (chain 8453). Login will not add a network or send a transaction.',
       };
     }
-    return { ok: false, reason: err && err.message ? err.message : 'Switch to Base was cancelled.' };
+    return { ok: false, reason: readableError(err && (err.message || err), 'Switch to Base was cancelled.') };
   }
 }
 
@@ -118,7 +120,7 @@ export async function loginWithBase({ prompt = true } = {}) {
     }
     return { ok: true, address, chainId: BASE_CHAIN_ID };
   } catch (err) {
-    return { ok: false, reason: err && err.message ? err.message : 'Wallet request was cancelled.' };
+    return { ok: false, reason: readableError(err && (err.message || err), 'Wallet request was cancelled.') };
   }
 }
 

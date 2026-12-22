@@ -1,3 +1,5 @@
+import { readableError, STORAGE_LOGIN_ERROR } from './errors.js';
+
 async function request(path, { method = 'GET', body, token } = {}) {
   const headers = { accept: 'application/json' };
   if (body) headers['content-type'] = 'application/json';
@@ -7,9 +9,26 @@ async function request(path, { method = 'GET', body, token } = {}) {
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await response.json().catch(() => ({}));
+  const text = await response.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = {};
+  }
   if (!response.ok) {
-    const error = new Error(data.error || 'Request failed.');
+    let message = readableError(data.error || data.message || data, '');
+    if (response.status === 503) {
+      message = STORAGE_LOGIN_ERROR;
+    } else if (!message) {
+      const plain = text.replace(/\s+/g, ' ').trim();
+      message = plain
+        ? `Login request failed (${response.status}): ${plain.slice(0, 180)}`
+        : `Login request failed (${response.status}).`;
+    } else if (response.status === 404 && !/404/.test(message)) {
+      message = `Login request failed (404): ${message}`;
+    }
+    const error = new Error(message);
     error.status = response.status;
     throw error;
   }

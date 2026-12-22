@@ -44,6 +44,7 @@ import {
   verifyLogin,
 } from './api.js';
 import { weeklyPlanNote } from './weekly.js';
+import { readableError } from './errors.js';
 
 const $ = (id) => document.getElementById(id);
 const save = loadSave();
@@ -92,7 +93,8 @@ function toast(msg) {
   const el = $('toast');
   const menuOpen = !$('menu').classList.contains('hidden');
   const panel = menuOpen ? null : visiblePanel();
-  el.textContent = msg;
+  const text = readableError(msg, 'Something went wrong.');
+  el.textContent = text;
   el.classList.remove('hidden');
   el.classList.toggle('toast-inline', menuOpen || Boolean(panel));
   if (menuOpen) {
@@ -111,7 +113,7 @@ function toast(msg) {
       document.getElementById('app').appendChild(el);
     }
     document.getElementById('app').classList.remove('toast-open');
-  }, 2200);
+  }, text.length > 48 ? 6000 : 2200);
 }
 
 function show(name) {
@@ -557,7 +559,7 @@ function clearLogin() {
 }
 
 function showChainPrompt(reason) {
-  $('chain-prompt-body').textContent = reason || 'Login requires the Base network (chain 8453). Switch your wallet to Base to continue.';
+  $('chain-prompt-body').textContent = readableError(reason, 'Login requires the Base network (chain 8453). Switch your wallet to Base to continue.');
   ui.chain.classList.remove('hidden');
 }
 
