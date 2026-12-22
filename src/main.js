@@ -572,7 +572,8 @@ game = new Game($('view'), {
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
     $('hud-gift-count').textContent = `${state.giftsTaken || 0}/${state.giftTotal || 0}`;
     const ratio = state.maxHp ? Math.max(0, state.hp) / state.maxHp : 0;
-    $('hud-hp-fill').style.height = `${Math.round(ratio * 100)}%`;
+    $('hud-hp-fill').style.width = `${Math.round(ratio * 100)}%`;
+    $('hud-hp-fill').style.height = '100%';
     $('hud-hp').textContent = `${Math.max(0, state.hp)}/${state.maxHp}`;
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
