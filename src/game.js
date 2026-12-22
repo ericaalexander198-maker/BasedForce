@@ -492,7 +492,8 @@ export class Game {
     const boss = isBossType(type);
     const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
     const base = boss ? Math.round(bossById(type).hp * (this.cfg.bossHpMul || 2.1)) : body;
-    const hp = Math.max(1, Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp) * 3);
+    const spawned = Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp) * 3;
+    const hp = Math.max(1, Math.round(spawned * 0.8));
     const scale = boss ? this.bossScale() : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;

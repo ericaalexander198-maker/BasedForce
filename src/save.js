@@ -1,3 +1,5 @@
+import { isAdminUsername } from './weekly.js';
+
 const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
 
@@ -176,4 +178,32 @@ export function nextCost(item, currentLevel) {
 
 export function nextGate(item, currentLevel) {
   return item.gates[currentLevel] ?? null;
+}
+
+export function applyAdminUnlocks(state) {
+  if (!state || !isAdminUsername(state.username)) return state;
+  const fireModes = { ...emptyFireModes() };
+  FIRE_MODES.forEach((mode) => {
+    if (mode.id === 'forward') return;
+    fireModes[mode.id] = mode.max;
+  });
+  const abilities = {};
+  ABILITIES.forEach((ability) => {
+    abilities[ability.id] = ability.max;
+  });
+  return {
+    ...state,
+    unlockedSkins: SKINS.map((skin) => skin.id),
+    fireModes,
+    abilities,
+  };
+}
+
+export function sanitizeLoadout(state) {
+  if (!state || isAdminUsername(state.username)) return state;
+  if (!state.unlockedSkins.includes(state.selectedSkin)) state.selectedSkin = 'scout';
+  if (state.equippedFire !== 'forward' && !(state.fireModes?.[state.equippedFire] > 0)) {
+    state.equippedFire = 'forward';
+  }
+  return state;
 }
