@@ -1,6 +1,7 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
+import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import {
   AIRDROP_POOL,
   AIRDROP_PLAYER_TARGET,
@@ -35,7 +36,7 @@ import {
   saveUsername,
 } from './api.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
-import { ADMIN_UNAVAILABLE, cleanUsername, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
+import { ADMIN_UNAVAILABLE, cleanUsername, COUNTRY_REQUIRED, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
 
 const $ = (id) => document.getElementById(id);
 const save = sanitizeLoadout(loadSave());
@@ -137,6 +138,16 @@ function drawMenuShip() {
   drawFighter(ctx, save.selectedSkin, 44, 48, 1.25);
 }
 
+function populateCountrySelect() {
+  const select = $('username-country');
+  COUNTRIES.forEach((country) => {
+    const option = document.createElement('option');
+    option.value = country.code;
+    option.textContent = `${countryFlag(country.code)} ${country.name}`;
+    select.appendChild(option);
+  });
+}
+
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
   $('stat-best').textContent = `Level ${save.highestCleared}`;
@@ -157,9 +168,12 @@ function refreshStats() {
     : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} $BLUST. Starting a level is free.`;
   $('btn-checkin').disabled = checked;
   $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
-  if (cleanUsername(save.username)) {
+  if (cleanUsername(save.username) && cleanCountry(save.country)) {
     $('username-status').textContent = `Playing as ${save.username}.`;
     $('btn-username').textContent = save.username;
+  } else if (cleanUsername(save.username)) {
+    $('username-status').textContent = 'Select a country before playing.';
+    $('btn-username').textContent = 'Choose country';
   } else {
     $('username-status').textContent = 'Choose a username before playing.';
     $('btn-username').textContent = 'Set username';
@@ -171,7 +185,7 @@ function refreshStats() {
 }
 
 function canPlay() {
-  return Boolean(cleanUsername(save.username));
+  return Boolean(cleanUsername(save.username) && cleanCountry(save.country));
 }
 
 function requirePlay() {
@@ -208,9 +222,14 @@ async function openLeaderboard() {
       $('leaderboard-list').innerHTML = '<li class="board-row">No scores yet.</li>';
       return;
     }
-    $('leaderboard-list').innerHTML = data.rows.map((row) => (
-      `<li class="board-row"><span>${row.rank}. ${row.username}</span><span>${row.points}</span></li>`
-    )).join('');
+    $('leaderboard-list').innerHTML = data.rows.map((row) => {
+      const flag = countryFlag(row.country);
+      const name = countryName(row.country);
+      const country = flag
+        ? `<span class="country-flag" role="img" aria-label="${name}" title="${name}">${flag}</span>`
+        : '';
+      return `<li class="board-row"><span>${row.rank}. ${country}${row.username}</span><span>${row.points}</span></li>`;
+    }).join('');
   } catch (err) {
     const message = err && err.status === 503
       ? LEADERBOARD_UNAVAILABLE
@@ -548,33 +567,43 @@ async function restoreSession() {
   try {
     const me = await fetchMe(save.sessionToken);
     if (cleanUsername(me.player && me.player.username)) save.username = me.player.username;
+    save.country = cleanCountry(me.player && me.player.country) || save.country;
     save.points = Number(me.player.points) || save.points;
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
     sanitizeLoadout(save);
     persist();
     refreshStats();
+    if (canPlay()) show('menu');
+    else show('username');
   } catch (err) {
     if (!(err && err.status === 503)) save.sessionToken = '';
     adminSession = false;
     persist();
     refreshStats();
+    if (!canPlay()) show('username');
   }
 }
 
-async function chooseUsername(raw) {
+async function chooseUsername(raw, rawCountry) {
   const username = cleanUsername(raw);
   if (!username) {
     throw new Error(USERNAME_RULE);
   }
+  const country = cleanCountry(rawCountry);
+  if (!country) {
+    throw new Error(COUNTRY_REQUIRED);
+  }
   try {
-    const result = await saveUsername(username, save.sessionToken);
+    const result = await saveUsername(username, country, save.sessionToken);
     save.username = result.player.username;
+    save.country = cleanCountry(result.player.country) || country;
     if (result.token) save.sessionToken = result.token;
     if (Number.isFinite(Number(result.player.points))) save.points = Number(result.player.points);
     adminSession = Boolean(result.admin) && isAdminUsername(save.username);
   } catch (err) {
     if (err && (err.status === 409 || err.status === 400)) throw err;
     save.username = username;
+    save.country = country;
     save.sessionToken = '';
     adminSession = false;
     if (err && err.status === 503) {
@@ -622,13 +651,14 @@ function bind() {
   $('btn-username').addEventListener('click', () => {
     sfx.ui();
     $('username-input').value = save.username || '';
+    $('username-country').value = cleanCountry(save.country);
     $('username-error').textContent = '';
     show('username');
   });
   $('btn-username-save').addEventListener('click', async () => {
     $('username-error').textContent = '';
     try {
-      await chooseUsername($('username-input').value);
+      await chooseUsername($('username-input').value, $('username-country').value);
       show('menu');
       toast(`Username saved: ${save.username}`);
     } catch (err) {
@@ -758,11 +788,12 @@ game = new Game($('view'), {
   },
 });
 
+populateCountrySelect();
 bind();
 applyTheme();
 applySettings();
 show('menu');
-if (!cleanUsername(save.username)) show('username');
+if (!canPlay()) show('username');
 restoreSession();
 setInterval(() => {
   if (!$('hangar').classList.contains('hidden')) {

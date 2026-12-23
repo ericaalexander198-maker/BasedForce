@@ -202,8 +202,13 @@
         <div class="panel">
           <p class="eyebrow">Pilot name</p>
           <h2>Choose a username</h2>
-          <p>A username is required before play. The public leaderboard shows the username and score only.</p>
+          <p>A username and country are required before play. Your country flag appears beside your username on the public leaderboard.</p>
           <label class="opt">Username <input id="username-input" maxlength="16" autocomplete="username" /></label>
+          <label class="opt">Country
+            <select id="username-country" required>
+              <option value="">Select a country</option>
+            </select>
+          </label>
           <p id="username-error" class="muted"></p>
           <div class="row">
             <button id="btn-username-save" class="primary">Save username</button>

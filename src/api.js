@@ -37,8 +37,8 @@ export function fetchMe(token) {
   return request('/api/me', { token });
 }
 
-export function saveUsername(username, token) {
-  return request('/api/username', { method: 'POST', token, body: { username } });
+export function saveUsername(username, country, token) {
+  return request('/api/username', { method: 'POST', token, body: { username, country } });
 }
 
 export function saveProgress(token, payload) {

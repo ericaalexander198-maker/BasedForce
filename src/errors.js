@@ -22,6 +22,7 @@ export function readableError(value, fallback = 'Request failed.') {
 }
 
 export const USERNAME_RULE = 'Username must be 3 to 16 letters, numbers, or underscores.';
+export const COUNTRY_REQUIRED = 'Select a country to continue.';
 export const LEADERBOARD_UNAVAILABLE = 'Leaderboard is unavailable until Upstash Redis or Vercel KV is connected.';
 export const ADMIN_UNAVAILABLE = 'Admin panel is unavailable until Upstash Redis or Vercel KV is connected.';
 
