@@ -34,7 +34,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 ## How to play
 
 1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free. An optional per-level Base check-in is off until `CHECK_IN_CONTRACT` in `src/checkin.js` is set: deploy `contracts/BasedForceCheckIn.sol` on Base, verify it on Basescan, then paste its address. When on, each new level from 2 up asks for a 0 ETH transaction (gas only). The check is client-side.
-2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST.
+2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 100.00 $BLUST (up to 3,000). See `docs/TOKENOMICS.md`.
 3. Drag with mouse or touch to move. Gift crates appear at random moments during the fight, while enemies are still on the arena. Waiting for a crate does not finish the level.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
 5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
@@ -53,10 +53,10 @@ This is a **testing phase**.
 
 - Starting a level charges nothing.
 - Hangar upgrades cost $BLUST. Early levels stay playable with the starter Scout and forward shot.
-- Planned token supply is 1,000,000,000. 10% (100,000,000) is the in-game airdrop pool, tracked only as $BLUST accounting.
-- Gift crates drop $BLUST during the level. Level 1 pays 60.00 and level 100 pays 140.00 if every crate is collected. The full 100-level reward path pays 10,000.00. Each player is capped at 10,000.00 airdrop $BLUST.
-- 50,000 full-path players would need 500,000,000 $BLUST. The 100,000,000 airdrop pool covers 10,000 full-path players, not the 50,000 player target. Rewards were not reduced to fit that target.
-- Daily check-in adds 25.00 $BLUST to the same local balance. Check-in is separate from the airdrop path.
+- Planned token supply is 1,000,000,000. 30% (300,000,000) is the community pool, tracked only as $BLUST accounting. See `docs/TOKENOMICS.md`.
+- Gift crates drop $BLUST during the level. Level 1 pays 300.00 and level 100 pays 700.00 if every crate is collected. The full path pays 50,000.00, which is the level cap per player.
+- Tasks and daily check-in add up to 25,000.00 per player. The shop is open from the start and priced in $BLUST.
+- Daily check-in adds 100.00 $BLUST, up to 3,000.00.
 - Play starts after the player chooses a username.
 - The public leaderboard shows username and score only.
 - The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API. If shared storage is missing, the admin panel and leaderboard say they are unavailable.

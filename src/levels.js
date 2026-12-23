@@ -1,8 +1,8 @@
 export const MAX_LEVEL = 100;
 export const TOKEN_SUPPLY = 1_000_000_000;
-export const AIRDROP_POOL = 100_000_000;
-export const AIRDROP_PLAYER_TARGET = 50_000;
-export const CHECK_IN_REWARD = 25;
+export const AIRDROP_POOL = 300_000_000;
+export const AIRDROP_PLAYER_TARGET = 3_000;
+export const CHECK_IN_REWARD = 100;
 
 export const DIFFICULTY = {
   relaxed: { hp: 0.75, fire: 1.25, speed: 0.85, label: 'Relaxed' },
@@ -159,8 +159,8 @@ export function formationSlots(count, waveIndex, width, height = 760, top = 72) 
 
 export function giftBudgetForLevel(level) {
   const L = Math.max(1, Math.min(MAX_LEVEL, level | 0));
-  const startCents = 6000;
-  const endCents = 14000;
+  const startCents = 30000;
+  const endCents = 70000;
   const cents = startCents + Math.round(((L - 1) * (endCents - startCents)) / (MAX_LEVEL - 1));
   return cents / 100;
 }

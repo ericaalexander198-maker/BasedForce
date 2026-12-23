@@ -2,6 +2,7 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
+import { TASKS, CHECK_IN_CAP } from './tasks.js';
 import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
@@ -59,6 +60,7 @@ const ui = {
   username: $('username-gate'),
   profile: $('profile'),
   leaderboard: $('leaderboard'),
+  tasks: $('tasks'),
   admin: $('admin'),
 };
 
@@ -130,6 +132,7 @@ function show(name) {
     ui.username.classList.add('hidden');
     ui.profile.classList.add('hidden');
     ui.leaderboard.classList.add('hidden');
+    ui.tasks.classList.add('hidden');
     ui.admin.classList.add('hidden');
     music.setMode('combat');
   } else {
@@ -191,14 +194,16 @@ function refreshStats() {
   $('btn-theme').textContent = themeLabel;
   $('btn-theme-options').textContent = themeLabel;
   const checked = save.lastCheckIn === todayKey();
+  const capped = save.checkInEarned >= CHECK_IN_CAP;
   const eligible = rewardEligible();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
     : eligible
       ? `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`
       : 'Add your X handle and connect a Base wallet in Profile to enable simulated rewards.';
-  $('btn-checkin').disabled = checked || !eligible;
-  $('btn-checkin').textContent = checked ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
+  if (capped) $('checkin-status').textContent = 'Daily check-in rewards are complete.';
+  $('btn-checkin').disabled = checked || capped || !eligible;
+  $('btn-checkin').textContent = checked || capped ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
   if (cleanUsername(save.username) && cleanCountry(save.country)) {
     $('username-status').textContent = `Playing as ${save.username}.`;
     $('btn-username').textContent = save.username;
@@ -521,6 +526,38 @@ function renderLevels() {
   if (current && next > 10) requestAnimationFrame(() => current.scrollIntoView({ block: 'center' }));
 }
 
+function renderTasks() {
+  const list = $('task-list');
+  list.innerHTML = '';
+  const eligible = rewardEligible();
+  TASKS.forEach((task) => {
+    const claimed = save.tasksClaimed.includes(task.id);
+    const ready = eligible && task.done(save);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<div><strong>${task.name}</strong><small class="gate">${task.reward.toLocaleString('en-US')} $BLUST</small></div>`;
+    const button = document.createElement('button');
+    button.textContent = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
+    button.disabled = claimed || !ready;
+    button.addEventListener('click', () => {
+      if (save.tasksClaimed.includes(task.id) || !rewardEligible() || !task.done(save)) return;
+      save.tasksClaimed = [...save.tasksClaimed, task.id];
+      save.testBalance = Number((save.testBalance + task.reward).toFixed(2));
+      persist();
+      syncProgress(0);
+      sfx.checkin();
+      refreshStats();
+      renderTasks();
+      toast(`+${task.reward.toLocaleString('en-US')} simulated $BLUST`);
+    });
+    card.appendChild(button);
+    list.appendChild(card);
+  });
+  $('task-note').textContent = eligible
+    ? `Daily check-in adds ${CHECK_IN_REWARD} $BLUST, up to ${CHECK_IN_CAP.toLocaleString('en-US')}.`
+    : 'Add your X handle and connect a Base wallet in Profile to claim tasks.';
+}
+
 function drawHangarPreview() {
   const canvas = $('hangar-preview');
   const ctx = canvas.getContext('2d');
@@ -556,7 +593,6 @@ function canBuy(cost, gate) {
 
 function buyLabel(cost, gate, maxed) {
   if (maxed) return 'Maxed';
-  if (save.highestCleared < gate) return `Clear level ${gate}`;
   return `Buy ${Number(cost).toFixed(2)}`;
 }
 
@@ -578,8 +614,7 @@ function renderHangar() {
     swatch.className = 'swatch';
     drawSkinIcon(swatch, skin.id);
     const info = document.createElement('div');
-    const gateNote = !owned && skin.unlockLevel > 0 ? `<small class="gate">Clear level ${skin.unlockLevel}</small>` : '';
-    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>${gateNote}`;
+    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
     const btn = document.createElement('button');
     if (!owned) {
       btn.textContent = buyLabel(skin.cost, skin.unlockLevel, false);
@@ -619,7 +654,7 @@ function renderHangar() {
     const cost = nextCost(mode, level);
     const gate = nextGate(mode, level);
     const tierText = mode.id === 'forward' ? 'Starter' : `${level}/${mode.max}`;
-    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} $BLUST</small>` : '';
+    const gateNote = cost != null ? `<small class="gate">${Number(cost).toFixed(2)} $BLUST</small>` : '';
     card.innerHTML = `<div><strong>${mode.name} ${tierText}</strong><small>${mode.blurb}</small>${gateNote}</div>`;
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -664,7 +699,7 @@ function renderHangar() {
     card.className = 'card';
     const cost = nextCost(ab, level);
     const gate = nextGate(ab, level);
-    const gateNote = cost != null ? `<small class="gate">Clear level ${gate} · ${Number(cost).toFixed(2)} $BLUST</small>` : '';
+    const gateNote = cost != null ? `<small class="gate">${Number(cost).toFixed(2)} $BLUST</small>` : '';
     card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small>${gateNote}</div>`;
     const btn = document.createElement('button');
     btn.textContent = buyLabel(cost, gate, level >= ab.max);
@@ -851,7 +886,8 @@ function bind() {
       return;
     }
     const today = todayKey();
-    if (save.lastCheckIn === today) return;
+    if (save.lastCheckIn === today || save.checkInEarned >= CHECK_IN_CAP) return;
+    save.checkInEarned += CHECK_IN_REWARD;
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     save.checkInStreak = save.lastCheckIn === todayKey(yesterday) ? save.checkInStreak + 1 : 1;
@@ -875,6 +911,13 @@ function bind() {
     renderHangar();
     show('hangar');
   });
+  $('btn-tasks').addEventListener('click', () => {
+    sfx.ui();
+    if (!requirePlay()) return;
+    renderTasks();
+    show('tasks');
+  });
+  $('btn-tasks-back').addEventListener('click', () => show('menu'));
   $('btn-leaderboard').addEventListener('click', () => { sfx.ui(); openLeaderboard(); });
   $('btn-leaderboard-back').addEventListener('click', () => show('menu'));
   $('btn-admin').addEventListener('click', () => { sfx.ui(); openAdmin(); });
