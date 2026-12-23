@@ -17,7 +17,12 @@ export function levelConfig(level) {
   return {
     level: L,
     waves: 6 + Math.floor(t * 8),
-    enemyHpMul: 1 + climb * 2.95,
+    enemyHpMul: 1 + climb * 1.5,
+    fighterPower: 1 + climb * 2,
+    waveSize: 2 + Math.floor(t * 2),
+    enemyFireMul: 1.7,
+    missileCap: 2 + Math.floor(t * 3),
+    hullBonus: Math.floor(L / 20),
     enemySpeedMul: 1 + climb * 0.58,
     fireInterval: Math.max(0.38, 1.78 - climb * 1.32),
     bulletSpeed: 184 + climb * 250,
@@ -55,7 +60,15 @@ export function enemyPoolForLevel(level) {
   if (level >= 6) ground.push('tank');
   if (level >= 12) ground.push('bunker');
   if (level >= 18) ground.push('gunboat');
-  return [...air, ...ground];
+  const extra = ['delta', 'chopper', 'twinfang', 'manta', 'saucer', 'scorpion'];
+  // Two new craft from level 1, one more every 12 levels, rotating which lead.
+  const unlocked = extra.slice(0, Math.min(extra.length, 2 + Math.floor(level / 12)));
+  const mixed = [];
+  for (let i = 0; i < Math.max(air.length, unlocked.length); i += 1) {
+    if (air[i]) mixed.push(air[i]);
+    if (unlocked[i]) mixed.push(unlocked[i]);
+  }
+  return [...mixed, ...ground];
 }
 
 export const BOSSES = [

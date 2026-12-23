@@ -32,7 +32,44 @@ function tint(source, color) {
   return out;
 }
 
-function bake(key, half, scale, paint) {
+// Paint finishes laid over the hull. Sector 1 keeps factory colors.
+const SKINS = [
+  null,
+  { kind: 'camo', color: 'rgba(96,66,24,0.55)' },
+  { kind: 'stripes', color: 'rgba(8,30,70,0.5)' },
+  { kind: 'camo', color: 'rgba(245,252,255,0.65)' },
+  { kind: 'stripes', color: 'rgba(12,45,14,0.55)' },
+  { kind: 'plates', color: 'rgba(30,34,44,0.55)' },
+  { kind: 'hazard', color: 'rgba(255,190,30,0.6)' },
+  { kind: 'camo', color: 'rgba(20,8,8,0.62)' },
+  { kind: 'plates', color: 'rgba(60,240,255,0.55)' },
+  { kind: 'stripes', color: 'rgba(255,215,90,0.7)' },
+];
+
+function paintSkin(ctx, size, skin) {
+  if (!skin) return;
+  const u = size / 16;
+  ctx.fillStyle = skin.color;
+  if (skin.kind === 'camo') {
+    for (let i = 0; i < 14; i += 1) {
+      ctx.beginPath();
+      ctx.ellipse(((i * 37) % 17) * u, ((i * 23) % 15) * u, u * 1.4, u * 0.9, i, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (skin.kind === 'plates') {
+    for (let y = 0; y < 16; y += 2) {
+      for (let x = (y / 2) % 2; x < 16; x += 2) ctx.fillRect(x * u, y * u, u, u * 2);
+    }
+  } else {
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(skin.kind === 'hazard' ? Math.PI / 4 : 0);
+    for (let x = -size; x < size; x += u * 2.6) ctx.fillRect(x, -size, u, size * 2);
+    ctx.restore();
+  }
+}
+
+function bake(key, half, scale, paint, skin) {
   let sprite = cache.get(key);
   if (sprite) return sprite;
   const size = Math.ceil(half * 2 * scale);
@@ -40,8 +77,9 @@ function bake(key, half, scale, paint) {
   const ctx = image.getContext('2d');
   ctx.scale(resolution, resolution);
   paint(ctx, size / 2);
-  // Light from the upper left, painted only over the hull.
+  // Finish and light from the upper left, painted only over the hull.
   ctx.globalCompositeOperation = 'source-atop';
+  paintSkin(ctx, size, skin);
   const shade = ctx.createLinearGradient(size * 0.25, size * 0.2, size * 0.78, size * 0.8);
   shade.addColorStop(0, 'rgba(255,255,255,0.34)');
   shade.addColorStop(0.45, 'rgba(255,255,255,0)');
@@ -86,10 +124,11 @@ export function fighterSprite(ctx, skinId, x, y, scale, bank = 0, altitude = 18)
   ctx.restore();
 }
 
-export function enemySprite(ctx, type, x, y, scale, flash) {
+export function enemySprite(ctx, type, x, y, scale, flash, sector = 0) {
   const boss = isBossType(type);
   const half = boss ? 84 : 40;
-  const sprite = bake(`e:${type}:${scale.toFixed(2)}`, half, scale, (c, mid) => drawEnemy(c, type, mid, mid, scale, false, false));
+  const skin = boss || isGroundEnemyType(type) ? 0 : sector % SKINS.length;
+  const sprite = bake(`e:${type}:${scale.toFixed(2)}:${skin}`, half, scale, (c, mid) => drawEnemy(c, type, mid, mid, scale, false, false), SKINS[skin]);
   const altitude = isGroundEnemyType(type) ? 0 : boss ? 28 : 16;
   paintSprite(ctx, sprite, x, y, flash, altitude, boss ? 0.22 : 0.6);
 }
