@@ -1,3 +1,5 @@
+import { isGroundEnemyType } from './levels.js';
+
 export const SKIN_ART = {
   scout: { body: '#3de0ff', wing: '#d7fbff', engine: '#9af6ff', accent: '#147a96', glow: '#7af0ff' },
   vanguard: { body: '#6d8dff', wing: '#e4ebff', engine: '#b7c8ff', accent: '#2a3f8f', glow: '#9eb4ff' },
@@ -48,6 +50,9 @@ export const ENEMY_ART = {
   harrier: { body: '#5aa0ff', trim: '#dcecff', r: 20 },
   gale: { body: '#5ce1ff', trim: '#e7fbff', r: 18 },
   obsidian: { body: '#2a2438', trim: '#ffd36a', r: 20 },
+  tank: { body: '#657d69', trim: '#d2b56e', r: 25 },
+  bunker: { body: '#84909a', trim: '#e2c17a', r: 24 },
+  gunboat: { body: '#55788a', trim: '#a7e4ef', r: 28 },
   overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
   warden: { body: '#6aa8ff', trim: '#dcecff', r: 42 },
   hydra: { body: '#39d6a6', trim: '#d7fff2', r: 42 },
@@ -542,6 +547,103 @@ function drawVariantBoss(ctx, type, body, trim) {
   }
 }
 
+function drawEnemyJet(ctx, type, body, trim) {
+  const variant = [...type].reduce((value, char) => value + char.charCodeAt(0), 0) % 4;
+  const wing = [25, 20, 29, 23][variant];
+  const sweep = [9, 15, 5, 12][variant];
+  ctx.fillStyle = trim;
+  poly(ctx, [
+    [-4, -4], [-wing, sweep - 10], [-wing + 3, sweep - 15], [-6, -12],
+    [0, -18], [6, -12], [wing - 3, sweep - 15], [wing, sweep - 10], [4, -4],
+  ]);
+  ctx.fillStyle = body;
+  poly(ctx, [
+    [0, 22], [5, 7], [5, -9], [3, -17], [0, -22],
+    [-3, -17], [-5, -9], [-5, 7],
+  ]);
+  ctx.fillStyle = trim;
+  poly(ctx, [[-4, -8], [-12, -16], [-5, -13]]);
+  poly(ctx, [[4, -8], [12, -16], [5, -13]]);
+  ctx.fillStyle = '#13202d';
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 2.5, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#dff9ff';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 1.25, 4.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffb15a';
+  ctx.fillRect(-3, -19, 2, 4);
+  ctx.fillRect(1, -19, 2, 4);
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-wing + 6, sweep - 11);
+  ctx.lineTo(-7, -5);
+  ctx.moveTo(wing - 6, sweep - 11);
+  ctx.lineTo(7, -5);
+  ctx.stroke();
+}
+
+function drawGroundTarget(ctx, type, body, trim) {
+  if (type === 'tank') {
+    ctx.fillStyle = '#26343b';
+    ctx.fillRect(-25, -11, 50, 22);
+    ctx.fillStyle = body;
+    ctx.fillRect(-18, -8, 36, 16);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-10, -5, 20, 10);
+    ctx.fillStyle = body;
+    ctx.fillRect(-3, -19, 6, 20);
+    ctx.fillStyle = '#d7e0d4';
+    ctx.fillRect(-1, -22, 2, 11);
+    ctx.fillStyle = '#a6bd86';
+    ctx.fillRect(-15, 12, 5, 3);
+    ctx.fillRect(10, 12, 5, 3);
+    return;
+  }
+  if (type === 'bunker') {
+    ctx.fillStyle = '#59636b';
+    ctx.fillRect(-22, -17, 44, 34);
+    ctx.fillStyle = body;
+    ctx.fillRect(-18, -13, 36, 26);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-11, -7, 22, 14);
+    ctx.fillStyle = '#29343a';
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-2, -20, 4, 18);
+    ctx.fillStyle = '#f4d988';
+    ctx.fillRect(-1, -22, 2, 8);
+    return;
+  }
+  ctx.fillStyle = 'rgba(74, 199, 224, 0.42)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 36, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = body;
+  poly(ctx, [[0, -23], [9, -13], [12, 5], [8, 20], [0, 25], [-8, 20], [-12, 5], [-9, -13]]);
+  ctx.fillStyle = trim;
+  ctx.fillRect(-7, -2, 14, 9);
+  ctx.fillStyle = '#29343a';
+  ctx.fillRect(-2, -19, 4, 17);
+  ctx.fillStyle = '#f4d988';
+  ctx.fillRect(-1, -24, 2, 10);
+  ctx.strokeStyle = '#a7e4ef';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(-17, -16);
+  ctx.lineTo(-11, -10);
+  ctx.moveTo(17, -16);
+  ctx.lineTo(11, -10);
+  ctx.moveTo(-19, 16);
+  ctx.lineTo(-12, 10);
+  ctx.moveTo(19, 16);
+  ctx.lineTo(12, 10);
+  ctx.stroke();
+}
+
 export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
   const art = ENEMY_ART[type] || ENEMY_ART.skitter;
   const body = flash ? '#ffffff' : art.body;
@@ -551,7 +653,11 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
   ctx.scale(scale, scale);
   ctx.fillStyle = body;
 
-  if (type === 'skitter') {
+  if (isGroundEnemyType(type)) {
+    drawGroundTarget(ctx, type, body, trim);
+  } else if (!BOSS_TYPES.has(type)) {
+    drawEnemyJet(ctx, type, body, trim);
+  } else if (type === 'skitter') {
     ctx.fillStyle = trim;
     [[-10, -4], [10, -4], [-12, 6], [12, 6]].forEach(([lx, ly]) => {
       ctx.fillRect(lx - 1, ly, 3, 8);
@@ -935,7 +1041,7 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
     poly(ctx, [[0, art.r], [art.r * 0.7, -art.r * 0.2], [0, -art.r], [-art.r * 0.7, -art.r * 0.2]]);
   }
 
-  if (!BOSS_TYPES.has(type) && !['howler'].includes(type)) {
+  if (!BOSS_TYPES.has(type) && !isGroundEnemyType(type)) {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, 3, 2.6, 0, Math.PI * 2);

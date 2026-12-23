@@ -14,6 +14,7 @@ import {
   ABILITIES,
   FIRE_MODES,
   SKINS,
+  WINGMEN_COST,
   applyAdminUnlocks,
   fireModeById,
   formatTokens,
@@ -665,6 +666,28 @@ function renderHangar() {
     card.appendChild(btn);
     abilities.appendChild(card);
   });
+
+  const wingmen = $('wingman-list');
+  wingmen.innerHTML = '';
+  const wingmanCard = document.createElement('div');
+  wingmanCard.className = 'card';
+  const wingmanInfo = document.createElement('div');
+  wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two compact escort fighters fly beside your jet and add covering fire. One-time unlock · ${WINGMEN_COST.toFixed(2)} simulated $BLUST.</small>`;
+  const wingmanButton = document.createElement('button');
+  wingmanButton.textContent = save.wingmen ? 'Owned' : `Buy ${WINGMEN_COST.toFixed(2)}`;
+  wingmanButton.disabled = save.wingmen || save.testBalance < WINGMEN_COST;
+  wingmanButton.addEventListener('click', () => {
+    if (save.wingmen || save.testBalance < WINGMEN_COST) return;
+    save.testBalance = Number((save.testBalance - WINGMEN_COST).toFixed(2));
+    save.wingmen = true;
+    persist();
+    sfx.ui();
+    renderHangar();
+    refreshStats();
+    toast('Wingman pair unlocked with simulated credits.');
+  });
+  wingmanCard.append(wingmanInfo, wingmanButton);
+  wingmen.appendChild(wingmanCard);
 }
 
 function askStart(level) {
@@ -900,6 +923,10 @@ function bind() {
     const paused = game.togglePause();
     $('btn-pause').textContent = paused ? '▶' : '❚❚';
   });
+  $('btn-quantum').addEventListener('click', () => {
+    if (!game.activatePostQuantum()) return;
+    sfx.ui();
+  });
   const goMenu = () => {
     game.stop();
     show('menu');
@@ -929,7 +956,16 @@ game = new Game($('view'), {
     $('hud-fps').classList.toggle('hidden', !save.settings.showFps);
     $('hud-fps').textContent = `${state.fps} FPS`;
     $('hud-drone').textContent = `2 drones · SAM Lv ${state.droneLevel || 0}`;
+    if (state.wingmen) $('hud-drone').textContent += ' · Wingmen';
     $('hud-fire').textContent = state.fireTier ? `${state.fireMode} ${state.fireTier}` : (state.fireMode || 'Forward shot');
+    const quantumButton = $('btn-quantum');
+    quantumButton.classList.toggle('active', state.quantumTime > 0);
+    quantumButton.disabled = state.quantumCooldown > 0;
+    $('quantum-status').textContent = state.quantumTime > 0
+      ? `FIRING · ${state.quantumTime.toFixed(1)}s`
+      : state.quantumCooldown > 0
+        ? `COOLDOWN · ${state.quantumCooldown.toFixed(1)}s`
+        : 'READY · SPACE';
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {

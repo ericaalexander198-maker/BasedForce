@@ -1039,3 +1039,139 @@ html[data-theme="dark"] .play-btn {
   color: #f7fcff;
 }
 html[data-theme="dark"] button.ghost { background: transparent; }
+
+:root {
+  --line: rgba(65, 171, 205, 0.28);
+  --text: #13283d;
+  --muted: #567086;
+  --cyan: #007f9e;
+  --gold: #c78729;
+  --ion: #148db2;
+}
+html, body {
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(39, 189, 221, 0.18), transparent 48%),
+    linear-gradient(180deg, #071526 0%, #091a2b 52%, #06111f 100%);
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.16;
+  background:
+    linear-gradient(rgba(112, 222, 245, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(112, 222, 245, 0.055) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: linear-gradient(to bottom, black, transparent 88%);
+}
+#app { position: relative; isolation: isolate; }
+.menu-screen { background: rgba(4, 14, 26, 0.38); }
+.menu-screen .muted { color: #b5cbdb; }
+.menu-shell { position: relative; z-index: 2; }
+.deck-rail {
+  color: #86d9e9;
+  border-bottom: 1px solid rgba(95, 216, 236, 0.34);
+  letter-spacing: 0.2em;
+}
+.trophy, .menu-readouts, .login-card {
+  color: #d8eef8;
+  border: 1px solid rgba(125, 204, 231, 0.19);
+  border-left: 2px solid #48d3e7;
+  border-radius: 12px;
+  background: rgba(7, 23, 39, 0.82);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), inset 0 1px rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+}
+.menu-readouts, .trophy { color: #9ce7f2; }
+.login-status { color: #bdd3e3; }
+.menu-hero { text-shadow: 0 0 28px rgba(20, 190, 220, 0.16); }
+h1 {
+  color: #e4f8ff;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 24px rgba(57, 211, 235, 0.36);
+}
+h2 { color: #e4f8ff; }
+h3, .eyebrow { color: #63cddd; }
+.hero-rule { background: linear-gradient(90deg, transparent, #38c6df, #a5eaf5, #38c6df, transparent); }
+.test-banner {
+  color: #c8e4f0;
+  background: rgba(9, 34, 53, 0.86);
+  border-color: rgba(74, 205, 227, 0.24);
+  border-left-color: #4ad6e8;
+}
+button, .icon-btn, select {
+  color: #d8f4fb;
+  border-color: rgba(114, 199, 224, 0.25);
+  background: linear-gradient(180deg, rgba(17, 44, 66, 0.96), rgba(9, 27, 45, 0.98));
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.07), 0 6px 16px rgba(0, 0, 0, 0.17);
+}
+button.primary, .login-btn, .play-btn {
+  border-color: rgba(113, 232, 243, 0.62);
+  background: linear-gradient(135deg, #1aaec0, #08708e);
+  color: #f1fdff;
+  box-shadow: 0 8px 22px rgba(7, 112, 142, 0.3), inset 0 1px rgba(255, 255, 255, 0.23);
+}
+.panel {
+  color: #d9eaf4;
+  background: linear-gradient(155deg, rgba(14, 34, 52, 0.98), rgba(7, 20, 34, 0.99));
+  border: 1px solid rgba(112, 190, 222, 0.22);
+  border-left: 2px solid #38c8dc;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.48), inset 0 1px rgba(255, 255, 255, 0.05);
+}
+.panel .muted, .panel .card small { color: #a6bfd0; }
+.card, .profile-wallet, .airdrop-board div, .sortie-band, .level-grid button {
+  color: #dcecf5;
+  border-color: rgba(112, 190, 222, 0.18);
+  background: rgba(5, 18, 31, 0.78);
+}
+input, select {
+  color: #e3f3fb;
+  background: #091b2c;
+}
+.quantum-btn {
+  pointer-events: auto;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 0 0 auto;
+  min-width: 116px;
+  min-height: 42px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  border-color: rgba(255, 196, 92, 0.45);
+  background: linear-gradient(155deg, rgba(58, 49, 31, 0.94), rgba(23, 31, 42, 0.98));
+  color: #ffe0a0;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+  box-shadow: 0 0 18px rgba(255, 180, 74, 0.12);
+}
+.quantum-btn span:first-child { font-size: 10px; font-weight: 900; }
+.quantum-btn span:last-child { font-size: 9px; opacity: 0.88; }
+.quantum-btn.active {
+  border-color: #ffdd7a;
+  background: linear-gradient(135deg, #c37b28, #6d4a22);
+  color: #fff8dd;
+  box-shadow: 0 0 22px rgba(255, 208, 106, 0.55);
+}
+.quantum-btn:disabled {
+  opacity: 0.72;
+  color: #c7b58c;
+}
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] button,
+html[data-theme="dark"] .icon-btn,
+html[data-theme="dark"] select {
+  color: #dcecf5;
+}
+html[data-theme="dark"] h1, html[data-theme="dark"] h2 { color: #e4f8ff; }
+html[data-theme="dark"] .test-banner { color: #c8e4f0; }
+
+@media (max-width: 480px) {
+  .health-wrap { gap: 5px; }
+  .quantum-btn { min-width: 94px; padding: 5px 6px; }
+  .quantum-btn span:first-child { font-size: 8px; }
+  .quantum-btn span:last-child { font-size: 8px; }
+  #hud-hp { font-size: 11px; }
+}
