@@ -2,7 +2,7 @@ export const MAX_LEVEL = 100;
 export const TOKEN_SUPPLY = 1_000_000_000;
 export const AIRDROP_POOL = 300_000_000;
 export const AIRDROP_PLAYER_TARGET = 3_000;
-export const CHECK_IN_REWARD = 100;
+export const CHECK_IN_REWARD = 25;
 
 export const DIFFICULTY = {
   relaxed: { hp: 0.75, fire: 1.25, speed: 0.85, label: 'Relaxed' },

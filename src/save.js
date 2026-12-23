@@ -78,8 +78,7 @@ function defaults() {
     wingmen: false,
     airdropEarned: 0,
     chainCheckins: {},
-    tasksClaimed: [],
-    checkInEarned: 0,
+    week: null,
     settings: {
       graphics: 'medium',
       difficulty: 'standard',
@@ -151,8 +150,7 @@ function migrate(raw) {
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
     chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
-    tasksClaimed: Array.isArray(raw.tasksClaimed) ? raw.tasksClaimed : [],
-    checkInEarned: Math.max(0, Number(raw.checkInEarned) || 0),
+    week: raw.week && Array.isArray(raw.week.claimed) ? raw.week : null,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }

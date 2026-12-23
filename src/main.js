@@ -2,14 +2,13 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
-import { TASKS, CHECK_IN_CAP } from './tasks.js';
+import { CAMPAIGN_WEEKS, WEEKLY_LEVEL_CAP, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
 import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
 import {
   AIRDROP_POOL,
   CHECK_IN_REWARD,
-  MAX_AIRDROP_PER_PLAYER,
   MAX_LEVEL,
   levelConfig,
 } from './levels.js';
@@ -194,16 +193,16 @@ function refreshStats() {
   $('btn-theme').textContent = themeLabel;
   $('btn-theme-options').textContent = themeLabel;
   const checked = save.lastCheckIn === todayKey();
-  const capped = save.checkInEarned >= CHECK_IN_CAP;
+  const ended = campaignOver();
   const eligible = rewardEligible();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
     : eligible
       ? `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`
       : 'Add your X handle and connect a Base wallet in Profile to enable simulated rewards.';
-  if (capped) $('checkin-status').textContent = 'Daily check-in rewards are complete.';
-  $('btn-checkin').disabled = checked || capped || !eligible;
-  $('btn-checkin').textContent = checked || capped ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
+  if (ended) $('checkin-status').textContent = 'The campaign has ended.';
+  $('btn-checkin').disabled = checked || ended || !eligible;
+  $('btn-checkin').textContent = checked || ended ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
   if (cleanUsername(save.username) && cleanCountry(save.country)) {
     $('username-status').textContent = `Playing as ${save.username}.`;
     $('btn-username').textContent = save.username;
@@ -480,9 +479,9 @@ function renderLevels() {
   const grid = $('level-grid');
   grid.innerHTML = '';
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
-  $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
-  $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Play is free. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Gift crates count only when collected.`;
+  $('airdrop-cap').textContent = WEEKLY_LEVEL_CAP.toFixed(2);
+  $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
+  $('level-board-note').textContent = `Play is free. Levels pay up to ${WEEKLY_LEVEL_CAP} $BLUST a week. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Gift crates count only when collected.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
   const next = Math.min(100, save.highestCleared + 1);
   let current = null;
@@ -529,33 +528,38 @@ function renderLevels() {
 function renderTasks() {
   const list = $('task-list');
   list.innerHTML = '';
-  const eligible = rewardEligible();
-  TASKS.forEach((task) => {
-    const claimed = save.tasksClaimed.includes(task.id);
-    const ready = eligible && task.done(save);
+  const week = weekState(save);
+  const open = rewardEligible() && !campaignOver();
+  WEEKLY_TASKS.forEach((task) => {
+    const claimed = week.claimed.includes(task.id);
+    const progress = Math.min(task.goal, week[task.stat]);
+    const ready = open && progress >= task.goal;
     const card = document.createElement('div');
     card.className = 'card';
-    card.innerHTML = `<div><strong>${task.name}</strong><small class="gate">${task.reward.toLocaleString('en-US')} $BLUST</small></div>`;
+    card.innerHTML = `<div><strong>${task.name}</strong><small>${progress} / ${task.goal}</small><small class="gate">${task.reward} $BLUST</small></div>`;
     const button = document.createElement('button');
     button.textContent = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
     button.disabled = claimed || !ready;
     button.addEventListener('click', () => {
-      if (save.tasksClaimed.includes(task.id) || !rewardEligible() || !task.done(save)) return;
-      save.tasksClaimed = [...save.tasksClaimed, task.id];
+      const now = weekState(save);
+      if (now.claimed.includes(task.id) || now[task.stat] < task.goal || !rewardEligible() || campaignOver()) return;
+      now.claimed.push(task.id);
       save.testBalance = Number((save.testBalance + task.reward).toFixed(2));
       persist();
       syncProgress(0);
       sfx.checkin();
       refreshStats();
       renderTasks();
-      toast(`+${task.reward.toLocaleString('en-US')} simulated $BLUST`);
+      toast(`+${task.reward} simulated $BLUST`);
     });
     card.appendChild(button);
     list.appendChild(card);
   });
-  $('task-note').textContent = eligible
-    ? `Daily check-in adds ${CHECK_IN_REWARD} $BLUST, up to ${CHECK_IN_CAP.toLocaleString('en-US')}.`
-    : 'Add your X handle and connect a Base wallet in Profile to claim tasks.';
+  $('task-note').textContent = campaignOver()
+    ? 'The campaign has ended.'
+    : !rewardEligible()
+      ? 'Add your X handle and connect a Base wallet in Profile to claim tasks.'
+      : `Week ${week.n} of ${CAMPAIGN_WEEKS}. Tasks reset Monday 00:00 UTC. Daily check-in adds ${CHECK_IN_REWARD} $BLUST.`;
 }
 
 function drawHangarPreview() {
@@ -886,8 +890,7 @@ function bind() {
       return;
     }
     const today = todayKey();
-    if (save.lastCheckIn === today || save.checkInEarned >= CHECK_IN_CAP) return;
-    save.checkInEarned += CHECK_IN_REWARD;
+    if (save.lastCheckIn === today || campaignOver()) return;
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     save.checkInStreak = save.lastCheckIn === todayKey(yesterday) ? save.checkInStreak + 1 : 1;
@@ -1136,8 +1139,15 @@ game = new Game($('view'), {
   onEnd(report) {
     const collected = Number(report.gifts.toFixed(2));
     const eligible = rewardEligible();
-    const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
+    const week = weekState(save);
+    const remaining = campaignOver() ? 0 : Math.max(0, WEEKLY_LEVEL_CAP - week.levels);
     const tokens = eligible ? Number(Math.min(collected, remaining).toFixed(2)) : 0;
+    week.levels = Number((week.levels + tokens).toFixed(2));
+    if (eligible) {
+      week.wins += report.won ? 1 : 0;
+      week.kills += report.kills || 0;
+      week.crates += report.giftsTaken || 0;
+    }
     save.airdropEarned = Number(((save.airdropEarned || 0) + tokens).toFixed(2));
     save.testBalance = Number((save.testBalance + tokens).toFixed(2));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
@@ -1163,7 +1173,7 @@ game = new Game($('view'), {
       ${bossLine}
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
       <li>Simulated $BLUST earned: ${formatTokens(tokens)}</li>
-      <li>Simulated total: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
+      <li>This week from levels: ${week.levels.toFixed(2)} / ${WEEKLY_LEVEL_CAP.toFixed(2)}</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
       <li>Points: ${save.points}</li>
     `;
