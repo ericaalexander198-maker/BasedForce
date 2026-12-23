@@ -45,6 +45,10 @@ export function saveProgress(token, payload) {
   return request('/api/progress', { method: 'POST', token, body: payload });
 }
 
+export function saveProfile(token, payload) {
+  return request('/api/profile', { method: 'POST', token, body: payload });
+}
+
 export function fetchLeaderboard() {
   return request('/api/leaderboard');
 }

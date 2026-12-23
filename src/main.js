@@ -2,15 +2,13 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
+import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
 import {
   AIRDROP_POOL,
-  AIRDROP_PLAYER_TARGET,
   CHECK_IN_REWARD,
   MAX_AIRDROP_PER_PLAYER,
   MAX_LEVEL,
-  fullPathPlayersInPool,
   levelConfig,
-  rewardPathTotal,
 } from './levels.js';
 import {
   ABILITIES,
@@ -32,6 +30,7 @@ import {
   fetchLeaderboard,
   fetchMe,
   patchAdminPlayer,
+  saveProfile,
   saveProgress,
   saveUsername,
 } from './api.js';
@@ -55,6 +54,7 @@ const ui = {
   result: $('result'),
   confirm: $('confirm'),
   username: $('username-gate'),
+  profile: $('profile'),
   leaderboard: $('leaderboard'),
   admin: $('admin'),
 };
@@ -64,6 +64,7 @@ let pendingLevel = 1;
 let lastLevel = 1;
 let game;
 let previewTick = 0;
+let walletConnected = false;
 
 function persist() { writeSave(save); }
 
@@ -72,7 +73,7 @@ function playSave() {
 }
 
 function visiblePanel() {
-  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'username-gate'];
+  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'username-gate', 'profile'];
   for (const id of ids) {
     const screen = $(id);
     if (screen && !screen.classList.contains('hidden')) {
@@ -123,6 +124,7 @@ function show(name) {
     ui.result.classList.add('hidden');
     ui.confirm.classList.add('hidden');
     ui.username.classList.add('hidden');
+    ui.profile.classList.add('hidden');
     ui.leaderboard.classList.add('hidden');
     ui.admin.classList.add('hidden');
     music.setMode('combat');
@@ -148,6 +150,28 @@ function populateCountrySelect() {
   });
 }
 
+function rewardEligible() {
+  return hasRewardProfile(save, walletConnected);
+}
+
+function shortWallet(wallet) {
+  const address = cleanWalletAddress(wallet);
+  return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '';
+}
+
+function updateProfileStatus() {
+  const wallet = cleanWalletAddress(save.wallet);
+  const onBase = Number(save.walletChainId) === BASE_CHAIN_ID;
+  $('profile-wallet-status').textContent = !wallet
+    ? 'Not connected'
+    : `${shortWallet(wallet)} · ${walletConnected ? 'Base connected' : onBase ? 'Not connected' : 'Switch to Base'}`;
+  $('btn-wallet-remove').classList.toggle('hidden', !wallet);
+  $('profile-reward-status').textContent = rewardEligible()
+    ? 'Profile complete — simulated in-game $BLUST rewards are enabled. No on-chain token or payouts are active.'
+    : 'Add a valid X handle and connect a Base wallet to enable simulated rewards. You can play without them.';
+  $('profile-reward-status').classList.toggle('eligible', rewardEligible());
+}
+
 function refreshStats() {
   $('stat-tokens').textContent = formatTokens(save.testBalance);
   $('stat-best').textContent = `Level ${save.highestCleared}`;
@@ -163,11 +187,14 @@ function refreshStats() {
   $('btn-theme').textContent = themeLabel;
   $('btn-theme-options').textContent = themeLabel;
   const checked = save.lastCheckIn === todayKey();
+  const eligible = rewardEligible();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} $BLUST. Starting a level is free.`;
-  $('btn-checkin').disabled = checked;
-  $('btn-checkin').textContent = checked ? 'Done' : 'Check-in';
+    : eligible
+      ? `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`
+      : 'Add your X handle and connect a Base wallet in Profile to enable simulated rewards.';
+  $('btn-checkin').disabled = checked || !eligible;
+  $('btn-checkin').textContent = checked ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
   if (cleanUsername(save.username) && cleanCountry(save.country)) {
     $('username-status').textContent = `Playing as ${save.username}.`;
     $('btn-username').textContent = save.username;
@@ -178,6 +205,7 @@ function refreshStats() {
     $('username-status').textContent = 'Choose a username before playing.';
     $('btn-username').textContent = 'Set username';
   }
+  updateProfileStatus();
   const adminOpen = isAdminUsername(save.username);
   $('btn-admin').classList.toggle('hidden', !adminOpen);
   $('btn-admin').hidden = !adminOpen;
@@ -186,6 +214,117 @@ function refreshStats() {
 
 function canPlay() {
   return Boolean(cleanUsername(save.username) && cleanCountry(save.country));
+}
+
+function injectedWallet() {
+  const provider = window.ethereum;
+  return provider && typeof provider.request === 'function' ? provider : null;
+}
+
+function updateWalletState(address, chainId) {
+  const wallet = cleanWalletAddress(address);
+  save.wallet = wallet;
+  save.walletChainId = wallet && Number.isInteger(chainId) ? chainId : null;
+  walletConnected = Boolean(wallet && chainId === BASE_CHAIN_ID);
+  persist();
+  updateProfileStatus();
+  refreshStats();
+}
+
+async function refreshWalletConnection(acceptNewAccount = false) {
+  const provider = injectedWallet();
+  if (!provider) {
+    walletConnected = false;
+    updateProfileStatus();
+    refreshStats();
+    return;
+  }
+  try {
+    const [accounts, chain] = await Promise.all([
+      provider.request({ method: 'eth_accounts' }),
+      provider.request({ method: 'eth_chainId' }),
+    ]);
+    const account = Array.isArray(accounts) ? cleanWalletAddress(accounts[0]) : '';
+    const chainId = Number(chain);
+    if (account && (account === cleanWalletAddress(save.wallet) || acceptNewAccount)) updateWalletState(account, chainId);
+    else {
+      walletConnected = false;
+      updateProfileStatus();
+      refreshStats();
+    }
+  } catch {
+    walletConnected = false;
+    updateProfileStatus();
+    refreshStats();
+  }
+}
+
+function bindWalletEvents() {
+  const provider = injectedWallet();
+  if (!provider || typeof provider.on !== 'function') return;
+  provider.on('accountsChanged', () => { void refreshWalletConnection(true); });
+  provider.on('chainChanged', () => { void refreshWalletConnection(); });
+}
+
+async function connectBaseWallet() {
+  const provider = injectedWallet();
+  if (!provider) {
+    throw new Error('No compatible wallet found. Open the game in a browser with a Base-compatible wallet.');
+  }
+  const accounts = await provider.request({ method: 'eth_requestAccounts' });
+  const account = Array.isArray(accounts) ? cleanWalletAddress(accounts[0]) : '';
+  if (!account) throw new Error('The wallet did not share an account.');
+
+  let chainId = Number(await provider.request({ method: 'eth_chainId' }));
+  if (chainId !== BASE_CHAIN_ID) {
+    try {
+      await provider.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: '0x2105' }],
+      });
+    } catch (err) {
+      if (err && err.code === 4902) {
+        await provider.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: '0x2105',
+            chainName: 'Base',
+            nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+            rpcUrls: ['https://mainnet.base.org'],
+            blockExplorerUrls: ['https://basescan.org'],
+          }],
+        });
+      } else {
+        throw new Error('Switch to Base in your wallet to connect.');
+      }
+      await provider.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: '0x2105' }],
+      });
+    }
+    chainId = Number(await provider.request({ method: 'eth_chainId' }));
+  }
+  if (chainId !== BASE_CHAIN_ID) throw new Error('Connect to Base to qualify for simulated rewards.');
+  updateWalletState(account, chainId);
+}
+
+async function savePlayerProfile() {
+  const xHandle = cleanXHandle($('profile-x-handle').value);
+  if (!xHandle) {
+    throw new Error('Enter a valid X handle (1 to 15 letters, numbers, or underscores).');
+  }
+  const wallet = cleanWalletAddress(save.wallet);
+  const walletChainId = wallet ? Number(save.walletChainId) : null;
+  if (save.sessionToken) {
+    const result = await saveProfile(save.sessionToken, { xHandle, wallet, walletChainId });
+    save.xHandle = cleanXHandle(result.player.xHandle) || xHandle;
+    save.wallet = cleanWalletAddress(result.player.wallet);
+    save.walletChainId = result.player.walletChainId == null ? null : Number(result.player.walletChainId);
+  } else {
+    save.xHandle = xHandle;
+  }
+  persist();
+  refreshStats();
 }
 
 function requirePlay() {
@@ -334,7 +473,7 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
-  $('level-board-note').textContent = `Starting a level is free. Gift crates drop during the fight while enemies are still on the arena. Uncollected crates are not granted. A full clear pays ${rewardPathTotal().toFixed(2)} $BLUST per player. The ${AIRDROP_POOL.toLocaleString('en-US')} airdrop pool covers ${fullPathPlayersInPool().toLocaleString('en-US')} full-path players, not the ${AIRDROP_PLAYER_TARGET.toLocaleString('en-US')} player target. $BLUST is in-game accounting only.`;
+  $('level-board-note').textContent = `Play is free. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Gift crates count only when collected.`;
   for (let sector = 0; sector < 10; sector += 1) {
     const band = document.createElement('section');
     band.className = 'sortie-band';
@@ -533,8 +672,9 @@ function askStart(level) {
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
-  const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
-  $('confirm-body').textContent = `Starting this level charges nothing. Gift crates worth ${formatTokens(cfg.giftBudget)} drop during the fight while enemies are still on the arena. Uncollected crates are not granted. Airdrop remaining: ${remaining.toFixed(2)} of ${MAX_AIRDROP_PER_PLAYER.toFixed(2)} $BLUST. Accounting only.`;
+  $('confirm-body').textContent = rewardEligible()
+    ? `Starting this level is free. Collected gift crates can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`
+    : 'Starting this level is free. You can play without reward eligibility. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST. No on-chain token or payouts are active.';
   ui.confirm.classList.remove('hidden');
 }
 
@@ -568,6 +708,12 @@ async function restoreSession() {
     const me = await fetchMe(save.sessionToken);
     if (cleanUsername(me.player && me.player.username)) save.username = me.player.username;
     save.country = cleanCountry(me.player && me.player.country) || save.country;
+    save.xHandle = cleanXHandle(me.player && me.player.xHandle);
+    save.wallet = cleanWalletAddress(me.player && me.player.wallet);
+    save.walletChainId = me.player && me.player.walletChainId != null
+      ? Number(me.player.walletChainId)
+      : null;
+    walletConnected = false;
     save.points = Number(me.player.points) || save.points;
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
     sanitizeLoadout(save);
@@ -619,6 +765,10 @@ function bind() {
   document.body.addEventListener('pointerdown', unlockAudio, { once: false });
   $('btn-checkin').addEventListener('click', () => {
     unlockAudio();
+    if (!rewardEligible()) {
+      show('profile');
+      return;
+    }
     const today = todayKey();
     if (save.lastCheckIn === today) return;
     const yesterday = new Date();
@@ -664,6 +814,53 @@ function bind() {
     } catch (err) {
       $('username-error').textContent = readableError(err && err.message, 'Could not save username.');
     }
+  });
+  $('btn-profile').addEventListener('click', () => {
+    sfx.ui();
+    $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
+    $('profile-error').textContent = '';
+    updateProfileStatus();
+    show('profile');
+  });
+  $('btn-profile-back').addEventListener('click', () => show('menu'));
+  $('btn-wallet-connect').addEventListener('click', async () => {
+    $('profile-error').textContent = '';
+    try {
+      await connectBaseWallet();
+    } catch (err) {
+      $('profile-error').textContent = readableError(err && err.message, 'Could not connect the wallet.');
+    }
+  });
+  $('btn-wallet-remove').addEventListener('click', async () => {
+    $('profile-error').textContent = '';
+    try {
+      if (save.sessionToken) {
+        await saveProfile(save.sessionToken, {
+          xHandle: cleanXHandle(save.xHandle),
+          wallet: '',
+          walletChainId: null,
+        });
+      }
+      save.wallet = '';
+      save.walletChainId = null;
+      walletConnected = false;
+      persist();
+      refreshStats();
+    } catch (err) {
+      $('profile-error').textContent = readableError(err && err.message, 'Could not remove the wallet.');
+    }
+  });
+  $('btn-profile-save').addEventListener('click', async () => {
+    $('profile-error').textContent = '';
+    try {
+      await savePlayerProfile();
+      toast('Player profile saved.');
+    } catch (err) {
+      $('profile-error').textContent = readableError(err && err.message, 'Could not save the profile.');
+    }
+  });
+  $('profile-x-handle').addEventListener('input', () => {
+    $('profile-error').textContent = '';
   });
   $('btn-options').addEventListener('click', () => { sfx.ui(); refreshStats(); show('options'); });
   $('btn-levels-back').addEventListener('click', () => show('menu'));
@@ -754,8 +951,9 @@ game = new Game($('view'), {
   },
   onEnd(report) {
     const collected = Number(report.gifts.toFixed(2));
+    const eligible = rewardEligible();
     const remaining = Math.max(0, MAX_AIRDROP_PER_PLAYER - (save.airdropEarned || 0));
-    const tokens = Number(Math.min(collected, remaining).toFixed(2));
+    const tokens = eligible ? Number(Math.min(collected, remaining).toFixed(2)) : 0;
     save.airdropEarned = Number(((save.airdropEarned || 0) + tokens).toFixed(2));
     save.testBalance = Number((save.testBalance + tokens).toFixed(2));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
@@ -768,9 +966,11 @@ game = new Game($('view'), {
     $('result-score').textContent = String(report.score || 0);
     $('result-tokens').textContent = formatTokens(save.testBalance);
     $('result-best').textContent = `Level ${report.level}`;
-    $('result-body').textContent = report.won
-      ? `Level ${report.level} cleared. Only collected gift crates count.`
-      : `Level ${report.level} failed. Collected $BLUST is kept.`;
+    $('result-body').textContent = `${report.won
+      ? `Level ${report.level} cleared.`
+      : `Level ${report.level} failed.`} ${eligible
+      ? 'Collected crates add simulated in-game $BLUST; no on-chain token or payouts are active.'
+      : 'You can keep playing. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST.'}`;
     const shots = report.shotStats || { total: 0, aimed: 0 };
     const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
     const bossLine = report.bossSeen && report.bossName ? `<li>Boss: ${report.bossName}</li>` : '';
@@ -778,8 +978,8 @@ game = new Game($('view'), {
       <li>Kills: ${report.kills}</li>
       ${bossLine}
       <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
-      <li>$BLUST collected: ${formatTokens(tokens)}</li>
-      <li>Airdrop earned: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
+      <li>Simulated $BLUST earned: ${formatTokens(tokens)}</li>
+      <li>Simulated total: ${Number(save.airdropEarned || 0).toFixed(2)} / ${MAX_AIRDROP_PER_PLAYER.toFixed(2)}</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
       <li>Points: ${save.points}</li>
     `;
@@ -790,11 +990,12 @@ game = new Game($('view'), {
 
 populateCountrySelect();
 bind();
+bindWalletEvents();
 applyTheme();
 applySettings();
 show('menu');
 if (!canPlay()) show('username');
-restoreSession();
+restoreSession().then(refreshWalletConnection);
 setInterval(() => {
   if (!$('hangar').classList.contains('hidden')) {
     previewTick += 0.12;
