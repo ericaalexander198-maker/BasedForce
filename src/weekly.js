@@ -1,4 +1,4 @@
-export const WEEKLY_POOL = 5_000_000;
+export const WEEKLY_POOL = 750_000;
 export const WEEKLY_TOP = 500;
 export const ADMIN_USERNAME = 'basedforce1971';
 
