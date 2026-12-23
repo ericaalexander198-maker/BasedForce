@@ -1214,6 +1214,7 @@ game = new Game($('view'), {
     const eligible = rewardEligible();
     const score = Math.max(0, Math.floor(Number(report.score) || 0));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
+    save.points = Math.max(0, Math.floor(Number(save.points) || 0)) + score; // the server's total replaces this
     persist();
     refreshStats();
     $('result-title').textContent = report.won ? 'Victory' : 'Game over';
@@ -1311,3 +1312,5 @@ if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__basedforce 
     return types;
   },
 };
+// iOS ignores maximum-scale, so block pinch zoom here.
+document.addEventListener('gesturestart', (event) => event.preventDefault());

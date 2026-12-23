@@ -58,6 +58,9 @@ export const ENEMY_ART = {
   scorpion: { body: '#c2572f', trim: '#ffe0a8', r: 20 },
   tank: { body: '#657d69', trim: '#d2b56e', r: 25 },
   bunker: { body: '#84909a', trim: '#e2c17a', r: 24 },
+  tower: { body: '#8d98a3', trim: '#c2604f', r: 21 },
+  rover: { body: '#8a7a55', trim: '#e0604a', r: 19 },
+  skiff: { body: '#5f7f91', trim: '#ffb347', r: 18 },
   gunboat: { body: '#55788a', trim: '#a7e4ef', r: 28 },
   overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
   warden: { body: '#6aa8ff', trim: '#dcecff', r: 42 },
@@ -557,6 +560,40 @@ function drawVariantBoss(ctx, type, body, trim) {
 }
 
 function drawGroundTarget(ctx, type, body, trim) {
+  if (type === 'tower') {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(-12, -10, 34, 32);
+    ctx.strokeStyle = '#3b4650';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    [[-18, -18, 18, 18], [18, -18, -18, 18]].forEach(([x1, y1, x2, y2]) => { ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); });
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    poly(ctx, [[-13, -19], [13, -19], [13, 7], [-13, 7]]);
+    ctx.fillStyle = body;
+    poly(ctx, [[-10, -16], [10, -16], [10, 4], [-10, 4]]);
+    return;
+  }
+  if (type === 'rover') {
+    ctx.fillStyle = '#182226';
+    [-13, 8].forEach((x) => [-15, 5].forEach((y) => ctx.fillRect(x, y, 5, 10)));
+    ctx.fillStyle = body;
+    poly(ctx, [[-10, -17], [10, -17], [11, 10], [6, 19], [-6, 19], [-11, 10]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-7, 2], [7, 2], [5, 12], [-5, 12]]);
+    ctx.fillStyle = '#263237';
+    ctx.fillRect(-2, 8, 4, 14);
+    return;
+  }
+  if (type === 'skiff') {
+    ctx.fillStyle = body;
+    poly(ctx, [[0, 22], [10, 2], [8, -18], [-8, -18], [-10, 2]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 14], [5, 0], [4, -12], [-4, -12], [-5, 0]]);
+    ctx.fillStyle = '#263237';
+    ctx.fillRect(-2, 0, 4, 15);
+    return;
+  }
   if (type === 'tank') {
     ctx.fillStyle = '#182226';
     ctx.beginPath();
@@ -580,18 +617,6 @@ function drawGroundTarget(ctx, type, body, trim) {
     poly(ctx, [[-19, -8], [-12, -16], [12, -16], [20, -8], [17, 6], [-17, 6]]);
     ctx.fillStyle = trim;
     poly(ctx, [[-15, -6], [-9, -13], [9, -13], [15, -6], [12, 3], [-12, 3]]);
-    ctx.fillStyle = '#263237';
-    ctx.beginPath();
-    ctx.ellipse(0, -5, 10, 7, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.ellipse(0, -7, 7.5, 5.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#263237';
-    ctx.fillRect(-2.2, -25, 4.4, 20);
-    ctx.fillStyle = '#d7e0d4';
-    ctx.fillRect(-1.2, -27, 2.4, 14);
     ctx.fillStyle = '#7e9a6c';
     ctx.fillRect(-15, -3, 4, 5);
     ctx.fillRect(11, -3, 4, 5);

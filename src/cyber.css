@@ -238,3 +238,7 @@ html[data-theme] :is(.screen, .pause-btn, .hud-score, .hud-gifts, .hud-drone, .h
 .pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
 .pf-grid > div { background: rgba(2, 8, 24, 0.7); border-left: 2px solid #ff2daa; padding: 6px 8px; }
 .pf-wide { grid-column: 1 / -1; }
+
+/* Stop iPad double-tap and pinch zoom from shifting the game */
+html, body { overscroll-behavior: none; touch-action: manipulation; }
+#app { position: fixed; inset: 0; overflow: hidden; }
