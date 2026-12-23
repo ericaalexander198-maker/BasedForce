@@ -558,19 +558,49 @@ function drawVariantBoss(ctx, type, body, trim) {
 
 function drawGroundTarget(ctx, type, body, trim) {
   if (type === 'tank') {
-    ctx.fillStyle = '#26343b';
-    ctx.fillRect(-25, -11, 50, 22);
+    ctx.fillStyle = '#182226';
+    ctx.beginPath();
+    ctx.roundRect(-27, -14, 54, 28, 7);
+    ctx.fill();
+    ctx.fillStyle = '#59675a';
+    ctx.beginPath();
+    ctx.roundRect(-24, -11, 48, 22, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#98a98a';
+    ctx.lineWidth = 1.5;
+    [-19, -10, 0, 10, 19].forEach((wheelX) => {
+      ctx.beginPath();
+      ctx.arc(wheelX, 10.5, 4.1, 0, Math.PI * 2);
+      ctx.fillStyle = '#263237';
+      ctx.fill();
+      ctx.strokeStyle = '#82907a';
+      ctx.stroke();
+    });
     ctx.fillStyle = body;
-    ctx.fillRect(-18, -8, 36, 16);
+    poly(ctx, [[-19, -8], [-12, -16], [12, -16], [20, -8], [17, 6], [-17, 6]]);
     ctx.fillStyle = trim;
-    ctx.fillRect(-10, -5, 20, 10);
+    poly(ctx, [[-15, -6], [-9, -13], [9, -13], [15, -6], [12, 3], [-12, 3]]);
+    ctx.fillStyle = '#263237';
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 10, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = body;
-    ctx.fillRect(-3, -19, 6, 20);
+    ctx.beginPath();
+    ctx.ellipse(0, -7, 7.5, 5.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#263237';
+    ctx.fillRect(-2.2, -25, 4.4, 20);
     ctx.fillStyle = '#d7e0d4';
-    ctx.fillRect(-1, -22, 2, 11);
-    ctx.fillStyle = '#a6bd86';
-    ctx.fillRect(-15, 12, 5, 3);
-    ctx.fillRect(10, 12, 5, 3);
+    ctx.fillRect(-1.2, -27, 2.4, 14);
+    ctx.fillStyle = '#7e9a6c';
+    ctx.fillRect(-15, -3, 4, 5);
+    ctx.fillRect(11, -3, 4, 5);
+    ctx.strokeStyle = '#b6c79e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-16, -10);
+    ctx.lineTo(16, -10);
+    ctx.stroke();
     return;
   }
   if (type === 'bunker') {

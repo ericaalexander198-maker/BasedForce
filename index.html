@@ -162,6 +162,30 @@
           </div>
         </div>
         <button id="btn-pause-exit" class="pause-exit hidden">Exit to menu</button>
+        <div id="pause-menu" class="pause-menu hidden" role="dialog" aria-label="Pause menu">
+          <p class="eyebrow">Flight suspended</p>
+          <h2>Paused</h2>
+          <button id="btn-pause-resume" class="primary">Resume</button>
+          <label class="pause-opt">FPS limit
+            <select id="pause-fps-limit">
+              <option value="60">60 FPS</option>
+              <option value="45">45 FPS</option>
+            </select>
+          </label>
+          <label class="pause-opt">Graphics
+            <select id="pause-graphics">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </label>
+          <div class="pause-actions">
+            <button id="btn-pause-music">Music: On</button>
+            <button id="btn-pause-sound">Sound: On</button>
+            <button id="btn-pause-fps">Show FPS: Off</button>
+          </div>
+          <button id="btn-pause-menu-exit" class="pause-menu-exit">Exit to menu</button>
+        </div>
         <div class="hud-loadout">
           <div id="hud-drone" class="hud-drone">2 drones</div>
           <div id="hud-fire" class="hud-fire">Forward shot</div>

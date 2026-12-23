@@ -1172,6 +1172,61 @@ input, select {
   color: #fff1e7;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
 }
+ .pause-menu {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(330px, calc(100% - 28px));
+  max-height: calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom));
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid rgba(95, 203, 225, 0.6);
+  border-left: 4px solid #3aa0e0;
+  border-radius: 12px 18px 12px 18px;
+  background: rgba(238, 248, 248, 0.96);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  text-align: center;
+}
+ .pause-menu h2 { margin: 4px 0 10px; }
+ .pause-menu.hidden { display: none; }
+ .pause-menu > button { width: 100%; margin: 6px 0; }
+ .pause-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  color: #12344c;
+  font-weight: 700;
+  text-align: left;
+}
+ .pause-opt select {
+  width: 58%;
+  min-height: 42px;
+}
+ .pause-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+ .pause-actions button {
+  min-height: 44px;
+  padding: 6px;
+  font-size: 12px;
+}
+ .pause-menu-exit {
+  background: linear-gradient(135deg, #913d39, #542b33);
+  color: #fff1e7;
+}
+ html[data-theme="dark"] .pause-menu {
+  background: rgba(12, 19, 28, 0.96);
+  border-color: rgba(95, 203, 225, 0.55);
+  color: #f4efe6;
+}
+ html[data-theme="dark"] .pause-opt { color: #f4efe6; }
 html[data-theme="dark"] .pause-exit {
   border-color: rgba(255, 180, 120, 0.55);
   background: linear-gradient(135deg, #913d39, #542b33);
