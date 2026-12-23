@@ -1,4 +1,5 @@
 import { isAdminUsername } from './weekly.js';
+import { cleanCountry } from './countries.js';
 
 const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
@@ -56,6 +57,7 @@ function defaults() {
     points: 0,
     highestCleared: 0,
     username: '',
+    country: '',
     sessionToken: '',
     progressResetV1: true,
     lastCheckIn: null,
@@ -117,6 +119,7 @@ function migrate(raw) {
     highestCleared: progressReset ? Math.max(0, Math.floor(Number(raw.highestCleared) || 0)) : 0,
     progressResetV1: true,
     username: typeof raw.username === 'string' ? raw.username : '',
+    country: cleanCountry(raw.country),
     sessionToken: typeof raw.sessionToken === 'string' ? raw.sessionToken : '',
     unlockedSkins: Array.isArray(raw.unlockedSkins) ? raw.unlockedSkins : ['scout'],
     abilities,
