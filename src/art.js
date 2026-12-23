@@ -50,6 +50,12 @@ export const ENEMY_ART = {
   harrier: { body: '#5aa0ff', trim: '#dcecff', r: 20 },
   gale: { body: '#5ce1ff', trim: '#e7fbff', r: 18 },
   obsidian: { body: '#2a2438', trim: '#ffd36a', r: 20 },
+  manta: { body: '#1fa6a0', trim: '#bffff4', r: 21 },
+  chopper: { body: '#6f8a3a', trim: '#e6f0a8', r: 19 },
+  twinfang: { body: '#b8423a', trim: '#ffd9c2', r: 20 },
+  saucer: { body: '#8a67d6', trim: '#eadcff', r: 19 },
+  delta: { body: '#3d4a63', trim: '#ffcf5a', r: 17 },
+  scorpion: { body: '#c2572f', trim: '#ffe0a8', r: 20 },
   tank: { body: '#657d69', trim: '#d2b56e', r: 25 },
   bunker: { body: '#84909a', trim: '#e2c17a', r: 24 },
   gunboat: { body: '#55788a', trim: '#a7e4ef', r: 28 },
@@ -550,44 +556,6 @@ function drawVariantBoss(ctx, type, body, trim) {
   }
 }
 
-function drawEnemyJet(ctx, type, body, trim) {
-  const variant = [...type].reduce((value, char) => value + char.charCodeAt(0), 0) % 4;
-  const wing = [25, 20, 29, 23][variant];
-  const sweep = [9, 15, 5, 12][variant];
-  ctx.fillStyle = trim;
-  poly(ctx, [
-    [-4, -4], [-wing, sweep - 10], [-wing + 3, sweep - 15], [-6, -12],
-    [0, -18], [6, -12], [wing - 3, sweep - 15], [wing, sweep - 10], [4, -4],
-  ]);
-  ctx.fillStyle = body;
-  poly(ctx, [
-    [0, 22], [5, 7], [5, -9], [3, -17], [0, -22],
-    [-3, -17], [-5, -9], [-5, 7],
-  ]);
-  ctx.fillStyle = trim;
-  poly(ctx, [[-4, -8], [-12, -16], [-5, -13]]);
-  poly(ctx, [[4, -8], [12, -16], [5, -13]]);
-  ctx.fillStyle = '#13202d';
-  ctx.beginPath();
-  ctx.ellipse(0, 3, 2.5, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#dff9ff';
-  ctx.beginPath();
-  ctx.ellipse(0, 2, 1.25, 4.1, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#ffb15a';
-  ctx.fillRect(-3, -19, 2, 4);
-  ctx.fillRect(1, -19, 2, 4);
-  ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-wing + 6, sweep - 11);
-  ctx.lineTo(-7, -5);
-  ctx.moveTo(wing - 6, sweep - 11);
-  ctx.lineTo(7, -5);
-  ctx.stroke();
-}
-
 function drawGroundTarget(ctx, type, body, trim) {
   if (type === 'tank') {
     ctx.fillStyle = '#26343b';
@@ -621,30 +589,21 @@ function drawGroundTarget(ctx, type, body, trim) {
     ctx.fillRect(-1, -22, 2, 8);
     return;
   }
-  ctx.fillStyle = 'rgba(74, 199, 224, 0.42)';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 36, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = '#27343c';
+  poly(ctx, [[0, 34], [13, 16], [14, -20], [9, -28], [-9, -28], [-14, -20], [-13, 16]]);
   ctx.fillStyle = body;
-  poly(ctx, [[0, -23], [9, -13], [12, 5], [8, 20], [0, 25], [-8, 20], [-12, 5], [-9, -13]]);
+  poly(ctx, [[0, 29], [10, 14], [11, -20], [-11, -20], [-10, 14]]);
   ctx.fillStyle = trim;
-  ctx.fillRect(-7, -2, 14, 9);
-  ctx.fillStyle = '#29343a';
-  ctx.fillRect(-2, -19, 4, 17);
-  ctx.fillStyle = '#f4d988';
-  ctx.fillRect(-1, -24, 2, 10);
-  ctx.strokeStyle = '#a7e4ef';
-  ctx.lineWidth = 1.5;
+  ctx.fillRect(-7, -14, 14, 12);
+  ctx.fillStyle = '#1d272d';
+  ctx.fillRect(-4, -11, 8, 4);
+  ctx.fillRect(-2, 8, 4, 18);
+  ctx.fillRect(-2, -28, 4, 10);
+  ctx.fillStyle = '#c24b3a';
   ctx.beginPath();
-  ctx.moveTo(-17, -16);
-  ctx.lineTo(-11, -10);
-  ctx.moveTo(17, -16);
-  ctx.lineTo(11, -10);
-  ctx.moveTo(-19, 16);
-  ctx.lineTo(-12, 10);
-  ctx.moveTo(19, 16);
-  ctx.lineTo(12, 10);
-  ctx.stroke();
+  ctx.arc(0, 9, 6, 0, Math.PI * 2);
+  ctx.arc(0, -22, 4, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true) {
@@ -659,8 +618,75 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true
 
   if (isGroundEnemyType(type)) {
     drawGroundTarget(ctx, type, body, trim);
-  } else if (!BOSS_TYPES.has(type)) {
-    drawEnemyJet(ctx, type, body, trim);
+  } else if (type === 'manta') {
+    ctx.beginPath();
+    ctx.moveTo(0, 17);
+    ctx.quadraticCurveTo(10, 6, 25, -4);
+    ctx.quadraticCurveTo(8, -4, 3, -12);
+    ctx.lineTo(0, -23);
+    ctx.lineTo(-3, -12);
+    ctx.quadraticCurveTo(-8, -4, -25, -4);
+    ctx.quadraticCurveTo(-10, 6, 0, 17);
+    ctx.fill();
+    ctx.fillStyle = trim;
+    poly(ctx, [[-3, 4], [-15, -2], [-4, -4]]);
+    poly(ctx, [[3, 4], [15, -2], [4, -4]]);
+  } else if (type === 'chopper') {
+    ctx.fillRect(-2, -23, 4, 18);
+    ctx.fillRect(-8, -23, 16, 3);
+    ctx.fillRect(-14, 0, 28, 5);
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 8, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,34,40,0.75)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-21, -16);
+    ctx.lineTo(21, 20);
+    ctx.moveTo(21, -16);
+    ctx.lineTo(-21, 20);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    ctx.fillRect(-4, 7, 8, 7);
+  } else if (type === 'twinfang') {
+    ctx.fillStyle = trim;
+    ctx.fillRect(-22, -4, 44, 7);
+    ctx.fillStyle = body;
+    poly(ctx, [[-13, 20], [-8, 4], [-10, -18], [-16, -18], [-18, 4]]);
+    poly(ctx, [[13, 20], [8, 4], [10, -18], [16, -18], [18, 4]]);
+    poly(ctx, [[0, 12], [6, -2], [0, -9], [-6, -2]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(-19, -19, 12, 3);
+    ctx.fillRect(7, -19, 12, 3);
+  } else if (type === 'saucer') {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 21, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = trim;
+    for (let i = 0; i < 8; i += 1) {
+      const t = (i / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(t) * 16, Math.sin(t) * 13, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (type === 'delta') {
+    poly(ctx, [[0, 21], [21, -15], [6, -10], [0, -17], [-6, -10], [-21, -15]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 14], [5, -4], [-5, -4]]);
+    ctx.fillRect(-17, -13, 8, 3);
+    ctx.fillRect(9, -13, 8, 3);
+  } else if (type === 'scorpion') {
+    ctx.beginPath();
+    ctx.ellipse(0, -2, 8, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    poly(ctx, [[-6, 0], [-22, 4], [-20, 19], [-14, 9], [-8, 8]]);
+    poly(ctx, [[6, 0], [22, 4], [20, 19], [14, 9], [8, 8]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-3, -12], [0, -24], [3, -12]]);
+    ctx.fillRect(-12, -6, 24, 3);
   } else if (type === 'skitter') {
     ctx.fillStyle = trim;
     [[-10, -4], [10, -4], [-12, 6], [12, 6]].forEach(([lx, ly]) => {

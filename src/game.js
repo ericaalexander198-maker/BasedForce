@@ -57,10 +57,17 @@ const ENEMY_SHOTS = {
   forge: { kind: 'diamond', color: '#ff8a3a', speed: 0.72 },
   mirage: { kind: 'pulse', color: '#ff6b9a', speed: 0.76 },
   harrier: { kind: 'beam', color: '#ff9f43', speed: 0.8 },
+  gunboat: { kind: 'orb', color: '#ff5d3a', speed: 0.6 },
+  manta: { kind: 'ring', color: '#3dffe0', speed: 0.72 },
+  chopper: { kind: 'pellet', color: '#ffd23a', speed: 0.95 },
+  twinfang: { kind: 'beam', color: '#ff6b4a', speed: 0.82 },
+  saucer: { kind: 'pulse', color: '#d46bff', speed: 0.7 },
+  delta: { kind: 'dart', color: '#ffe14a', speed: 0.95 },
+  scorpion: { kind: 'shard', color: '#ff4d6d', speed: 0.8 },
   gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, GROUND_ENEMY_TYPES, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -212,10 +219,11 @@ export class Game {
     this.comboTime = 0;
     this.winTimer = 0;
     this.blasts = [];
+    this.boatTimer = 2;
     this.shotStats = { total: 0, aimed: 0 };
     const skin = skinById(save.selectedSkin);
     this.skin = skin;
-    this.maxHp = 5 + (save.abilities.hull || 0) + (skin.hull || 0);
+    this.maxHp = 5 + this.cfg.hullBonus + (save.abilities.hull || 0) + (skin.hull || 0);
     this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
     this.repairs = save.abilities.repair || 0;
@@ -424,6 +432,21 @@ export class Game {
     this.hooks.onSfx('shoot', this.save.selectedSkin);
   }
 
+  drawWake(ctx, boat) {
+    const s = boat.scale || 1;
+    ctx.strokeStyle = 'rgba(235, 252, 255, 0.6)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i += 1) {
+      const y = boat.y - (24 + i * 11 + ((this.levelTime || 0) * 18) % 11) * s;
+      const spread = (8 + i * 4) * s;
+      ctx.moveTo(boat.x - spread, y - 6 * s);
+      ctx.lineTo(boat.x, y);
+      ctx.lineTo(boat.x + spread, y - 6 * s);
+    }
+    ctx.stroke();
+  }
+
   drawLaser(ctx) {
     const beam = this.laserBeam;
     if (!beam) return;
@@ -464,7 +487,7 @@ export class Game {
     const pool = enemyPoolForLevel(this.level);
     if (pattern.id === 'raid') {
       const airPool = pool.filter((type) => !isGroundEnemyType(type));
-      const count = 4;
+      const count = this.cfg.waveSize + 1;
       const raidY = this.hudSafeTop() + 70;
       this.spawnQueue = Array.from({ length: count }, (_, i) => ({
         type: airPool[(this.waveIndex + i) % airPool.length],
@@ -476,9 +499,9 @@ export class Game {
         delay: 0.15 + i * 0.42,
       }));
     } else {
-      const count = 1 + (this.waveIndex % 2);
+      const count = this.cfg.waveSize + (this.waveIndex % 2);
       const airPool = pool.filter((type) => !isGroundEnemyType(type));
-      const groundType = GROUND_ENEMY_TYPES[(this.waveIndex - 1) % GROUND_ENEMY_TYPES.length];
+      const groundType = this.waveIndex % 2 ? 'tank' : 'bunker';
       this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
         type: i === 0 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
         x: slot.x,
@@ -579,6 +602,17 @@ export class Game {
     });
   }
 
+  // River patrol: sails in from the top and shoots. It never holds up a wave.
+  spawnBoat() {
+    this.spawnEnemy('gunboat', 0, 0);
+    const boat = this.enemies[this.enemies.length - 1];
+    boat.patrol = true;
+    boat.y = -50;
+    boat.worldY = boat.y - this.groundScroll;
+    boat.x = this.groundRouteXAt('gunboat', boat.worldY);
+    boat.fire = 1.6;
+  }
+
   burst(x, y, color, n) {
     this.fx.quality = this.settings.graphics;
     this.fx.sparks(x, y, color, Math.min(n, 12));
@@ -647,7 +681,11 @@ export class Game {
     const planned = [];
     const add = (vx, vy) => planned.push({ vx, vy });
     const t = enemy.type;
-    if (t === 'skitter' || t === 'dart' || t === 'falcon' || t === 'needle') add(0, spd * 0.78);
+    if (t === 'skitter' || t === 'dart' || t === 'falcon' || t === 'needle' || t === 'delta' || t === 'chopper') add(0, spd * 0.78);
+    else if (t === 'twinfang' || t === 'manta' || t === 'scorpion') {
+      add(-45, spd * 0.75);
+      add(45, spd * 0.75);
+    } else if (t === 'saucer') add(Math.cos(enemy.phase) * 90, spd * 0.7);
     else if (t === 'lance' || t === 'sentinel' || t === 'striker' || t === 'kestrel') add(0, spd * 0.84);
     else if (t === 'weaver' || t === 'howler' || t === 'lynx' || t === 'gale') {
       add(-70, spd * 0.8);
@@ -697,7 +735,7 @@ export class Game {
       }
     });
     const samColor = SAM_COLORS[enemy.type];
-    if (samColor && this.player) {
+    if (samColor && this.player && this.eMissiles.length < this.cfg.missileCap) {
       const dx = this.player.x - enemy.x;
       const dy = this.player.y - enemy.y;
       const len = Math.hypot(dx, dy) || 1;
@@ -748,7 +786,7 @@ export class Game {
   }
 
   dropLoot(enemy) {
-    if (Math.random() < 0.22) {
+    if (Math.random() < 0.14) {
       this.powerups.push({
         x: enemy.x,
         y: enemy.y,
@@ -833,7 +871,7 @@ export class Game {
 
   damageEnemy(enemy, amount, x, y) {
     if (enemy.hp <= 0) return;
-    enemy.hp -= amount;
+    enemy.hp -= amount * (this.cfg.fighterPower || 1);
     enemy.flash = 0.1;
     this.burst(x, y, '#fff4c8', 5);
     this.hooks.onSfx('hit');
@@ -966,11 +1004,25 @@ export class Game {
     }
 
     this.waveClock = (this.waveClock || 0) + dt;
+    this.boatTimer -= dt;
+    if (this.boatTimer <= 0 && !this.bossSpawned) {
+      this.boatTimer = Math.max(5, 9 - this.level * 0.04);
+      this.spawnBoat();
+    }
     this.enemies.forEach((enemy) => {
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
       if (isGroundEnemyType(enemy.type)) {
         enemy.y = enemy.worldY + this.groundScroll;
+        if (enemy.patrol) {
+          enemy.x = this.groundRouteXAt('gunboat', enemy.worldY);
+          enemy.fire -= dt;
+          if (enemy.fire <= 0 && enemy.y > 30 && enemy.y < this.h * 0.6) {
+            enemy.fire = this.cfg.fireInterval * this.diff.fire * 1.8;
+            const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.6);
+            this.pushEnemyShot(enemy, shot.vx, shot.vy, false);
+          }
+        }
         if (enemy.y > this.h + enemy.r) {
           enemy.hp = 0;
           enemy.escaped = true;
@@ -1002,13 +1054,20 @@ export class Game {
       } else {
         if (enemy.y < enemy.holdY) enemy.y += fall * dt;
         this.steerWaveEnemy(enemy, dt);
-        enemy.x = clamp(enemy.x, 20, this.w - 20);
+        // Keep every enemy inside the strip the fighter can actually shoot.
+        const reach = 34 * this.fighterScale();
+        enemy.x = clamp(enemy.x, reach, this.w - reach);
       }
       const floorY = this.hudSafeTop() + (enemy.r > 30 ? 52 : enemy.r) * (enemy.scale || 1.28) + 4;
-      if (enemy.y < floorY) enemy.y = floorY;
+      // Retreating raiders must be able to leave, or the wave never ends.
+      if (!enemy.retreating && enemy.y < floorY) enemy.y = floorY;
+      if (enemy.role === 'raid' && (enemy.x < -60 || enemy.x > this.w + 60)) {
+        enemy.hp = 0;
+        enemy.escaped = true;
+      }
       enemy.fire -= dt;
       if (enemy.fire <= 0 && enemy.y > 20) {
-        enemy.fire = (this.cfg.fireInterval * this.diff.fire) * (enemy.r > 30 ? 0.55 : 0.9 + Math.random() * 0.35);
+        enemy.fire = (this.cfg.fireInterval * this.diff.fire * (enemy.r > 30 ? 1 : this.cfg.enemyFireMul)) * (enemy.r > 30 ? 0.55 : 0.9 + Math.random() * 0.35);
         this.enemyFire(enemy);
       }
       if (enemy.y > this.h + 20) {
@@ -1193,7 +1252,7 @@ export class Game {
     this.missiles = this.missiles.filter((m) => !m.dead && m.y > -30 && m.y < this.h + 30 && m.x > -30 && m.x < this.w + 30);
     this.eMissiles = this.eMissiles.filter((m) => !m.dead && m.y > -40 && m.y < this.h + 40 && m.x > -40 && m.x < this.w + 40);
 
-    if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
+    if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.every((e) => e.patrol) && this.waveTimer <= 0) {
       if (this.bossSpawned) {
         // Hold the win briefly so the boss explosion can play out.
         if (this.gifts.length === 0) {
@@ -1281,8 +1340,9 @@ export class Game {
       drawPowerup(ctx, p.kind, p.x, p.y);
     });
     this.enemies.forEach((enemy) => {
+      if (enemy.type === 'gunboat') this.drawWake(ctx, enemy);
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
-      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0);
+      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level));
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
