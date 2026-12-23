@@ -60,7 +60,7 @@ const ENEMY_SHOTS = {
   gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, GROUND_ENEMY_TYPES, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -102,7 +102,6 @@ export class Game {
     this.paused = false;
     this.pointer = { active: false, x: 0, y: 0 };
     this.keys = new Set();
-    this.stars = [];
     this.particles = [];
     this.floaters = [];
     this.enemies = [];
@@ -113,7 +112,6 @@ export class Game {
     this.drones = [];
     this.gifts = [];
     this.powerups = [];
-    this.hazards = [];
     this.last = performance.now();
     this.fps = 60;
     this.frames = 0;
@@ -135,13 +133,11 @@ export class Game {
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('resize', () => this.resize());
     this.resize();
-    this.seedStars();
     requestAnimationFrame((t) => this.loop(t));
   }
 
   setSettings(settings) {
     this.settings = { ...this.settings, ...settings };
-    this.seedStars();
     this.resize();
   }
 
@@ -156,16 +152,6 @@ export class Game {
     this.w = w;
     this.h = h;
     this.unit = Math.max(0.78, Math.min(1.2, Math.min(w / 390, h / 760)));
-  }
-
-  seedStars() {
-    const count = this.settings.graphics === 'low' ? 36 : this.settings.graphics === 'high' ? 110 : 70;
-    this.stars = Array.from({ length: count }, () => ({
-      x: Math.random(),
-      y: Math.random(),
-      s: 0.6 + Math.random() * 1.6,
-      v: 18 + Math.random() * 40,
-    }));
   }
 
   onPointer(event) {
@@ -200,8 +186,6 @@ export class Game {
     this.giftsTaken = 0;
     this.levelTime = 0;
     this.score = 0;
-    this.hazards = [];
-    this.hazardTimer = 2.4;
     this.hint = 2.4;
     this.fireCd = 0;
     this.droneCd = 0.4;
@@ -483,8 +467,10 @@ export class Game {
       }));
     } else {
       const count = 1 + (this.waveIndex % 2);
+      const airPool = pool.filter((type) => !isGroundEnemyType(type));
+      const groundType = GROUND_ENEMY_TYPES[(this.waveIndex - 1) % GROUND_ENEMY_TYPES.length];
       this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
-        type: pool[(this.waveIndex - 1 + i) % pool.length],
+        type: i === 0 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
         x: slot.x,
         y: slot.y,
         holdY: slot.y,
@@ -530,6 +516,14 @@ export class Game {
     return bottom + 16;
   }
 
+  groundLaneY() {
+    return Math.min(this.h * 0.37, this.hudSafeTop() + Math.max(70, this.h * 0.16));
+  }
+
+  roadLaneY() {
+    return Math.min(this.h * 0.48, this.groundLaneY() + Math.max(64, this.h * 0.09));
+  }
+
   spawnEnemy(type, x, y, role = 'hold', holdY, raidIndex = -1) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
@@ -538,10 +532,10 @@ export class Game {
     const base = boss ? Math.round(bossById(type).hp * (this.cfg.bossHpMul || 2.1)) : body;
     const spawned = Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp) * 3;
     const hp = Math.max(1, Math.round(spawned * 0.8));
-    const scale = boss ? this.bossScale() : ground ? 1.02 * this.unit : 1.28 * this.unit;
+    const scale = boss ? this.bossScale() : ground ? 1.45 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
-    const groundY = Math.min(this.h * 0.4, this.hudSafeTop() + Math.max(70, this.h * 0.2));
+    const groundY = type === 'gunboat' ? this.groundLaneY() : this.roadLaneY();
     const placedY = ground ? groundY : Math.max(y, minY);
     this.enemies.push({
       type,
@@ -752,7 +746,6 @@ export class Game {
     this.eMissiles = [];
     this.gifts = [];
     this.powerups = [];
-    this.hazards = [];
     this.player = null;
     this.drone = null;
     this.drones = [];
@@ -794,13 +787,6 @@ export class Game {
   }
 
   update(dt) {
-    this.stars.forEach((star) => {
-      star.y += (star.v * dt) / this.h;
-      if (star.y > 1.05) {
-        star.y = -0.05;
-        star.x = Math.random();
-      }
-    });
     this.particles.forEach((p) => {
       p.life -= dt;
       p.x += p.vx * dt;
@@ -825,17 +811,6 @@ export class Game {
     this.killSpeed = Math.max(1, this.killSpeed - dt * 0.06);
 
     this.dropDueGifts();
-    this.hazardTimer -= dt;
-    if (this.hazardTimer <= 0) {
-      this.hazardTimer = Math.max(0.7, 2.2 - this.level * 0.012);
-      this.hazards.push({
-        x: 24 + Math.random() * Math.max(40, this.w - 48),
-        y: this.hudSafeTop() + 18,
-        vy: 90 + this.level * 0.8,
-        r: 11 * this.unit,
-        spin: Math.random() * 6,
-      });
-    }
 
     this.invuln = Math.max(0, this.invuln - dt);
     const follow = (18 + (this.save.abilities.afterburn || 0) * 3.2) * this.killSpeed * (this.speedBoost > 0 ? 1.35 : 1);
@@ -1144,18 +1119,6 @@ export class Game {
       if (!this.player || this.ended) return;
       if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < this.enemyHitR(enemy) + this.player.r) this.hitPlayer();
     });
-    this.hazards.forEach((rock) => {
-      if (!this.player || this.ended) return;
-      rock.y += rock.vy * dt;
-      rock.spin += dt * 3;
-      if (Math.hypot(rock.x - this.player.x, rock.y - this.player.y) < rock.r + this.player.r) {
-        rock.dead = true;
-        this.hitPlayer();
-      }
-      if (rock.y > this.h + 20) rock.dead = true;
-    });
-    this.hazards = this.hazards.filter((rock) => !rock.dead);
-
     this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
     this.eBullets = this.eBullets.filter((b) => !b.dead && b.y < this.h + 20 && b.y > -30 && b.x > -30 && b.x < this.w + 30);
     this.missiles = this.missiles.filter((m) => !m.dead && m.y > -30 && m.y < this.h + 30 && m.x > -30 && m.x < this.w + 30);
@@ -1170,80 +1133,91 @@ export class Game {
     }
   }
 
+  drawBattlefield(ctx) {
+    const dark = this.settings.theme === 'dark';
+    const top = dark ? '#46583b' : '#83945b';
+    const bottom = dark ? '#293d30' : '#667a49';
+    const fieldA = dark ? 'rgba(153, 167, 93, 0.11)' : 'rgba(223, 208, 129, 0.22)';
+    const fieldB = dark ? 'rgba(16, 40, 29, 0.16)' : 'rgba(36, 68, 39, 0.12)';
+    const terrain = ctx.createLinearGradient(0, 0, 0, this.h);
+    terrain.addColorStop(0, top);
+    terrain.addColorStop(1, bottom);
+    ctx.fillStyle = terrain;
+    ctx.fillRect(0, 0, this.w, this.h);
+
+    const offset = ((this.levelTime || 0) * 12) % 116;
+    const columns = Math.ceil(this.w / 116) + 1;
+    for (let row = -1; row < Math.ceil(this.h / 116) + 1; row += 1) {
+      const y = row * 116 + offset - 116;
+      for (let col = 0; col < columns; col += 1) {
+        const x = col * 116;
+        ctx.fillStyle = (row + col) % 2 === 0 ? fieldA : fieldB;
+        ctx.fillRect(x, y, 116, 116);
+        ctx.strokeStyle = dark ? 'rgba(196, 201, 133, 0.09)' : 'rgba(245, 235, 184, 0.19)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let furrow = 16; furrow < 116; furrow += 22) {
+          ctx.moveTo(x + furrow, y + 5);
+          ctx.lineTo(x + furrow, y + 111);
+        }
+        ctx.stroke();
+      }
+    }
+
+    const riverY = this.groundLaneY();
+    const river = () => {
+      ctx.beginPath();
+      ctx.moveTo(-30, riverY + 8);
+      ctx.bezierCurveTo(this.w * 0.22, riverY + 24, this.w * 0.28, riverY - 19, this.w * 0.5, riverY - 4);
+      ctx.bezierCurveTo(this.w * 0.72, riverY + 10, this.w * 0.82, riverY - 23, this.w + 30, riverY - 6);
+    };
+    river();
+    ctx.strokeStyle = dark ? '#726d4c' : '#b2a071';
+    ctx.lineWidth = 76;
+    ctx.stroke();
+    const water = ctx.createLinearGradient(0, riverY - 36, 0, riverY + 36);
+    water.addColorStop(0, dark ? '#315e60' : '#4b9290');
+    water.addColorStop(0.5, dark ? '#28616b' : '#5ca8a5');
+    water.addColorStop(1, dark ? '#244b52' : '#467d7c');
+    river();
+    ctx.strokeStyle = water;
+    ctx.lineWidth = 62;
+    ctx.stroke();
+    river();
+    ctx.strokeStyle = dark ? 'rgba(172, 219, 190, 0.18)' : 'rgba(221, 248, 218, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const roadY = this.roadLaneY();
+    ctx.beginPath();
+    ctx.moveTo(-20, roadY + 5);
+    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w + 20, roadY - 4);
+    ctx.strokeStyle = dark ? '#77725b' : '#b29b6d';
+    ctx.lineWidth = 56;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-20, roadY + 5);
+    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w + 20, roadY - 4);
+    ctx.strokeStyle = dark ? '#4b514a' : '#77796a';
+    ctx.lineWidth = 44;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.setLineDash([12, 12]);
+    ctx.moveTo(0, roadY + 5);
+    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w, roadY - 4);
+    ctx.strokeStyle = dark ? 'rgba(233, 213, 153, 0.7)' : 'rgba(249, 232, 183, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   draw() {
     const ctx = this.ctx;
     const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
     ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
     const dark = this.settings.theme === 'dark';
-    const g = ctx.createLinearGradient(0, 0, 0, this.h);
-    if (dark) {
-      g.addColorStop(0, '#14182a');
-      g.addColorStop(0.45, '#0b1020');
-      g.addColorStop(1, '#07060c');
-    } else {
-      g.addColorStop(0, '#8aecf2');
-      g.addColorStop(0.45, '#3ec8d6');
-      g.addColorStop(1, '#2aa4c0');
-    }
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, this.w, this.h);
-
-    ctx.strokeStyle = dark ? 'rgba(92, 231, 255, 0.08)' : 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < this.w; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.h);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = dark ? 'rgba(255, 180, 74, 0.08)' : 'rgba(18, 110, 140, 0.16)';
-    for (let y = 0; y < this.h; y += 22) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.w, y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = dark ? '#5ce7ff' : '#ffe08a';
-    ctx.globalAlpha = dark ? 0.08 : 0.22;
-    ctx.beginPath();
-    ctx.arc(this.w * 0.18, this.h * 0.16, 90, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = dark ? '#ffb44a' : '#ff8ab4';
-    ctx.beginPath();
-    ctx.arc(this.w * 0.84, this.h * 0.1, 70, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = dark ? '#8dffc2' : '#7dffb0';
-    ctx.beginPath();
-    ctx.arc(this.w * 0.72, this.h * 0.78, 80, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    this.stars.forEach((star) => {
-      ctx.globalAlpha = 0.35 + star.s * 0.18;
-      ctx.fillStyle = dark ? (star.s > 1.4 ? '#d8f6ff' : '#9ad8ff') : (star.s > 1.4 ? '#fff8d8' : '#ffffff');
-      ctx.beginPath();
-      ctx.ellipse(star.x * this.w, star.y * this.h, 4 + star.s * 2.2, 2.2 + star.s, 0, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    ctx.globalAlpha = 1;
-
-    (this.hazards || []).forEach((rock) => {
-      ctx.save();
-      ctx.translate(rock.x, rock.y);
-      ctx.rotate(rock.spin);
-      ctx.fillStyle = '#6d7f92';
-      ctx.beginPath();
-      ctx.moveTo(0, -rock.r);
-      ctx.lineTo(rock.r * 0.8, -rock.r * 0.2);
-      ctx.lineTo(rock.r * 0.5, rock.r);
-      ctx.lineTo(-rock.r * 0.7, rock.r * 0.6);
-      ctx.lineTo(-rock.r, -rock.r * 0.3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    });
+    this.drawBattlefield(ctx);
     this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
     this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
     this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
