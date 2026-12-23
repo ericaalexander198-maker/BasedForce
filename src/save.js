@@ -150,6 +150,7 @@ function migrate(raw) {
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
     chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
+    serverBalance: Number.isFinite(raw.serverBalance) ? raw.serverBalance : null,
     week: raw.week && Array.isArray(raw.week.claimed) ? raw.week : null,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };

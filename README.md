@@ -2,6 +2,10 @@
 
 BasedForce is a 2D vertical shooter that runs in the browser. Drag or swipe to fly, guns fire automatically, and waves of original enemy craft come from the top of the screen.
 
+## Admin login
+
+Set `ADMIN_PASSWORD` in the Vercel project environment variables and redeploy. Without it the admin name cannot log in. Never commit the password.
+
 ## Run locally
 
 ```bash
@@ -35,7 +39,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 
 1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free. An optional per-level Base check-in is off until `CHECK_IN_CONTRACT` in `src/checkin.js` is set: deploy `contracts/BasedForceCheckIn.sol` on Base, verify it on Basescan, then paste its address. When on, each new level from 2 up asks for a 0 ETH transaction (gas only). The check is client-side.
 2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST. See `docs/TOKENOMICS.md`.
-3. Drag with mouse or touch to move. Gift crates appear at random moments during the fight, while enemies are still on the arena. Waiting for a crate does not finish the level.
+3. Drag with mouse or touch to move. Destroying enemies earns $BLUST; most of it comes from the final boss.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
 5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
 6. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits.
@@ -54,7 +58,7 @@ This is a **testing phase**.
 - Starting a level charges nothing.
 - Hangar upgrades cost $BLUST. Early levels stay playable with the starter Scout and forward shot.
 - Planned token supply is 1,000,000,000. 30% (300,000,000) is the community pool, tracked only as $BLUST accounting. See `docs/TOKENOMICS.md`.
-- Gift crates drop $BLUST during the level. Level 1 pays 300.00 and level 100 pays 700.00 if every crate is collected. Each player earns at most 1,250.00 from levels per week.
+- Kills earn 30% of a level reward and the final boss 70%. Level 1 pays 300.00 and level 100 pays 700.00 in full. Each player earns at most 1,250.00 from levels per week.
 - The pool runs as a 40-week campaign with weekly tasks. The shop is open from the start and priced in $BLUST.
 - Daily check-in adds 25.00 $BLUST.
 - Play starts after the player chooses a username.

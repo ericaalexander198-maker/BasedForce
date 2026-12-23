@@ -1,3 +1,4 @@
+import { runReward } from './rewards.js';
 import { BULLET_STYLES, drawBullet, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
 import { clearSprites, drawGlow, enemySprite, fighterSprite, setSpriteResolution } from './sprites.js';
 import { BIOMES, biomeIndex, buildGround, drawClouds, drawGround } from './scenery.js';
@@ -168,6 +169,7 @@ export class Game {
   }
 
   onPointer(event) {
+    if (!event.isTrusted) return; // ignore script-generated input
     if (!this.playing || this.paused) return;
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.x = event.clientX - rect.left;
@@ -197,6 +199,8 @@ export class Game {
     }));
     this.giftTotal = giftCount;
     this.giftsTaken = 0;
+    this.tokens = 0;
+    this.bossDown = false;
     this.levelTime = 0;
     this.groundScroll = 0;
     this.score = 0;
@@ -277,6 +281,7 @@ export class Game {
       shield: this.shield,
       gifts: this.collected,
       giftsTaken: this.giftsTaken || 0,
+      tokens: this.tokens || 0,
       giftTotal: this.giftTotal || 0,
       score: this.score || 0,
       fps: this.fps,
@@ -778,22 +783,7 @@ export class Game {
     });
   }
 
-  dropDueGifts(forceLastStand = false) {
-    const dyingOnArena = this.enemies.length > 0;
-    const combat = this.arenaHasEnemies() || (forceLastStand && dyingOnArena);
-    if (!combat) return;
-    const living = this.enemies.filter((enemy) => enemy.hp > 0).length;
-    const lastStand = living > 0 && !this.spawning && living <= 2;
-    this.giftPlan.forEach((gift) => {
-      if (gift.dropped) return;
-      const due = this.waveIndex > gift.wave
-        || (this.waveIndex === gift.wave && (this.waveClock || 0) >= gift.delay);
-      const flush = this.waveIndex >= gift.wave && (
-        lastStand || (forceLastStand && living === 0 && this.enemies.length > 0)
-      );
-      if (due || flush) this.dropGift(gift);
-    });
-  }
+  dropDueGifts() {}
 
   dropLoot(enemy) {
     if (Math.random() < 0.14) {
@@ -857,6 +847,8 @@ export class Game {
       kills: this.kills,
       gifts: this.collected,
       giftsTaken: this.giftsTaken,
+      tokens: this.tokens,
+      bossDown: this.bossDown,
       giftTotal: this.giftTotal,
       score: this.score,
       shotStats: { ...this.shotStats },
@@ -1188,6 +1180,11 @@ export class Game {
     else this.dropDueGifts();
     this.enemies.filter((e) => e.hp <= 0 && !e.escaped).forEach((enemy) => {
       this.kills += 1;
+      const boss = isBossType(enemy.type);
+      if (boss) this.bossDown = true;
+      const paid = runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);
+      if (boss) this.hooks.onWave(`BOSS DOWN · +${(paid - this.tokens).toFixed(0)} $BLUST`);
+      this.tokens = paid;
       this.addCombo(enemy);
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
       this.hooks.onSfx('explode');

@@ -28,6 +28,7 @@ async function request(path, { method = 'GET', body, token } = {}) {
     }
     const error = new Error(message);
     error.status = response.status;
+    error.data = data;
     throw error;
   }
   return data;
@@ -37,8 +38,8 @@ export function fetchMe(token) {
   return request('/api/me', { token });
 }
 
-export function saveUsername(username, country, token) {
-  return request('/api/username', { method: 'POST', token, body: { username, country } });
+export function saveUsername(username, country, token, password) {
+  return request('/api/username', { method: 'POST', token, body: { username, country, password } });
 }
 
 export function saveProgress(token, payload) {
@@ -47,6 +48,18 @@ export function saveProgress(token, payload) {
 
 export function saveProfile(token, payload) {
   return request('/api/profile', { method: 'POST', token, body: payload });
+}
+
+export function startRunOnServer(token, level) {
+  return request('/api/run/start', { method: 'POST', token, body: { level } });
+}
+
+export function finishRunOnServer(token, payload) {
+  return request('/api/run/finish', { method: 'POST', token, body: payload });
+}
+
+export function claimReward(token, id) {
+  return request('/api/claim', { method: 'POST', token, body: { id } });
 }
 
 export function fetchLeaderboard() {

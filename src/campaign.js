@@ -16,7 +16,8 @@ export function campaignOver(now = Date.now()) {
 // This week's counters. They start again from zero when a new week begins.
 export function weekState(save) {
   const n = campaignWeek();
-  if (save.week?.n !== n) save.week = { n, levels: 0, wins: 0, kills: 0, crates: 0, claimed: [] };
+  if (save.week?.n !== n) save.week = { n, levels: 0, wins: 0, kills: 0, bosses: 0, claimed: [] };
+  save.week.bosses = Number(save.week.bosses) || 0;
   return save.week;
 }
 
@@ -24,5 +25,5 @@ export function weekState(save) {
 export const WEEKLY_TASKS = [
   { id: 'wins', name: 'Win 5 levels', stat: 'wins', goal: 5, reward: 200 },
   { id: 'kills', name: 'Destroy 300 enemies', stat: 'kills', goal: 300, reward: 150 },
-  { id: 'crates', name: 'Collect 20 gift crates', stat: 'crates', goal: 20, reward: 100 },
+  { id: 'bosses', name: 'Defeat 5 final bosses', stat: 'bosses', goal: 5, reward: 100 },
 ];
