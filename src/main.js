@@ -18,6 +18,7 @@ import {
   SKINS,
   WINGMEN_COST,
   applyAdminUnlocks,
+  resetProgress,
   fireModeById,
   formatTokens,
   loadSave,
@@ -370,6 +371,7 @@ function queued(task) {
 // The server's numbers are the real ones.
 function adoptServer(player) {
   if (!player) return;
+  if (player.season && save.season !== player.season) resetProgress(save, player.season);
   // Purchases not yet reported stay deducted.
   const pending = save.serverBalance == null ? 0 : Math.max(0, save.serverBalance - save.testBalance);
   const balance = Number(player.blustBalance) || 0;

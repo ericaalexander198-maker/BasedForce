@@ -156,6 +156,15 @@ function migrate(raw) {
   };
 }
 
+// Clears this browser's progress and purchases when the server starts a new season.
+export function resetProgress(save, season) {
+  const fresh = defaults();
+  ['testBalance', 'points', 'highestCleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
+    'fireModes', 'equippedFire', 'wingmen', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
+  save.serverBalance = null;
+  save.season = season;
+}
+
 export function loadSave() {
   try {
     const current = localStorage.getItem(KEY);
