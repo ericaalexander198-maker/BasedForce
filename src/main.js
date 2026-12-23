@@ -112,6 +112,7 @@ function toast(msg) {
 }
 
 function show(name) {
+  document.body.classList.toggle('combat-active', name === 'play');
   Object.entries(ui).forEach(([key, el]) => {
     if (key === 'hud') return;
     el.classList.toggle('hidden', key !== name);
@@ -705,6 +706,7 @@ function startLevel(level) {
   lastLevel = level;
   show('play');
   $('btn-pause').textContent = '❚❚';
+  $('btn-pause-exit').classList.add('hidden');
   game.startLevel(level, JSON.parse(JSON.stringify(playSave())));
 }
 
@@ -922,6 +924,7 @@ function bind() {
   $('btn-pause').addEventListener('click', () => {
     const paused = game.togglePause();
     $('btn-pause').textContent = paused ? '▶' : '❚❚';
+    $('btn-pause-exit').classList.toggle('hidden', !paused);
   });
   $('btn-quantum').addEventListener('click', () => {
     if (!game.activatePostQuantum()) return;
@@ -929,9 +932,11 @@ function bind() {
   });
   const goMenu = () => {
     game.stop();
+    $('btn-pause-exit').classList.add('hidden');
     show('menu');
     refreshStats();
   };
+  $('btn-pause-exit').addEventListener('click', goMenu);
   $('btn-result-menu').addEventListener('click', goMenu);
   $('btn-result-home').addEventListener('click', goMenu);
   $('btn-result-board').addEventListener('click', () => openLeaderboard());

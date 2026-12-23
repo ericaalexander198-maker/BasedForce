@@ -1066,6 +1066,7 @@ body::before {
   background-size: 40px 40px;
   mask-image: linear-gradient(to bottom, black, transparent 88%);
 }
+body.combat-active::before { display: none; }
 #app { position: relative; isolation: isolate; }
 .menu-screen { background: rgba(4, 14, 26, 0.38); }
 .menu-screen .muted { color: #b5cbdb; }
@@ -1158,6 +1159,23 @@ input, select {
 .quantum-btn:disabled {
   opacity: 0.72;
   color: #c7b58c;
+}
+.pause-exit {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 30px);
+  transform: translateX(-50%);
+  min-width: 150px;
+  border-color: rgba(255, 180, 120, 0.55);
+  background: linear-gradient(135deg, #913d39, #542b33);
+  color: #fff1e7;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+}
+html[data-theme="dark"] .pause-exit {
+  border-color: rgba(255, 180, 120, 0.55);
+  background: linear-gradient(135deg, #913d39, #542b33);
+  color: #fff1e7;
 }
 html[data-theme="dark"] .panel,
 html[data-theme="dark"] button,
