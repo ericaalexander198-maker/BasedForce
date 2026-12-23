@@ -343,7 +343,10 @@ export function drawAttachedDrone(ctx, x, y, glow = '#7af0ff') {
   ctx.restore();
 }
 
+let showAura = true;
+
 function drawBossAura(ctx, color, radius) {
+  if (!showAura) return;
   const pulse = 0.55 + Math.sin(Date.now() / 180) * 0.2;
   ctx.save();
   ctx.globalAlpha = 0.18 * pulse;
@@ -644,8 +647,9 @@ function drawGroundTarget(ctx, type, body, trim) {
   ctx.stroke();
 }
 
-export function drawEnemy(ctx, type, x, y, scale = 1, flash = false) {
+export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true) {
   const art = ENEMY_ART[type] || ENEMY_ART.skitter;
+  showAura = aura;
   const body = flash ? '#ffffff' : art.body;
   const trim = flash ? '#ffffff' : art.trim;
   ctx.save();
