@@ -814,7 +814,7 @@ export class Game {
       this.shield -= 1;
       this.invuln = 0.4;
       this.burst(this.player.x, this.player.y, '#6dffb0', 8);
-      this.hooks.onSfx('hit');
+      this.hooks.onSfx('shield');
       this.hooks.onHud(this.hud());
       return;
     }
