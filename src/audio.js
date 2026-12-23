@@ -95,9 +95,11 @@ export function renderShot(ctx, dest, skinId = 'scout', when = ctx.currentTime) 
   return SHOT_PROFILES.scout;
 }
 
-const MENU_MELODY = [392, 494, 587, 494, 440, 523, 659, 523, 392, 440, 494, 587, 659, 587, 523, 440];
-const COMBAT_MELODY = [330, 392, 494, 392, 440, 523, 587, 523, 330, 370, 440, 494, 587, 659, 587, 494];
-const BASS = [98, 98, 110, 110, 123, 123, 87, 87];
+// Synthwave loop: four-chord progression, 16 steps to the bar. Notes are MIDI numbers.
+const CHORDS = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]];
+const ARP = [1, 2, 3, 2, 1, 3, 2, 3];
+const HOOK = [76, 0, 0, 74, 0, 72, 0, 0, 69, 0, 72, 0, 74, 0, 0, 0];
+const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
 export class Sfx {
   constructor() {
@@ -195,38 +197,62 @@ export class Music {
     osc.stop(when + dur + 0.02);
   }
 
-  tick() {
-    if (!this.enabled) return;
-    const ctx = this.ensureMaster();
-    if (!ctx) return;
+  drum(kind, when) {
+    const ctx = this.sfx.ctx;
+    if (kind === 'kick') playTone(ctx, this.master, 150, 0.14, 'sine', 1.6, -105, when);
+    else if (kind === 'snare') {
+      playNoise(ctx, this.master, 0.13, 0.55, 1500, when, 5);
+      playTone(ctx, this.master, 190, 0.08, 'triangle', 0.5, -80, when);
+    } else playNoise(ctx, this.master, 0.035, 0.22, 7000, when, 9);
+  }
+
+  tick(when) {
     const combat = this.mode === 'combat';
-    const melody = combat ? COMBAT_MELODY : MENU_MELODY;
-    const beat = combat ? 0.22 : 0.34;
-    const now = ctx.currentTime + 0.02;
-    const note = melody[this.step % melody.length];
-    const bass = BASS[Math.floor(this.step / 2) % BASS.length];
-    this.voice(note, beat * 0.9, combat ? 'triangle' : 'sine', combat ? 0.7 : 0.55, now);
-    if (this.step % 2 === 0) this.voice(bass, beat * 1.6, 'sine', 0.8, now);
-    if (combat && this.step % 4 === 0) this.voice(note * 1.5, beat * 0.4, 'square', 0.12, now);
+    const beat = this.stepLength();
+    const step = this.step % 16;
+    const bar = Math.floor(this.step / 16);
+    const chord = CHORDS[bar % CHORDS.length];
+    if (step === 0) chord.slice(1).forEach((n) => this.voice(hz(n), beat * 15, 'triangle', 0.16, when));
+    this.voice(hz(chord[ARP[step % 8]] + 12), beat * 0.9, 'square', combat ? 0.09 : 0.06, when);
+    if (combat) {
+      if (step % 2 === 0) this.voice(hz(chord[0] - (step % 4 ? 0 : 12)), beat * 1.5, 'sawtooth', 0.26, when);
+      if (step % 4 === 0) this.drum('kick', when);
+      if (step % 8 === 4) this.drum('snare', when);
+      if (step % 4 === 2) this.drum('hat', when);
+      // The lead joins every other four bars so the loop keeps changing.
+      if (bar % 8 >= 4 && HOOK[step]) this.voice(hz(HOOK[step]), beat * 2.4, 'sawtooth', 0.14, when);
+    } else {
+      if (step % 8 === 0) this.voice(hz(chord[0]), beat * 7, 'sine', 0.75, when);
+      if (step % 8 === 4) this.drum('hat', when);
+    }
     this.step += 1;
+  }
+
+  stepLength() {
+    return this.mode === 'combat' ? 60 / 126 / 4 : 60 / 92 / 4;
+  }
+
+  // Notes are booked slightly ahead on the audio clock so a busy frame cannot upset the rhythm.
+  pump() {
+    const ctx = this.sfx.ctx;
+    if (!this.enabled || !ctx) {
+      this.timer = null;
+      return;
+    }
+    if (this.nextTime < ctx.currentTime) this.nextTime = ctx.currentTime + 0.05;
+    while (this.nextTime < ctx.currentTime + 0.18) {
+      this.tick(this.nextTime);
+      this.nextTime += this.stepLength();
+    }
+    this.timer = setTimeout(() => this.pump(), 50);
   }
 
   start(mode = this.mode) {
     this.mode = mode;
-    if (!this.enabled) return;
-    this.ensureMaster();
-    if (this.timer) return;
-    this.tick();
-    const interval = () => (this.mode === 'combat' ? 220 : 340);
-    const loop = () => {
-      if (!this.enabled) {
-        this.timer = null;
-        return;
-      }
-      this.tick();
-      this.timer = setTimeout(loop, interval());
-    };
-    this.timer = setTimeout(loop, interval());
+    if (!this.enabled || !this.ensureMaster() || this.timer) return;
+    this.step = 0;
+    this.nextTime = 0;
+    this.pump();
   }
 
   stop() {
@@ -235,10 +261,9 @@ export class Music {
   }
 
   setMode(mode) {
+    if (mode === this.mode && this.timer) return;
+    this.stop();
     this.mode = mode;
-    if (this.enabled) {
-      this.stop();
-      this.start(mode);
-    }
+    if (this.enabled) this.start(mode);
   }
 }

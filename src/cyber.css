@@ -1,0 +1,211 @@
+/* Cyber theme. Loaded after style.css; the html[data-theme] prefix covers both themes. */
+html[data-theme] {
+  --bg: #05060f;
+  --neon: #22e5ff;
+  --hot: #ff2bd6;
+  --acid: #c8ff3d;
+  --amber: #ffc14d;
+  --text: #e6f7ff;
+  --muted: #94b4cc;
+  --cyan: #22e5ff;
+  --gold: #ffc14d;
+  --ok: #4dffa6;
+  --line: rgba(34, 229, 255, 0.34);
+  --glass: rgba(9, 14, 34, 0.86);
+  --cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  font-family: Rajdhani, "Segoe UI", system-ui, sans-serif;
+}
+html[data-theme="light"] {
+  --bg: #0a1f3a;
+  --glass: rgba(16, 42, 76, 0.86);
+  --muted: #bcd8ee;
+}
+html[data-theme] body {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(255, 43, 214, 0.22), transparent 45%),
+    radial-gradient(ellipse at 90% 100%, rgba(34, 229, 255, 0.22), transparent 45%),
+    var(--bg);
+  color: var(--text);
+}
+html[data-theme] body::before {
+  opacity: 0.5;
+  background:
+    linear-gradient(rgba(34, 229, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 229, 255, 0.09) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(to bottom, transparent, black);
+}
+html[data-theme] body.combat-active::before { display: none; }
+
+html[data-theme] :is(h1, h2, .eyebrow, .play-btn, #hud-score, .big-score, .level-index, .deck-rail, .sortie-label, .quantum-btn) {
+  font-family: Orbitron, Rajdhani, system-ui, sans-serif;
+}
+html[data-theme] button, html[data-theme] select { font-family: Rajdhani, system-ui, sans-serif; font-size: clamp(13px, 3.4vw, 15px); }
+html[data-theme] h1 {
+  color: #fff;
+  text-shadow: -3px 0 rgba(255, 43, 214, 0.75), 3px 0 rgba(34, 229, 255, 0.75), 0 0 28px rgba(34, 229, 255, 0.5);
+}
+html[data-theme] h2 { color: #fff; text-shadow: 0 0 16px rgba(34, 229, 255, 0.55); }
+html[data-theme] :is(.eyebrow, h3) { color: var(--neon); }
+html[data-theme] :is(.muted, .panel .muted, .panel .card small, .login-status) { color: var(--muted); }
+html[data-theme] .hero-rule { background: linear-gradient(90deg, transparent, var(--hot), var(--neon), transparent); }
+
+html[data-theme] .screen:not(.menu-screen) { background: rgba(4, 5, 16, 0.72); }
+html[data-theme] .menu-screen { background: transparent; }
+
+html[data-theme] :is(.panel, .login-card, .trophy, .menu-readouts, .card, .board-row, .admin-card, .airdrop-board div, .profile-wallet, .hangar-preview-wrap, .test-banner, .toast) {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: linear-gradient(140deg, rgba(34, 229, 255, 0.09), transparent 40%), var(--glass);
+  color: var(--text);
+  box-shadow: inset 0 0 22px rgba(34, 229, 255, 0.08);
+}
+html[data-theme] .panel { border-top: 2px solid var(--neon); }
+html[data-theme] .test-banner { color: var(--amber); border-color: rgba(255, 193, 77, 0.45); }
+html[data-theme] :is(.menu-readouts, .trophy, .airdrop-board strong, .big-score, .result-top) { color: var(--amber); }
+
+html[data-theme] :is(button, .icon-btn, select, input) {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(34, 229, 255, 0.14), rgba(34, 229, 255, 0.03)), #0a1028;
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 rgba(34, 229, 255, 0.55);
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+}
+html[data-theme] button:not(:disabled):hover { border-color: var(--neon); box-shadow: 0 0 16px rgba(34, 229, 255, 0.45); }
+html[data-theme] button:not(:disabled):active { transform: scale(0.96); }
+html[data-theme] :is(button.primary, .login-btn, .play-btn) {
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--cut);
+  background: linear-gradient(100deg, var(--neon), #7b6bff 55%, var(--hot));
+  color: #05060f;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+html[data-theme] .play-btn { min-height: 66px; letter-spacing: 0.2em; font-size: clamp(20px, 6vw, 28px); }
+
+/* Level select: sector panels with a grid of chips */
+html[data-theme] .level-grid { padding-left: 0; gap: 18px; }
+html[data-theme] .sortie-ladder::before, html[data-theme] .sortie-band::before { display: none; }
+html[data-theme] .sortie-band {
+  border: 1px solid color-mix(in srgb, var(--sector) 40%, transparent);
+  border-left: 3px solid var(--sector);
+  border-radius: 0;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--sector) 14%, transparent), transparent 55%), var(--glass);
+  padding: 12px 10px;
+}
+html[data-theme] .sortie-label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 0 0 12px;
+  color: var(--sector);
+}
+.sortie-label span { font-size: 9px; opacity: 0.8; }
+.sortie-label strong { font-size: 13px; color: #fff; }
+.sortie-label em { font-style: normal; font-size: 11px; }
+.sortie-label i {
+  grid-column: 1 / -1;
+  height: 4px;
+  background: linear-gradient(90deg, var(--sector) var(--done), rgba(255, 255, 255, 0.12) var(--done));
+}
+html[data-theme] .sortie-row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+html[data-theme] .level-grid button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  min-height: 72px;
+  padding: 6px 2px;
+  text-align: center;
+  border-radius: 0;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  border: 1px solid color-mix(in srgb, var(--sector) 45%, transparent);
+  background: #0a1028;
+  box-shadow: none;
+}
+html[data-theme] .level-grid .level-index { color: #fff; font-size: clamp(15px, 4.6vw, 22px); }
+.level-grid .level-state, .level-grid .level-reward { font-size: 10px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+html[data-theme] .level-grid .level-reward { color: var(--amber); }
+html[data-theme] .level-grid button.cleared { background: linear-gradient(180deg, color-mix(in srgb, var(--sector) 34%, #0a1028), #0a1028); }
+html[data-theme] .level-grid button.cleared .level-state { color: var(--ok); }
+html[data-theme] .level-grid button.ready .level-state { color: var(--neon); }
+html[data-theme] .level-grid button.locked { opacity: 0.4; }
+html[data-theme] .level-grid button.current {
+  border: 2px solid var(--neon);
+  animation: pulse 1.3s ease-in-out infinite;
+}
+@keyframes pulse { 50% { background: #15466a; } }
+@media (min-width: 700px) { html[data-theme] .sortie-row { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+
+/* In-game HUD */
+html[data-theme] :is(.pause-btn, .hud-score, .hud-gifts, .hud-drone, .hud-fire, .health-wrap, .wave-banner, .hud-boss) {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: rgba(7, 10, 26, 0.76);
+  color: var(--text);
+  box-shadow: 0 0 14px rgba(34, 229, 255, 0.18);
+  clip-path: none;
+}
+html[data-theme] .hud-score { border-top: 2px solid var(--neon); justify-self: center; width: min(100%, 300px); }
+html[data-theme] #hud-score { color: #fff; text-shadow: 0 0 14px var(--neon); }
+html[data-theme] .hud-gifts { color: var(--amber); border-color: rgba(255, 193, 77, 0.5); }
+html[data-theme] .hud-drone { color: var(--neon); }
+html[data-theme] .hud-fire { color: var(--amber); }
+html[data-theme] .wave-banner { color: var(--acid); border-color: rgba(200, 255, 61, 0.5); font-size: 13px; letter-spacing: 0.14em; }
+html[data-theme] .hud-boss { border-color: rgba(255, 43, 214, 0.65); color: #ffd0f4; }
+html[data-theme] .boss-bar i { background: linear-gradient(90deg, var(--hot), #ff5f4d); }
+html[data-theme] .health-wrap { color: var(--ok); }
+html[data-theme] .health-bar { height: 13px; border-radius: 0; border-color: rgba(77, 255, 166, 0.5); transform: skewX(-18deg); }
+html[data-theme] .health-bar i {
+  border-radius: 0;
+  background: repeating-linear-gradient(90deg, var(--ok) 0 12px, transparent 12px 15px), linear-gradient(90deg, #157a55, #2bb67c);
+}
+html[data-theme] .hud-fps { bottom: calc(64px + var(--safe-bottom)); }
+
+/* Round Post-Quantum button with a charge ring */
+html[data-theme] .quantum-btn {
+  --charge: 100%;
+  --ring: var(--neon);
+  position: absolute;
+  right: calc(14px + var(--safe-right));
+  bottom: calc(70px + var(--safe-bottom));
+  width: 82px;
+  height: 82px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(circle, #1b1650 0 52%, #0a0c24 61%, transparent 62%),
+    conic-gradient(var(--ring) var(--charge), rgba(255, 255, 255, 0.14) 0);
+  box-shadow: 0 0 22px var(--ring), inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+  touch-action: manipulation;
+}
+.quantum-btn svg { width: 26px; height: 26px; fill: var(--ring); filter: drop-shadow(0 0 5px var(--ring)); }
+html[data-theme] .quantum-btn span:nth-of-type(1) { font-size: 8px; letter-spacing: 0.1em; }
+html[data-theme] .quantum-btn span:nth-of-type(2) { font-size: 10px; font-weight: 800; color: var(--ring); }
+html[data-theme] .quantum-btn:not(:disabled):not(.active) { animation: ready 1.4s ease-in-out infinite; }
+html[data-theme] .quantum-btn.active { --ring: var(--amber); }
+html[data-theme] .quantum-btn:disabled:not(.active) { --ring: var(--hot); opacity: 0.85; box-shadow: none; }
+@keyframes ready { 50% { box-shadow: 0 0 36px var(--neon), inset 0 0 0 2px rgba(255, 255, 255, 0.5); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] :is(.quantum-btn, .level-grid button.current) { animation: none; }
+}
+
+/* Long labels and numbers stay inside their boxes */
+html[data-theme] .menu-tools .icon-btn { white-space: normal; line-height: 1.1; min-width: 0; }
+html[data-theme] .airdrop-board strong { font-size: clamp(11px, 3.3vw, 18px); overflow-wrap: normal; white-space: nowrap; }
+html[data-theme] .airdrop-board div { padding: 8px 6px; }
+html[data-theme] .menu-tools .icon-btn { padding-inline: 2px; font-size: clamp(10px, 2.9vw, 13px); letter-spacing: 0; }

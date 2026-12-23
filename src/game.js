@@ -916,6 +916,15 @@ export class Game {
     this.quantumTime = Math.max(0, this.quantumTime - dt);
     this.quantumCooldown = Math.max(0, this.quantumCooldown - dt);
     this.magnetBoost = Math.max(0, (this.magnetBoost || 0) - dt);
+    if (this.quantumCooldown > 0 || this.quantumWasBusy) {
+      this.ringClock = (this.ringClock || 0) - dt;
+      const finished = this.quantumCooldown <= 0;
+      if (this.ringClock <= 0 || finished) {
+        this.ringClock = 0.1;
+        this.hooks.onHud(this.hud());
+      }
+      this.quantumWasBusy = !finished;
+    }
     this.killSpeed = Math.max(1, this.killSpeed - dt * 0.06);
 
     this.dropDueGifts();
