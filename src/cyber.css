@@ -196,12 +196,22 @@ html[data-theme] .quantum-btn {
 .quantum-btn svg { width: 26px; height: 26px; fill: var(--ring); filter: drop-shadow(0 0 5px var(--ring)); }
 html[data-theme] .quantum-btn span:nth-of-type(1) { font-size: 8px; letter-spacing: 0.1em; }
 html[data-theme] .quantum-btn span:nth-of-type(2) { font-size: 10px; font-weight: 800; color: var(--ring); }
-html[data-theme] .quantum-btn:not(:disabled):not(.active) { animation: ready 1.4s ease-in-out infinite; }
 html[data-theme] .quantum-btn.active { --ring: var(--amber); }
 html[data-theme] .quantum-btn:disabled:not(.active) { --ring: var(--hot); opacity: 0.85; box-shadow: none; }
-@keyframes ready { 50% { box-shadow: 0 0 36px var(--neon), inset 0 0 0 2px rgba(255, 255, 255, 0.5); } }
+.quantum-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 36px var(--neon);
+  opacity: 0;
+  pointer-events: none;
+}
+html[data-theme] .quantum-btn:not(:disabled):not(.active)::after { animation: ready 1.4s ease-in-out infinite; }
+/* Only opacity animates, so the glow costs no repaint */
+@keyframes ready { 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme] :is(.quantum-btn, .level-grid button.current) { animation: none; }
+  html[data-theme] .quantum-btn::after, html[data-theme] .level-grid button.current { animation: none !important; }
 }
 
 /* Long labels and numbers stay inside their boxes */
@@ -209,3 +219,9 @@ html[data-theme] .menu-tools .icon-btn { white-space: normal; line-height: 1.1; 
 html[data-theme] .airdrop-board strong { font-size: clamp(11px, 3.3vw, 18px); overflow-wrap: normal; white-space: nowrap; }
 html[data-theme] .airdrop-board div { padding: 8px 6px; }
 html[data-theme] .menu-tools .icon-btn { padding-inline: 2px; font-size: clamp(10px, 2.9vw, 13px); letter-spacing: 0; }
+
+/* No live blur over the game: re-blurring a moving canvas every frame is slow on phones and tablets */
+html[data-theme] :is(.screen, .pause-btn, .hud-score, .hud-gifts, .hud-drone, .hud-fire, .health-wrap, .wave-banner, .hud-boss) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

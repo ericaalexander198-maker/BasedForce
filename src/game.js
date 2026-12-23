@@ -1415,8 +1415,7 @@ export class Game {
           ctx.save();
           ctx.translate(drone.x, drone.y);
           ctx.scale(this.fighterScale() * 0.42, this.fighterScale() * 0.42);
-          ctx.shadowColor = '#7af0ff';
-          ctx.shadowBlur = 10;
+          drawGlow(ctx, '#7af0ff', 0, 0, 16, 0.7);
           ctx.fillStyle = '#041820';
           ctx.beginPath();
           ctx.ellipse(0, 0, 10, 6.4, 0, 0, Math.PI * 2);
@@ -1425,7 +1424,6 @@ export class Game {
           ctx.beginPath();
           ctx.ellipse(0, 0, 8.2, 5.1, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.shadowBlur = 0;
           ctx.fillStyle = '#147a96';
           ctx.fillRect(-2, -1.6, 4, 3.2);
           ctx.fillStyle = '#3de0ff';
@@ -1502,11 +1500,15 @@ export class Game {
   loop(now) {
     const fpsLimit = Number(this.settings.fpsLimit) || 0;
     if (fpsLimit > 0) {
+      // Screen refresh times jitter by a millisecond or so. Schedule against a running target
+      // with some slack, or a 60 limit on a 60 Hz screen throws away every early frame.
       const frameInterval = 1000 / fpsLimit;
-      if (now - this.last < frameInterval) {
+      const due = this.nextFrame || 0;
+      if (now < due - 3) {
         requestAnimationFrame((t) => this.loop(t));
         return;
       }
+      this.nextFrame = Math.max(due, now - frameInterval) + frameInterval;
     }
     const raw = Math.max(0.001, (now - this.last) / 1000);
     const dt = Math.min(0.033, raw);
