@@ -31,9 +31,6 @@ const ENEMY_SHOTS = {
   hexwing: { kind: 'shard', color: '#ff4fd8', speed: 0.7 },
   howler: { kind: 'pulse', color: '#ff7a45', speed: 0.8 },
   carrier: { kind: 'orb', color: '#ff8a3a', speed: 0.78 },
-  tank: { kind: 'dart', color: '#ffad56', speed: 0.66 },
-  bunker: { kind: 'beam', color: '#ffcf71', speed: 0.6 },
-  gunboat: { kind: 'dart', color: '#ff8b66', speed: 0.72 },
   sentinel: { kind: 'beam', color: '#ff5d73', speed: 0.82 },
   razor: { kind: 'shard', color: '#ff4d6d', speed: 0.85 },
   wasp: { kind: 'pellet', color: '#ffd23a', speed: 0.95 },
@@ -185,6 +182,7 @@ export class Game {
     this.giftTotal = giftCount;
     this.giftsTaken = 0;
     this.levelTime = 0;
+    this.groundScroll = 0;
     this.score = 0;
     this.hint = 2.4;
     this.fireCd = 0;
@@ -516,12 +514,23 @@ export class Game {
     return bottom + 16;
   }
 
-  groundLaneY() {
-    return Math.min(this.h * 0.37, this.hudSafeTop() + Math.max(70, this.h * 0.16));
+  groundSpawnY() {
+    return Math.min(this.h * 0.46, this.hudSafeTop() + Math.max(90, this.h * 0.18));
   }
 
-  roadLaneY() {
-    return Math.min(this.h * 0.48, this.groundLaneY() + Math.max(64, this.h * 0.09));
+  groundRouteXAt(type, worldY) {
+    if (type === 'gunboat') {
+      return clamp(
+        this.w * 0.73 + Math.sin(worldY * 0.0028) * this.w * 0.09 + Math.sin(worldY * 0.0064) * this.w * 0.025,
+        40,
+        this.w - 40,
+      );
+    }
+    return clamp(
+      this.w * 0.3 + Math.sin(worldY * 0.0025 + 1.4) * this.w * 0.09 + Math.sin(worldY * 0.006) * this.w * 0.025,
+      40,
+      this.w - 40,
+    );
   }
 
   spawnEnemy(type, x, y, role = 'hold', holdY, raidIndex = -1) {
@@ -535,23 +544,25 @@ export class Game {
     const scale = boss ? this.bossScale() : ground ? 1.45 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
-    const groundY = type === 'gunboat' ? this.groundLaneY() : this.roadLaneY();
-    const placedY = ground ? groundY : Math.max(y, minY);
+    const placedY = ground ? this.groundSpawnY() : Math.max(y, minY);
+    const worldY = ground ? placedY - this.groundScroll : null;
+    const placedX = ground ? this.groundRouteXAt(type, worldY) : x;
     this.enemies.push({
       type,
-      x,
+      x: placedX,
       y: placedY,
+      worldY,
       r: art.r,
       hp,
       maxHp: hp,
-      fire: 0.55 + Math.random() * this.cfg.fireInterval,
+      fire: ground ? Infinity : 0.55 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
       holdY: ground ? placedY : Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
       flash: 0,
       scale,
       role,
       age: 0,
-      homeX: x,
+      homeX: placedX,
       raidIndex,
     });
   }
@@ -799,6 +810,7 @@ export class Game {
     if (!this.playing || this.paused || !this.player) return;
 
     this.levelTime += dt;
+    this.groundScroll += 70 * dt;
     this.hint = Math.max(0, this.hint - dt);
     this.rapidBoost = Math.max(0, (this.rapidBoost || 0) - dt);
     this.laneBoost = Math.max(0, (this.laneBoost || 0) - dt);
@@ -904,15 +916,20 @@ export class Game {
 
     this.waveClock = (this.waveClock || 0) + dt;
     this.enemies.forEach((enemy) => {
-      enemy.phase += dt * 1.6;
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
-      const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
       if (isGroundEnemyType(enemy.type)) {
-        if (enemy.type === 'tank') enemy.x += Math.sin(enemy.age * 0.7 + enemy.phase) * 14 * dt;
-        enemy.x = clamp(enemy.x, 28, this.w - 28);
-        enemy.y = enemy.holdY;
-      } else if (enemy.r > 30) {
+        enemy.y = enemy.worldY + this.groundScroll;
+        if (enemy.y > this.h + enemy.r) {
+          enemy.hp = 0;
+          enemy.escaped = true;
+        }
+        return;
+      }
+
+      enemy.phase += dt * 1.6;
+      const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
+      if (enemy.r > 30) {
         if (enemy.y < enemy.holdY) enemy.y += fall * dt;
         const half = 64 * (enemy.scale || 1);
         const sway = Math.max(0, Math.min(70, this.w * 0.12, this.w * 0.5 - half - 10));
@@ -1117,6 +1134,7 @@ export class Game {
     });
     this.enemies.forEach((enemy) => {
       if (!this.player || this.ended) return;
+      if (isGroundEnemyType(enemy.type)) return;
       if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < this.enemyHitR(enemy) + this.player.r) this.hitPlayer();
     });
     this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
@@ -1145,7 +1163,8 @@ export class Game {
     ctx.fillStyle = terrain;
     ctx.fillRect(0, 0, this.w, this.h);
 
-    const offset = ((this.levelTime || 0) * 12) % 116;
+    const scroll = this.groundScroll || 0;
+    const offset = scroll % 116;
     const columns = Math.ceil(this.w / 116) + 1;
     for (let row = -1; row < Math.ceil(this.h / 116) + 1; row += 1) {
       const y = row * 116 + offset - 116;
@@ -1164,51 +1183,47 @@ export class Game {
       }
     }
 
-    const riverY = this.groundLaneY();
-    const river = () => {
+    const route = (type) => {
       ctx.beginPath();
-      ctx.moveTo(-30, riverY + 8);
-      ctx.bezierCurveTo(this.w * 0.22, riverY + 24, this.w * 0.28, riverY - 19, this.w * 0.5, riverY - 4);
-      ctx.bezierCurveTo(this.w * 0.72, riverY + 10, this.w * 0.82, riverY - 23, this.w + 30, riverY - 6);
+      for (let y = -20; y <= this.h + 20; y += 12) {
+        const x = this.groundRouteXAt(type, y - scroll);
+        if (y === -20) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
     };
-    river();
+    route('gunboat');
     ctx.strokeStyle = dark ? '#726d4c' : '#b2a071';
     ctx.lineWidth = 76;
     ctx.stroke();
-    const water = ctx.createLinearGradient(0, riverY - 36, 0, riverY + 36);
+    const water = ctx.createLinearGradient(0, 0, this.w, 0);
     water.addColorStop(0, dark ? '#315e60' : '#4b9290');
     water.addColorStop(0.5, dark ? '#28616b' : '#5ca8a5');
     water.addColorStop(1, dark ? '#244b52' : '#467d7c');
-    river();
+    route('gunboat');
     ctx.strokeStyle = water;
     ctx.lineWidth = 62;
     ctx.stroke();
-    river();
+    route('gunboat');
     ctx.strokeStyle = dark ? 'rgba(172, 219, 190, 0.18)' : 'rgba(221, 248, 218, 0.34)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    const roadY = this.roadLaneY();
-    ctx.beginPath();
-    ctx.moveTo(-20, roadY + 5);
-    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w + 20, roadY - 4);
+    route('tank');
     ctx.strokeStyle = dark ? '#77725b' : '#b29b6d';
     ctx.lineWidth = 56;
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(-20, roadY + 5);
-    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w + 20, roadY - 4);
+    route('tank');
     ctx.strokeStyle = dark ? '#4b514a' : '#77796a';
     ctx.lineWidth = 44;
     ctx.stroke();
-    ctx.beginPath();
+    route('tank');
     ctx.setLineDash([12, 12]);
-    ctx.moveTo(0, roadY + 5);
-    ctx.bezierCurveTo(this.w * 0.3, roadY - 9, this.w * 0.62, roadY + 11, this.w, roadY - 4);
+    ctx.lineDashOffset = -scroll;
     ctx.strokeStyle = dark ? 'rgba(233, 213, 153, 0.7)' : 'rgba(249, 232, 183, 0.85)';
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
   }
 
   draw() {
