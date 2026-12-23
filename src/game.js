@@ -1,4 +1,7 @@
-import { BULLET_STYLES, drawBullet, drawEnemy, drawFighter, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
+import { BULLET_STYLES, drawBullet, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
+import { clearSprites, drawGlow, enemySprite, fighterSprite, setSpriteResolution } from './sprites.js';
+import { BIOMES, biomeIndex, buildGround, drawClouds, drawGround } from './scenery.js';
+import { Effects } from './fx.js';
 
 const SAM_COLORS = {
   wasp: '#ffe14a',
@@ -99,7 +102,7 @@ export class Game {
     this.paused = false;
     this.pointer = { active: false, x: 0, y: 0 };
     this.keys = new Set();
-    this.particles = [];
+    this.fx = new Effects();
     this.floaters = [];
     this.enemies = [];
     this.pBullets = [];
@@ -148,6 +151,9 @@ export class Game {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.w = w;
     this.h = h;
+    setSpriteResolution(dpr);
+    clearSprites();
+    this.ground = null;
     this.unit = Math.max(0.78, Math.min(1.2, Math.min(w / 390, h / 760)));
   }
 
@@ -198,9 +204,14 @@ export class Game {
     this.eMissiles = [];
     this.gifts = [];
     this.powerups = [];
-    this.particles = [];
+    this.fx.clear();
+    this.fx.quality = this.settings.graphics;
     this.floaters = [];
     this.shake = 0;
+    this.combo = 0;
+    this.comboTime = 0;
+    this.winTimer = 0;
+    this.blasts = [];
     this.shotStats = { total: 0, aimed: 0 };
     const skin = skinById(save.selectedSkin);
     this.skin = skin;
@@ -236,7 +247,7 @@ export class Game {
     this.bossChoices = bossesForLevel(this.level).map((boss) => boss.id);
     this.playing = true;
     this.hooks.onHud(this.hud());
-    this.hooks.onWave(`LEVEL ${this.level}`);
+    this.hooks.onWave(`LEVEL ${this.level} · ${BIOMES[biomeIndex(this.level)].name.toUpperCase()}`);
   }
 
   bossHud() {
@@ -441,6 +452,7 @@ export class Game {
         this.bossType = type;
         this.waveClock = 0;
         this.spawnEnemy(type, this.w * 0.5, -50);
+        this.hooks.onWave(`WARNING · ${boss.name.toUpperCase()}`);
         this.hooks.onHud(this.hud());
       }
       return;
@@ -568,11 +580,40 @@ export class Game {
   }
 
   burst(x, y, color, n) {
-    const cap = this.settings.graphics === 'low' ? 8 : this.settings.graphics === 'high' ? 18 : 12;
-    for (let i = 0; i < Math.min(n, cap); i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 40 + Math.random() * 120;
-      this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.35, color });
+    this.fx.quality = this.settings.graphics;
+    this.fx.sparks(x, y, color, Math.min(n, 12));
+  }
+
+  destroyFx(enemy) {
+    this.fx.quality = this.settings.graphics;
+    if (enemy.r <= 30) {
+      this.fx.explode(enemy.x, enemy.y, Math.max(0.8, enemy.r / 20));
+      return;
+    }
+    // Bosses go down in a chain of blasts.
+    const spread = 46 * (enemy.scale || 1.5);
+    for (let i = 0; i < 9; i += 1) {
+      this.blasts.push({
+        delay: i * 0.11,
+        x: enemy.x + (i ? (Math.random() - 0.5) * spread * 2 : 0),
+        y: enemy.y + (i ? (Math.random() - 0.5) * spread : 0),
+        size: i === 0 || i === 8 ? 2.6 : 1.3,
+      });
+    }
+  }
+
+  addCombo(enemy) {
+    this.combo += 1;
+    this.comboTime = 2.6;
+    const mult = 1 + Math.min(1, Math.floor(this.combo / 5) * 0.25);
+    this.score += Math.round((enemy.r > 30 ? 250 : 40) * mult);
+    if (this.combo % 5 === 0) {
+      this.floaters.push({
+        x: this.w * 0.5,
+        y: this.h * 0.55,
+        text: `${this.combo} COMBO · x${mult} POINTS`,
+        life: 1.1,
+      });
     }
   }
 
@@ -719,7 +760,8 @@ export class Game {
   }
 
   hitPlayer() {
-    if (this.invuln > 0 || this.ended) return;
+    if (this.invuln > 0 || this.ended || this.winTimer > 0) return;
+    this.combo = 0;
     if (this.shield > 0) {
       this.shield -= 1;
       this.invuln = 0.4;
@@ -798,18 +840,24 @@ export class Game {
   }
 
   update(dt) {
-    this.particles.forEach((p) => {
-      p.life -= dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-    });
-    this.particles = this.particles.filter((p) => p.life > 0);
+    if (!this.paused) {
+      this.fx.update(dt);
+      (this.blasts || []).forEach((b) => {
+        b.delay -= dt;
+        if (b.delay > 0) return;
+        this.fx.explode(b.x, b.y, b.size);
+        if (this.settings.shake) this.shake = Math.max(this.shake, 0.18);
+      });
+      this.blasts = (this.blasts || []).filter((b) => b.delay > 0);
+    }
     this.floaters.forEach((f) => { f.life -= dt; f.y -= 28 * dt; });
     this.floaters = this.floaters.filter((f) => f.life > 0);
 
     if (!this.playing || this.paused || !this.player) return;
 
     this.levelTime += dt;
+    this.comboTime -= dt;
+    if (this.comboTime <= 0) this.combo = 0;
     this.groundScroll += 70 * dt;
     this.hint = Math.max(0, this.hint - dt);
     this.rapidBoost = Math.max(0, (this.rapidBoost || 0) - dt);
@@ -844,7 +892,10 @@ export class Game {
       this.pointer.x = tx;
       this.pointer.y = ty;
     }
+    const beforeX = this.player.x;
     this.player.x += (tx - this.player.x) * Math.min(1, dt * speed);
+    const lean = clamp((this.player.x - beforeX) / Math.max(0.001, dt) / 320, -1, 1);
+    this.player.bank = (this.player.bank || 0) + (lean - (this.player.bank || 0)) * Math.min(1, dt * 10);
     this.player.y += (ty - this.player.y) * Math.min(1, dt * speed);
 
     const sam = this.droneLevel || 0;
@@ -1043,10 +1094,10 @@ export class Game {
     else this.dropDueGifts();
     this.enemies.filter((e) => e.hp <= 0 && !e.escaped).forEach((enemy) => {
       this.kills += 1;
-      this.score += enemy.r > 30 ? 250 : 40;
+      this.addCombo(enemy);
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
       this.hooks.onSfx('explode');
-      this.burst(enemy.x, enemy.y, '#ffb15a', enemy.r > 30 ? 18 : 12);
+      this.destroyFx(enemy);
       if (enemy.r > 30 && this.settings.shake) this.shake = 0.32;
       this.dropLoot(enemy);
     });
@@ -1144,7 +1195,17 @@ export class Game {
 
     if (!this.ended && !this.spawning && this.waveIndex > 0 && this.enemies.length === 0 && this.waveTimer <= 0) {
       if (this.bossSpawned) {
-        if (this.gifts.length === 0) this.finish(true);
+        // Hold the win briefly so the boss explosion can play out.
+        if (this.gifts.length === 0) {
+          if (!this.winTimer) {
+            this.winTimer = 1.4;
+            this.eBullets = [];
+            this.eMissiles = [];
+          } else {
+            this.winTimer -= dt;
+            if (this.winTimer <= 0) this.finish(true);
+          }
+        }
       } else {
         this.waveTimer = this.cfg.waveBreak;
       }
@@ -1153,35 +1214,15 @@ export class Game {
 
   drawBattlefield(ctx) {
     const dark = this.settings.theme === 'dark';
-    const top = dark ? '#46583b' : '#83945b';
-    const bottom = dark ? '#293d30' : '#667a49';
-    const fieldA = dark ? 'rgba(153, 167, 93, 0.11)' : 'rgba(223, 208, 129, 0.22)';
-    const fieldB = dark ? 'rgba(16, 40, 29, 0.16)' : 'rgba(36, 68, 39, 0.12)';
-    const terrain = ctx.createLinearGradient(0, 0, 0, this.h);
-    terrain.addColorStop(0, top);
-    terrain.addColorStop(1, bottom);
-    ctx.fillStyle = terrain;
-    ctx.fillRect(0, 0, this.w, this.h);
-
-    const scroll = this.groundScroll || 0;
-    const offset = scroll % 116;
-    const columns = Math.ceil(this.w / 116) + 1;
-    for (let row = -1; row < Math.ceil(this.h / 116) + 1; row += 1) {
-      const y = row * 116 + offset - 116;
-      for (let col = 0; col < columns; col += 1) {
-        const x = col * 116;
-        ctx.fillStyle = (row + col) % 2 === 0 ? fieldA : fieldB;
-        ctx.fillRect(x, y, 116, 116);
-        ctx.strokeStyle = dark ? 'rgba(196, 201, 133, 0.09)' : 'rgba(245, 235, 184, 0.19)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let furrow = 16; furrow < 116; furrow += 22) {
-          ctx.moveTo(x + furrow, y + 5);
-          ctx.lineTo(x + furrow, y + 111);
-        }
-        ctx.stroke();
-      }
+    const index = biomeIndex(this.level);
+    const biome = BIOMES[index];
+    const key = `${index}:${this.w}:${dark}`;
+    if (!this.ground || this.groundKey !== key) {
+      this.ground = buildGround(index, this.w, Math.min(this.canvas.width / this.w, 1.5), dark);
+      this.groundKey = key;
     }
+    const scroll = this.groundScroll || 0;
+    drawGround(ctx, this.ground, this.w, this.h, scroll);
 
     const route = (type) => {
       ctx.beginPath();
@@ -1192,15 +1233,11 @@ export class Game {
       }
     };
     route('gunboat');
-    ctx.strokeStyle = dark ? '#726d4c' : '#b2a071';
+    ctx.strokeStyle = biome.road;
     ctx.lineWidth = 76;
     ctx.stroke();
-    const water = ctx.createLinearGradient(0, 0, this.w, 0);
-    water.addColorStop(0, dark ? '#315e60' : '#4b9290');
-    water.addColorStop(0.5, dark ? '#28616b' : '#5ca8a5');
-    water.addColorStop(1, dark ? '#244b52' : '#467d7c');
     route('gunboat');
-    ctx.strokeStyle = water;
+    ctx.strokeStyle = biome.water;
     ctx.lineWidth = 62;
     ctx.stroke();
     route('gunboat');
@@ -1209,7 +1246,7 @@ export class Game {
     ctx.stroke();
 
     route('tank');
-    ctx.strokeStyle = dark ? '#77725b' : '#b29b6d';
+    ctx.strokeStyle = biome.road;
     ctx.lineWidth = 56;
     ctx.stroke();
     route('tank');
@@ -1233,9 +1270,20 @@ export class Game {
     ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
     const dark = this.settings.theme === 'dark';
     this.drawBattlefield(ctx);
-    this.gifts.forEach((gift) => drawGift(ctx, gift.x, gift.y));
-    this.powerups.forEach((p) => drawPowerup(ctx, p.kind, p.x, p.y));
-    this.enemies.forEach((enemy) => drawEnemy(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0));
+    if (this.settings.graphics !== 'low') drawClouds(ctx, biomeIndex(this.level), this.w, this.h, this.groundScroll || 0);
+    const pulse = 1 + Math.sin((this.levelTime || 0) * 6) * 0.12;
+    this.gifts.forEach((gift) => {
+      drawGlow(ctx, '#ffd36a', gift.x, gift.y, 28 * pulse, 0.8);
+      drawGift(ctx, gift.x, gift.y);
+    });
+    this.powerups.forEach((p) => {
+      drawGlow(ctx, '#7af0ff', p.x, p.y, 24 * pulse, 0.75);
+      drawPowerup(ctx, p.kind, p.x, p.y);
+    });
+    this.enemies.forEach((enemy) => {
+      if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
+      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0);
+    });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
@@ -1245,16 +1293,23 @@ export class Game {
         if (this.wingmen) {
           const wingmanGap = 56 * this.fighterScale();
           [-1, 1].forEach((side) => {
-            drawFighter(
+            fighterSprite(
               ctx,
               this.save.selectedSkin,
               clamp(this.player.x + side * wingmanGap, 18, this.w - 18),
               this.player.y + 8,
               this.fighterScale() * 0.56,
+              this.player.bank || 0,
+              10,
             );
           });
         }
-        drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, this.fighterScale(), false, false);
+        const size = this.fighterScale();
+        const flicker = 0.85 + Math.random() * 0.3;
+        ctx.globalCompositeOperation = 'lighter';
+        drawGlow(ctx, '#3db8ff', this.player.x, this.player.y + 22 * size, 15 * size * flicker, 0.9);
+        ctx.globalCompositeOperation = 'source-over';
+        fighterSprite(ctx, this.save.selectedSkin, this.player.x, this.player.y, size, this.player.bank || 0);
         (this.drones || []).forEach((drone) => {
           ctx.save();
           ctx.translate(drone.x, drone.y);
@@ -1316,12 +1371,7 @@ export class Game {
       ctx.arc(this.player.x, this.player.y, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    this.particles.forEach((p) => {
-      ctx.globalAlpha = Math.max(0, p.life * 2);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x, p.y, 3, 3);
-    });
-    ctx.globalAlpha = 1;
+    this.fx.draw(ctx);
     this.eBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || '#ff7a45', true, b.aimed, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'orb'));
     this.eMissiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     const floaterSize = Math.max(13, Math.min(18, this.w * 0.042));
