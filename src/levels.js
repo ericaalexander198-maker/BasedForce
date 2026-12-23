@@ -17,13 +17,13 @@ export function levelConfig(level) {
   return {
     level: L,
     waves: 4 + Math.floor(t * 7),
-    enemiesPerWave: 4 + Math.floor(t * 13),
     enemyHpMul: 1 + climb * 2.95,
     enemySpeedMul: 1 + climb * 0.58,
     fireInterval: Math.max(0.38, 1.78 - climb * 1.32),
     bulletSpeed: 184 + climb * 250,
     giftBudget: giftBudgetForLevel(L),
-    spawnGap: Math.max(0.16, 0.52 - climb * 0.30),
+    spawnGap: Math.max(0.5, 0.78 - climb * 0.28),
+    waveBreak: 1.35,
     aimedShare: 0.2 + climb * 0.08,
     bossHpMul: 2.38 * (1 + climb * 0.68),
   };

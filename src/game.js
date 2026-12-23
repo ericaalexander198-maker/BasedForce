@@ -440,9 +440,9 @@ export class Game {
     this.waveClock = 0;
     this.hooks.onWave(pattern.banner);
     const pool = enemyPoolForLevel(this.level);
-    const count = this.cfg.enemiesPerWave + (this.waveIndex % 3);
+    const count = 1 + (this.waveIndex % 2);
     this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
-      type: pool[i % pool.length],
+      type: pool[(this.waveIndex - 1 + i) % pool.length],
       x: slot.x,
       y: slot.y,
       holdY: slot.y,
@@ -1079,7 +1079,7 @@ export class Game {
       if (this.bossSpawned) {
         if (this.gifts.length === 0) this.finish(true);
       } else {
-        this.waveTimer = 0.9;
+        this.waveTimer = this.cfg.waveBreak;
       }
     }
   }
