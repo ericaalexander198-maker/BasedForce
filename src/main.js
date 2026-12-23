@@ -385,6 +385,14 @@ function adoptServer(player) {
   refreshStats();
 }
 
+// The server pays rewards, so it needs the same X handle and wallet the screen shows.
+async function sendProfile() {
+  if (!save.sessionToken || !rewardEligible()) return;
+  await saveProfile(save.sessionToken, {
+    xHandle: cleanXHandle(save.xHandle), wallet: cleanWalletAddress(save.wallet), walletChainId: save.walletChainId,
+  });
+}
+
 // Purchases made since the last sync are reported as spending.
 async function sendSpending() {
   if (!save.sessionToken || !cleanUsername(save.username)) return;
@@ -578,6 +586,7 @@ async function claimFromServer(id) {
   }
   try {
     await queued(async () => {
+      await sendProfile();
       await sendSpending();
       const result = await claimReward(save.sessionToken, id);
       adoptServer(result.player);
@@ -857,6 +866,7 @@ function startLevel(level) {
   lastLevel = level;
   currentRun = save.sessionToken
     ? queued(async () => {
+      await sendProfile();
       await sendSpending();
       return (await startRunOnServer(save.sessionToken, level)).runId;
     }).catch((err) => ({ error: readableError(err && err.message, 'the server was not reached.') }))
@@ -1030,6 +1040,7 @@ function bind() {
     $('profile-error').textContent = '';
     try {
       await connectBaseWallet();
+      await queued(sendProfile);
     } catch (err) {
       $('profile-error').textContent = readableError(err && err.message, 'Could not connect the wallet.');
     }
@@ -1239,7 +1250,7 @@ game = new Game($('view'), {
       $('result-tokens').textContent = formatTokens(save.testBalance);
       $('result-earned').textContent = result.rejected
         ? `Not counted: ${result.rejected}.`
-        : `Simulated $BLUST earned: ${formatTokens(result.reward)}`;
+        : `Simulated $BLUST earned: ${formatTokens(result.reward)}${result.note ? ` (${result.note})` : ''}`;
     }).catch((err) => {
       const line = $('result-earned');
       if (line) line.textContent = `No $BLUST for this run: ${readableError(err && err.message, 'not saved.')}`;
