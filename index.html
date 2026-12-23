@@ -90,7 +90,7 @@
               <strong id="airdrop-earned">0.00</strong>
             </div>
           </div>
-          <p class="muted" id="level-board-note">Starting a level is free. Gift crates drop during the fight while enemies are still on the arena. Uncollected crates are not granted. Levels pay up to 1,250.00 $BLUST per player each week. The 300,000,000 community pool is released over 40 weeks. $BLUST is in-game accounting only.</p>
+          <p class="muted" id="level-board-note">Starting a level is free. Destroying enemies earns $BLUST, and most of it comes from the final boss. Levels pay up to 1,250.00 $BLUST per player each week. The 300,000,000 community pool is released over 40 weeks. $BLUST is in-game accounting only.</p>
           <div id="level-grid" class="level-grid sortie-ladder"></div>
         </div>
       </section>
@@ -245,6 +245,7 @@
               <option value="">Select a country</option>
             </select>
           </label>
+          <label class="opt hidden" id="admin-password-field">Admin password <input id="admin-password" type="password" maxlength="128" autocomplete="current-password" /></label>
           <p id="username-error" class="muted"></p>
           <div class="row">
             <button id="btn-username-save" class="primary">Save username</button>
@@ -260,6 +261,17 @@
               <h2>Player profile</h2>
             </div>
             <button id="btn-profile-back" class="ghost">Back</button>
+          </div>
+          <div class="pf-card">
+            <p class="pf-name" id="pf-name">Pilot</p>
+            <div class="pf-hero"><span>$BLUST balance</span><strong id="pf-balance">0</strong></div>
+            <div class="pf-grid">
+              <div><span>Total earned</span><strong id="pf-earned">0</strong></div>
+              <div><span>Points</span><strong id="pf-points">0</strong></div>
+              <div><span>Levels cleared</span><strong id="pf-levels">0 / 100</strong></div>
+              <div><span>X handle</span><strong id="pf-x">Not added</strong></div>
+              <div class="pf-wide"><span>Base wallet</span><strong id="pf-wallet">Not connected</strong></div>
+            </div>
           </div>
           <p class="muted">Add your X handle and connect a Base wallet to qualify for simulated in-game $BLUST rewards. X handles are format-checked, not verified through X. Everyone can play. No on-chain token or payouts are active.</p>
           <label class="opt profile-field">X handle

@@ -33,6 +33,9 @@ import {
   fetchLeaderboard,
   fetchMe,
   patchAdminPlayer,
+  startRunOnServer,
+  finishRunOnServer,
+  claimReward,
   saveProfile,
   saveProgress,
   saveUsername,
@@ -73,7 +76,7 @@ let walletConnected = false;
 function persist() { writeSave(save); }
 
 function playSave() {
-  return applyAdminUnlocks(save);
+  return adminSession ? applyAdminUnlocks(save) : save;
 }
 
 function visiblePanel() {
@@ -165,7 +168,20 @@ function shortWallet(wallet) {
   return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '';
 }
 
+function updateProfileStats() {
+  const number = (value) => Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  $('pf-name').textContent = save.username || 'Pilot';
+  $('pf-balance').textContent = number(save.testBalance);
+  $('pf-earned').textContent = number(save.airdropEarned);
+  $('pf-points').textContent = number(save.points);
+  $('pf-levels').textContent = `${save.highestCleared} / 100`;
+  $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
+  const wallet = cleanWalletAddress(save.wallet);
+  $('pf-wallet').textContent = wallet ? shortWallet(wallet) : 'Not connected';
+}
+
 function updateProfileStatus() {
+  updateProfileStats();
   const wallet = cleanWalletAddress(save.wallet);
   const onBase = Number(save.walletChainId) === BASE_CHAIN_ID;
   $('profile-wallet-status').textContent = !wallet
@@ -214,7 +230,7 @@ function refreshStats() {
     $('btn-username').textContent = 'Set username';
   }
   updateProfileStatus();
-  const adminOpen = isAdminUsername(save.username);
+  const adminOpen = adminSession;
   $('btn-admin').classList.toggle('hidden', !adminOpen);
   $('btn-admin').hidden = !adminOpen;
   drawMenuShip();
@@ -343,19 +359,43 @@ function requirePlay() {
   return true;
 }
 
-async function syncProgress(addPoints = 0) {
+// Server calls run one at a time so a spend and a reward never overwrite each other.
+let serverQueue = Promise.resolve();
+function queued(task) {
+  const next = serverQueue.then(task, task);
+  serverQueue = next.catch(() => {});
+  return next;
+}
+
+// The server's numbers are the real ones.
+function adoptServer(player) {
+  if (!player) return;
+  // Purchases not yet reported stay deducted.
+  const pending = save.serverBalance == null ? 0 : Math.max(0, save.serverBalance - save.testBalance);
+  const balance = Number(player.blustBalance) || 0;
+  save.testBalance = Number(Math.max(0, balance - pending).toFixed(2));
+  save.serverBalance = balance;
+  save.points = Number(player.points) || 0;
+  save.airdropEarned = Number(player.airdropEarned) || 0;
+  save.highestCleared = Math.max(save.highestCleared, Number(player.highestCleared) || 0);
+  if (player.week) save.week = player.week;
+  persist();
+  refreshStats();
+}
+
+// Purchases made since the last sync are reported as spending.
+async function sendSpending() {
   if (!save.sessionToken || !cleanUsername(save.username)) return;
-  try {
-    const result = await saveProgress(save.sessionToken, {
-      addPoints,
-      blustBalance: save.testBalance,
-      highestCleared: save.highestCleared,
-    });
-    save.points = result.player.points;
-    persist();
-  } catch (err) {
-    toast(readableError(err && err.message, 'Shared score was not saved.'));
-  }
+  const spend = save.serverBalance == null ? 0 : Math.max(0, Number((save.serverBalance - save.testBalance).toFixed(2)));
+  const result = await saveProgress(save.sessionToken, { spend });
+  if (spend) save.serverBalance = Number((save.serverBalance - spend).toFixed(2));
+  adoptServer(result.player);
+}
+
+function syncProgress() {
+  return queued(sendSpending).catch((err) => {
+    toast(readableError(err && err.message, 'Progress was not saved.'));
+  });
 }
 
 async function openLeaderboard() {
@@ -390,7 +430,7 @@ async function openLeaderboard() {
 }
 
 async function openAdmin() {
-  if (!isAdminUsername(save.username)) {
+  if (!adminSession) {
     toast('Admin access denied.');
     show('menu');
     return;
@@ -419,9 +459,11 @@ async function openAdmin() {
         <label>Username <input name="username" value="${player.username || ''}" /></label>
         <label>Points <input name="points" type="number" min="0" value="${player.points || 0}" /></label>
         <label>$BLUST <input name="blustBalance" type="number" step="0.01" value="${Number(player.blustBalance || 0).toFixed(2)}" /></label>
+        <label>Give extra $BLUST <input name="giveBlust" type="number" step="0.01" value="0" /></label>
         <label>Level progress <input name="highestCleared" type="number" min="0" max="100" value="${player.highestCleared || 0}" /></label>
         <label>Last login <input name="lastLogin" value="${player.lastLogin || ''}" /></label>
         <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
+        ${player.flags ? `<p class="muted">Flagged ${player.flags} times: ${player.lastFlag}</p>` : ''}
         <button class="primary" type="submit">Save player</button>
       `;
       card.addEventListener('submit', async (event) => {
@@ -431,7 +473,9 @@ async function openAdmin() {
           await patchAdminPlayer(save.sessionToken, player.username, {
             username: String(form.get('username') || ''),
             points: Number(form.get('points')),
-            blustBalance: Number(form.get('blustBalance')),
+            // Only send the balance if it was edited, so a save never undoes recent earnings.
+            blustBalance: Number(form.get('blustBalance')) === Number(Number(player.blustBalance || 0).toFixed(2)) ? undefined : Number(form.get('blustBalance')),
+            giveBlust: Number(form.get('giveBlust')) || undefined,
             highestCleared: Number(form.get('highestCleared')),
             lastLogin: String(form.get('lastLogin') || ''),
           });
@@ -481,7 +525,7 @@ function renderLevels() {
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-cap').textContent = WEEKLY_LEVEL_CAP.toFixed(2);
   $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
-  $('level-board-note').textContent = `Play is free. Levels pay up to ${WEEKLY_LEVEL_CAP} $BLUST a week. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Gift crates count only when collected.`;
+  $('level-board-note').textContent = `Play is free. Levels pay up to ${WEEKLY_LEVEL_CAP} $BLUST a week. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Kills and the final boss earn it.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
   const next = Math.min(100, save.highestCleared + 1);
   let current = null;
@@ -499,7 +543,7 @@ function renderLevels() {
     row.className = 'sortie-row';
     for (let i = from; i <= to; i += 1) {
       const btn = document.createElement('button');
-      const unlocked = isAdminUsername(save.username) || i === 1 || i <= save.highestCleared + 1;
+      const unlocked = adminSession || i === 1 || i <= save.highestCleared + 1;
       const cfg = levelConfig(i);
       const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
       const mark = state === 'Cleared' ? '✓ clear' : state === 'Ready' ? '▶ play' : '🔒';
@@ -525,6 +569,26 @@ function renderLevels() {
   if (current && next > 10) requestAnimationFrame(() => current.scrollIntoView({ block: 'center' }));
 }
 
+async function claimFromServer(id) {
+  if (!save.sessionToken) {
+    toast('Rewards need the online server. Save your username again.');
+    return false;
+  }
+  try {
+    await queued(async () => {
+      await sendSpending();
+      const result = await claimReward(save.sessionToken, id);
+      adoptServer(result.player);
+      toast(`+${result.reward} simulated $BLUST`);
+    });
+    sfx.checkin();
+    return true;
+  } catch (err) {
+    toast(readableError(err && err.message, 'Reward was not added.'));
+    return false;
+  }
+}
+
 function renderTasks() {
   const list = $('task-list');
   list.innerHTML = '';
@@ -540,17 +604,10 @@ function renderTasks() {
     const button = document.createElement('button');
     button.textContent = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
     button.disabled = claimed || !ready;
-    button.addEventListener('click', () => {
-      const now = weekState(save);
-      if (now.claimed.includes(task.id) || now[task.stat] < task.goal || !rewardEligible() || campaignOver()) return;
-      now.claimed.push(task.id);
-      save.testBalance = Number((save.testBalance + task.reward).toFixed(2));
-      persist();
-      syncProgress(0);
-      sfx.checkin();
-      refreshStats();
-      renderTasks();
-      toast(`+${task.reward} simulated $BLUST`);
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      if (await claimFromServer(task.id)) renderTasks();
+      else button.disabled = false;
     });
     card.appendChild(button);
     list.appendChild(card);
@@ -626,6 +683,7 @@ function renderHangar() {
       btn.addEventListener('click', () => {
         if (!canBuy(skin.cost, skin.unlockLevel)) return;
         save.testBalance = Number((save.testBalance - skin.cost).toFixed(2));
+        queueMicrotask(syncProgress);
         save.unlockedSkins.push(skin.id);
         save.selectedSkin = skin.id;
         persist();
@@ -669,6 +727,7 @@ function renderHangar() {
       buy.addEventListener('click', () => {
         if (!canBuy(cost, gate)) return;
         save.testBalance = Number((save.testBalance - cost).toFixed(2));
+        queueMicrotask(syncProgress);
         save.fireModes[mode.id] = level + 1;
         save.equippedFire = mode.id;
         persist();
@@ -711,6 +770,7 @@ function renderHangar() {
     btn.addEventListener('click', () => {
       if ((save.abilities[ab.id] || 0) >= ab.max || !canBuy(cost, gate)) return;
       save.testBalance = Number((save.testBalance - cost).toFixed(2));
+      queueMicrotask(syncProgress);
       save.abilities[ab.id] = level + 1;
       persist();
       sfx.ui();
@@ -734,6 +794,7 @@ function renderHangar() {
   wingmanButton.addEventListener('click', () => {
     if (save.wingmen || save.testBalance < WINGMEN_COST) return;
     save.testBalance = Number((save.testBalance - WINGMEN_COST).toFixed(2));
+    queueMicrotask(syncProgress);
     save.wingmen = true;
     persist();
     sfx.ui();
@@ -746,12 +807,12 @@ function renderHangar() {
 }
 
 function askStart(level) {
-  if (!isAdminUsername(save.username) && level !== 1 && level > save.highestCleared + 1) return;
+  if (!adminSession && level !== 1 && level > save.highestCleared + 1) return;
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
   $('confirm-body').textContent = rewardEligible()
-    ? `Starting this level is free. Collected gift crates can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`
+    ? `Starting this level is free. Kills and the final boss can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`
     : 'Starting this level is free. You can play without reward eligibility. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST. No on-chain token or payouts are active.';
   const gate = needsLevelCheckIn(save, level);
   if (gate) $('confirm-body').textContent = `Level ${level} needs a check-in on Base: a 0 ETH transaction from your wallet. You pay only the network gas fee. Replaying cleared levels needs none.`;
@@ -788,8 +849,16 @@ async function checkInThenStart(level) {
   }
 }
 
+let currentRun = Promise.resolve('');
+
 function startLevel(level) {
   lastLevel = level;
+  currentRun = save.sessionToken
+    ? queued(async () => {
+      await sendSpending();
+      return (await startRunOnServer(save.sessionToken, level)).runId;
+    }).catch((err) => ({ error: readableError(err && err.message, 'the server was not reached.') }))
+    : Promise.resolve('');
   show('play');
   $('btn-pause').textContent = '❚❚';
   $('btn-pause-exit').classList.add('hidden');
@@ -834,8 +903,8 @@ async function restoreSession() {
       ? Number(me.player.walletChainId)
       : null;
     walletConnected = false;
-    save.points = Number(me.player.points) || save.points;
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
+    adoptServer(me.player);
     sanitizeLoadout(save);
     persist();
     refreshStats();
@@ -850,7 +919,7 @@ async function restoreSession() {
   }
 }
 
-async function chooseUsername(raw, rawCountry) {
+async function chooseUsername(raw, rawCountry, password) {
   const username = cleanUsername(raw);
   if (!username) {
     throw new Error(USERNAME_RULE);
@@ -860,14 +929,19 @@ async function chooseUsername(raw, rawCountry) {
     throw new Error(COUNTRY_REQUIRED);
   }
   try {
-    const result = await saveUsername(username, country, save.sessionToken);
+    const result = await saveUsername(username, country, save.sessionToken, password);
     save.username = result.player.username;
     save.country = cleanCountry(result.player.country) || country;
-    if (result.token) save.sessionToken = result.token;
+    if (result.token) {
+      if (result.token !== save.sessionToken) save.serverBalance = null;
+      save.sessionToken = result.token;
+    }
     if (Number.isFinite(Number(result.player.points))) save.points = Number(result.player.points);
     adminSession = Boolean(result.admin) && isAdminUsername(save.username);
+    adoptServer(result.player);
   } catch (err) {
-    if (err && (err.status === 409 || err.status === 400)) throw err;
+    // The admin name never falls back to an offline profile.
+    if (isAdminUsername(username) || (err && [400, 401, 409, 429].includes(err.status))) throw err;
     save.username = username;
     save.country = country;
     save.sessionToken = '';
@@ -883,24 +957,18 @@ async function chooseUsername(raw, rawCountry) {
 
 function bind() {
   document.body.addEventListener('pointerdown', unlockAudio, { once: false });
-  $('btn-checkin').addEventListener('click', () => {
+  $('btn-checkin').addEventListener('click', async () => {
     unlockAudio();
     if (!rewardEligible()) {
       show('profile');
       return;
     }
-    const today = todayKey();
-    if (save.lastCheckIn === today || campaignOver()) return;
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    save.checkInStreak = save.lastCheckIn === todayKey(yesterday) ? save.checkInStreak + 1 : 1;
-    save.lastCheckIn = today;
-    save.testBalance = Number((save.testBalance + CHECK_IN_REWARD).toFixed(2));
-    persist();
-    sfx.checkin();
-    refreshStats();
-    toast(`Checked in. +${CHECK_IN_REWARD.toFixed(2)} $BLUST added to the local balance.`);
-    syncProgress(0);
+    if (save.lastCheckIn === todayKey() || campaignOver()) return;
+    if (await claimFromServer('checkin')) {
+      save.lastCheckIn = todayKey();
+      persist();
+      refreshStats();
+    }
   });
   $('btn-play').addEventListener('click', () => {
     sfx.ui();
@@ -935,10 +1003,16 @@ function bind() {
   $('btn-username-save').addEventListener('click', async () => {
     $('username-error').textContent = '';
     try {
-      await chooseUsername($('username-input').value, $('username-country').value);
+      await chooseUsername($('username-input').value, $('username-country').value, $('admin-password').value);
+      $('admin-password').value = '';
+      $('admin-password-field').classList.add('hidden');
       show('menu');
       toast(`Username saved: ${save.username}`);
     } catch (err) {
+      if (err && err.data && err.data.needPassword) {
+        $('admin-password-field').classList.remove('hidden');
+        $('admin-password').focus();
+      }
       $('username-error').textContent = readableError(err && err.message, 'Could not save username.');
     }
   });
@@ -1094,7 +1168,7 @@ game = new Game($('view'), {
   onHud(state) {
     $('hud-score').textContent = String(state.score || 0);
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
-    $('hud-gift-count').textContent = `${state.giftsTaken || 0}/${state.giftTotal || 0}`;
+    $('hud-gift-count').textContent = `${Math.round(state.tokens || 0)}`;
     const ratio = state.maxHp ? Math.max(0, state.hp) / state.maxHp : 0;
     $('hud-hp-fill').style.width = `${Math.round(ratio * 100)}%`;
     $('hud-hp-fill').style.height = '100%';
@@ -1137,43 +1211,43 @@ game = new Game($('view'), {
     if (typeof sfx[name] === 'function') sfx[name](detail);
   },
   onEnd(report) {
-    const collected = Number(report.gifts.toFixed(2));
     const eligible = rewardEligible();
-    const week = weekState(save);
-    const remaining = campaignOver() ? 0 : Math.max(0, WEEKLY_LEVEL_CAP - week.levels);
-    const tokens = eligible ? Number(Math.min(collected, remaining).toFixed(2)) : 0;
-    week.levels = Number((week.levels + tokens).toFixed(2));
-    if (eligible) {
-      week.wins += report.won ? 1 : 0;
-      week.kills += report.kills || 0;
-      week.crates += report.giftsTaken || 0;
-    }
-    save.airdropEarned = Number(((save.airdropEarned || 0) + tokens).toFixed(2));
-    save.testBalance = Number((save.testBalance + tokens).toFixed(2));
+    const score = Math.max(0, Math.floor(Number(report.score) || 0));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
-    save.points = Math.max(0, Math.floor(Number(save.points) || 0)) + Math.max(0, Math.floor(Number(report.score) || 0));
     persist();
-    syncProgress(Math.max(0, Math.floor(Number(report.score) || 0)));
     refreshStats();
     $('result-title').textContent = report.won ? 'Victory' : 'Game over';
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
-    $('result-score').textContent = String(report.score || 0);
+    $('result-score').textContent = String(score);
     $('result-tokens').textContent = formatTokens(save.testBalance);
     $('result-best').textContent = `Level ${report.level}`;
-    $('result-body').textContent = `${report.won
-      ? `Level ${report.level} cleared.`
-      : `Level ${report.level} failed.`} ${eligible
-      ? 'Collected crates add simulated in-game $BLUST; no on-chain token or payouts are active.'
+    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} ${eligible
+      ? 'Kills and the final boss earn simulated in-game $BLUST; no on-chain token or payouts are active.'
       : 'You can keep playing. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST.'}`;
+    const run = currentRun;
+    currentRun = Promise.resolve('');
+    queued(async () => {
+      const runId = await run;
+      if (!runId || runId.error) throw new Error(runId ? runId.error : 'the server was not reached.');
+      const result = await finishRunOnServer(save.sessionToken, {
+        runId, won: report.won, kills: report.kills, score, automated: navigator.webdriver === true,
+      });
+      adoptServer(result.player);
+      $('result-tokens').textContent = formatTokens(save.testBalance);
+      $('result-earned').textContent = result.rejected
+        ? `Not counted: ${result.rejected}.`
+        : `Simulated $BLUST earned: ${formatTokens(result.reward)}`;
+    }).catch((err) => {
+      const line = $('result-earned');
+      if (line) line.textContent = `No $BLUST for this run: ${readableError(err && err.message, 'not saved.')}`;
+    });
     const shots = report.shotStats || { total: 0, aimed: 0 };
     const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
     const bossLine = report.bossSeen && report.bossName ? `<li>Boss: ${report.bossName}</li>` : '';
     $('result-list').innerHTML = `
       <li>Kills: ${report.kills}</li>
       ${bossLine}
-      <li>Gift crates: ${report.giftsTaken || 0} / ${report.giftTotal || 0}</li>
-      <li>Simulated $BLUST earned: ${formatTokens(tokens)}</li>
-      <li>This week from levels: ${week.levels.toFixed(2)} / ${WEEKLY_LEVEL_CAP.toFixed(2)}</li>
+      <li id="result-earned">Checking $BLUST…</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
       <li>Points: ${save.points}</li>
     `;
@@ -1196,7 +1270,8 @@ setInterval(() => {
     drawHangarPreview();
   }
 }, 50);
-window.__basedforce = {
+// Development only: these helpers can skip to bosses, so they never exist on the live site.
+if (['localhost', '127.0.0.1'].includes(location.hostname)) window.__basedforce = {
   save,
   game,
   music,

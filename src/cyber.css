@@ -225,3 +225,16 @@ html[data-theme] :is(.screen, .pause-btn, .hud-score, .hud-gifts, .hud-drone, .h
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* Pilot card */
+.profile-panel { max-height: calc(100dvh - 24px); overflow-y: auto; }
+.pf-card { border: 1px solid var(--neon); padding: 12px; margin-bottom: 12px; text-align: left;
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.12), rgba(255, 45, 170, 0.12));
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+.pf-name { margin: 0 0 8px; font: 700 18px/1 Orbitron, sans-serif; text-transform: uppercase; color: #fff; text-shadow: 0 0 10px var(--neon); }
+.pf-card span { display: block; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #8fd8ff; }
+.pf-card strong { display: block; color: #fff; font-family: Orbitron, sans-serif; overflow-wrap: anywhere; }
+.pf-hero strong { font-size: 30px; color: #ffe66b; text-shadow: 0 0 14px rgba(255, 45, 170, 0.8); }
+.pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.pf-grid > div { background: rgba(2, 8, 24, 0.7); border-left: 2px solid #ff2daa; padding: 6px 8px; }
+.pf-wide { grid-column: 1 / -1; }

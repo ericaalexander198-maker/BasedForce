@@ -6,7 +6,7 @@ Released over 40 weeks, 7,500,000 per week. Start date is `CAMPAIGN_START` in `s
 
 | Part | 40-week pool | Per week | Max per player per week | In the game now |
 |---|---|---|---|---|
-| Play levels (gift crates) | 150,000,000 | 3,750,000 | 1,250 | Yes |
+| Play levels (30% kills, 70% final boss) | 150,000,000 | 3,750,000 | 1,250 | Yes |
 | Weekly tasks and daily check-in | 75,000,000 | 1,875,000 | 625 | Yes |
 | Referrals | 45,000,000 | 1,125,000 | 375 | No, needs server work |
 | Weekly leaderboard (top 500) | 30,000,000 | 750,000 | by rank | Plan text only |
@@ -25,7 +25,7 @@ Everything can be bought from the start, by price only. The whole shop costs abo
 These slow selling. They cannot prevent it.
 
 ## Required before a real token
-- The server currently accepts whatever balance the browser sends, so anyone can give themselves tokens. Earnings, purchases and task claims must be calculated and checked on the server.
+- Done: the server calculates rewards and claims, and the browser can only report spending. Still open: kills and wins are reported by the browser, within time and count limits, so a modified client or a good bot can still earn up to the weekly cap. Signed wallet login and a CAPTCHA would raise the bar.
 - Enforce weekly pool totals, the player count and the week number on the server. Today only per-player limits exist, and they use the browser and its clock.
 - Reset all test balances.
 - Get legal advice on the airdrop.
