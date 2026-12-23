@@ -139,7 +139,7 @@ function drawMenuShip() {
   const canvas = $('menu-ship');
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, 88, 88);
-  drawFighter(ctx, save.selectedSkin, 44, 48, 1.25);
+  drawFighter(ctx, save.selectedSkin, 44, 48, 0.875);
 }
 
 function populateCountrySelect() {
@@ -532,7 +532,7 @@ function drawHangarPreview() {
     ctx.ellipse((i * 47) % w, 18 + (i % 3) * 22, 16, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 2.32);
+  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 1.624);
 }
 
 function canBuy(cost, gate) {
@@ -707,7 +707,16 @@ function startLevel(level) {
   show('play');
   $('btn-pause').textContent = '❚❚';
   $('btn-pause-exit').classList.add('hidden');
+  $('pause-menu').classList.add('hidden');
   game.startLevel(level, JSON.parse(JSON.stringify(playSave())));
+}
+
+function refreshPauseMenu() {
+  $('pause-fps-limit').value = String(save.settings.fpsLimit ?? 60);
+  $('pause-graphics').value = save.settings.graphics;
+  $('btn-pause-music').textContent = `Music: ${save.music ? 'On' : 'Off'}`;
+  $('btn-pause-sound').textContent = `Sound: ${save.sound ? 'On' : 'Off'}`;
+  $('btn-pause-fps').textContent = `Show FPS: ${save.settings.showFps ? 'On' : 'Off'}`;
 }
 
 function toggleSound() {
@@ -924,7 +933,37 @@ function bind() {
   $('btn-pause').addEventListener('click', () => {
     const paused = game.togglePause();
     $('btn-pause').textContent = paused ? '▶' : '❚❚';
-    $('btn-pause-exit').classList.toggle('hidden', !paused);
+    $('btn-pause-exit').classList.add('hidden');
+    $('pause-menu').classList.toggle('hidden', !paused);
+    if (paused) refreshPauseMenu();
+  });
+  $('btn-pause-resume').addEventListener('click', () => {
+    if (!game.paused) return;
+    game.togglePause();
+    $('btn-pause').textContent = '❚❚';
+    $('pause-menu').classList.add('hidden');
+  });
+  $('btn-pause-menu-exit').addEventListener('click', () => goMenu());
+  $('pause-fps-limit').addEventListener('change', (e) => {
+    save.settings.fpsLimit = Number(e.target.value);
+    applySettings();
+  });
+  $('pause-graphics').addEventListener('change', (e) => {
+    save.settings.graphics = e.target.value;
+    applySettings();
+  });
+  $('btn-pause-music').addEventListener('click', () => {
+    toggleMusic();
+    refreshPauseMenu();
+  });
+  $('btn-pause-sound').addEventListener('click', () => {
+    toggleSound();
+    refreshPauseMenu();
+  });
+  $('btn-pause-fps').addEventListener('click', () => {
+    save.settings.showFps = !save.settings.showFps;
+    applySettings();
+    refreshPauseMenu();
   });
   $('btn-quantum').addEventListener('click', () => {
     if (!game.activatePostQuantum()) return;
@@ -933,6 +972,8 @@ function bind() {
   const goMenu = () => {
     game.stop();
     $('btn-pause-exit').classList.add('hidden');
+    $('pause-menu').classList.add('hidden');
+    $('btn-pause').textContent = '❚❚';
     show('menu');
     refreshStats();
   };

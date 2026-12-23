@@ -66,11 +66,14 @@ const ENEMY_SHOTS = {
   scorpion: { kind: 'shard', color: '#ff4d6d', speed: 0.8 },
   gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
+  tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+const FIGHTER_SIZE_MULTIPLIER = 0.7;
 
 function planGiftDrops(count, waves) {
   const span = Math.max(1, waves + 1);
@@ -227,7 +230,7 @@ export class Game {
     this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
     this.repairs = save.abilities.repair || 0;
-    this.player = { x: this.w * 0.5, y: this.h - 132 * this.unit, r: 22 * this.unit };
+    this.player = { x: this.w * 0.5, y: this.h - 132 * this.unit, r: 22 * this.unit * FIGHTER_SIZE_MULTIPLIER };
     this.pointer.x = this.player.x;
     this.pointer.y = this.player.y;
     this.fireMode = save.equippedFire || 'forward';
@@ -517,7 +520,7 @@ export class Game {
 
   fighterScale() {
     const target = this.w < 700 ? Math.min(this.w * 0.22, this.h * 0.105) : Math.min(this.w * 0.11, this.h * 0.14);
-    return Math.max(1.2, Math.min(1.74, (target / 46) * 0.86));
+    return Math.max(0.84, Math.min(1.218, ((target / 46) * 0.86) * FIGHTER_SIZE_MULTIPLIER));
   }
 
   bossScale() {
@@ -590,8 +593,15 @@ export class Game {
       r: art.r,
       hp,
       maxHp: hp,
-      fire: ground ? Infinity : 0.55 + Math.random() * this.cfg.fireInterval,
+      fire: type === 'tank'
+        ? 0.35 + Math.random() * 0.55
+        : ground ? Infinity : 0.55 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
+      laneOffset: type === 'tank' ? (Math.random() - 0.5) * Math.min(90, this.w * 0.14) : 0,
+      lanePhase: Math.random() * Math.PI * 2,
+      heading: 0,
+      previousX: placedX,
+      tankMuzzle: 0,
       holdY: ground ? placedY : Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
       flash: 0,
       scale,
@@ -668,10 +678,10 @@ export class Game {
       y: enemy.y + 8,
       vx,
       vy,
-      r: aimed ? 5 : style.r,
+      r: enemy.type === 'tank' ? 6 : (aimed ? 5 : style.r),
       aimed: Boolean(aimed),
-      kind: aimed ? 'dart' : spec.kind,
-      color: aimed ? '#fff4b0' : spec.color,
+      kind: enemy.type === 'tank' ? 'pellet' : (aimed ? 'dart' : spec.kind),
+      color: enemy.type === 'tank' ? '#ffdd66' : (aimed ? '#fff4b0' : spec.color),
     });
   }
 
@@ -1012,9 +1022,25 @@ export class Game {
     this.enemies.forEach((enemy) => {
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
+      enemy.tankMuzzle = Math.max(0, (enemy.tankMuzzle || 0) - dt);
       if (isGroundEnemyType(enemy.type)) {
         enemy.y = enemy.worldY + this.groundScroll;
-        if (enemy.patrol) {
+        if (enemy.type === 'tank') {
+          enemy.lanePhase = (enemy.lanePhase || 0) + dt * 0.75;
+          const routeX = this.groundRouteXAt('tank', enemy.worldY);
+          const patrolWidth = Math.min(34, this.w * 0.08);
+          const targetX = clamp(routeX + (enemy.laneOffset || 0) + Math.sin(enemy.lanePhase) * patrolWidth, 38, this.w - 38);
+          enemy.previousX = enemy.x;
+          enemy.x += (targetX - enemy.x) * Math.min(1, dt * 1.8);
+          enemy.heading = clamp((enemy.x - enemy.previousX) / Math.max(dt, 0.001) / 90, -1, 1);
+          enemy.fire -= dt;
+          if (enemy.fire <= 0 && enemy.y > 70 && enemy.y < this.h * 0.62) {
+            enemy.fire = Math.max(0.9, this.cfg.fireInterval * this.diff.fire * 1.25);
+            const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.58);
+            this.pushEnemyShot(enemy, shot.vx, shot.vy, true);
+            enemy.tankMuzzle = 0.18;
+          }
+        } else if (enemy.patrol) {
           enemy.x = this.groundRouteXAt('gunboat', enemy.worldY);
           enemy.fire -= dt;
           if (enemy.fire <= 0 && enemy.y > 30 && enemy.y < this.h * 0.6) {
@@ -1342,7 +1368,13 @@ export class Game {
     this.enemies.forEach((enemy) => {
       if (enemy.type === 'gunboat') this.drawWake(ctx, enemy);
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
-      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level));
+      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level), enemy.heading || 0);
+      if (enemy.type === 'tank' && enemy.tankMuzzle > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        drawGlow(ctx, '#ffdd66', enemy.x, enemy.y - 22 * (enemy.scale || 1.45), 12 * (enemy.scale || 1.45), 1);
+        ctx.restore();
+      }
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
@@ -1459,6 +1491,14 @@ export class Game {
   }
 
   loop(now) {
+    const fpsLimit = Number(this.settings.fpsLimit) || 0;
+    if (fpsLimit > 0) {
+      const frameInterval = 1000 / fpsLimit;
+      if (now - this.last < frameInterval) {
+        requestAnimationFrame((t) => this.loop(t));
+        return;
+      }
+    }
     const raw = Math.max(0.001, (now - this.last) / 1000);
     const dt = Math.min(0.033, raw);
     this.last = now;

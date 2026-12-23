@@ -124,13 +124,21 @@ export function fighterSprite(ctx, skinId, x, y, scale, bank = 0, altitude = 18)
   ctx.restore();
 }
 
-export function enemySprite(ctx, type, x, y, scale, flash, sector = 0) {
+export function enemySprite(ctx, type, x, y, scale, flash, sector = 0, bank = 0) {
   const boss = isBossType(type);
   const half = boss ? 84 : 40;
   const skin = boss || isGroundEnemyType(type) ? 0 : sector % SKINS.length;
   const sprite = bake(`e:${type}:${scale.toFixed(2)}:${skin}`, half, scale, (c, mid) => drawEnemy(c, type, mid, mid, scale, false, false), SKINS[skin]);
   const altitude = isGroundEnemyType(type) ? 0 : boss ? 28 : 16;
-  paintSprite(ctx, sprite, x, y, flash, altitude, boss ? 0.22 : 0.6);
+  if (type === 'tank' && bank) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(bank * 0.055);
+    paintSprite(ctx, sprite, 0, 0, flash, altitude, 0.6);
+    ctx.restore();
+  } else {
+    paintSprite(ctx, sprite, x, y, flash, altitude, boss ? 0.22 : 0.6);
+  }
 }
 
 export function glow(color) {

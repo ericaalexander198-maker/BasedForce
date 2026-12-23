@@ -83,6 +83,7 @@ function defaults() {
       shake: true,
       showFps: false,
       theme: 'dark',
+      fpsLimit: 60,
     },
   };
 }
@@ -135,6 +136,9 @@ function migrate(raw) {
       ...base.settings,
       ...(raw.settings || {}),
       theme: raw.settings?.theme === 'dark' ? 'dark' : 'light',
+      fpsLimit: [45, 60].includes(Number(raw.settings?.fpsLimit))
+        ? Number(raw.settings.fpsLimit)
+        : 60,
     },
     sound: raw.sound !== false,
     music: raw.music !== false,
