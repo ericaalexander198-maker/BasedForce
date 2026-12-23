@@ -40,7 +40,7 @@ export const NEW_ENEMY_TYPES = [
   'needle', 'forge', 'mirage', 'harrier', 'gale', 'obsidian',
 ];
 
-export const GROUND_ENEMY_TYPES = ['tank', 'bunker', 'gunboat'];
+export const GROUND_ENEMY_TYPES = ['tank', 'bunker', 'gunboat', 'tower', 'rover', 'skiff'];
 
 export function isGroundEnemyType(type) {
   return GROUND_ENEMY_TYPES.includes(type);

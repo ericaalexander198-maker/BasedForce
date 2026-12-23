@@ -7,7 +7,7 @@ export const KILL_SHARE = 0.3;
 
 export function expectedKills(level) {
   const cfg = levelConfig(level);
-  return cfg.waves * cfg.waveSize;
+  return cfg.waves * (cfg.waveSize + 2);
 }
 
 export function runReward(level, kills, bossDown) {

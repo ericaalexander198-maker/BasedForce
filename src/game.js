@@ -104,6 +104,24 @@ const DROP_LABELS = {
   magnet: 'Magnet field',
 };
 
+function drawTurret(ctx, enemy) {
+  const scale = enemy.scale || 1.4;
+  ctx.save();
+  ctx.translate(enemy.x, enemy.y - 6);
+  ctx.rotate(enemy.aim);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#263237';
+  ctx.fillRect(2, -2.4, 24, 4.8);
+  ctx.fillStyle = '#d7e0d4';
+  ctx.fillRect(12, -1.2, 14, 2.4);
+  ctx.fillStyle = enemy.flash > 0 ? '#ffffff' : (enemy.type === 'tower' ? '#c2604f' : '#657d69');
+  ctx.beginPath();
+  ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  if (enemy.tankMuzzle > 0) drawGlow(ctx, '#ffdd66', enemy.x + Math.cos(enemy.aim) * 27 * scale, enemy.y - 6 + Math.sin(enemy.aim) * 27 * scale, 12 * scale, 1);
+}
+
 export class Game {
   constructor(canvas, hooks) {
     this.canvas = canvas;
@@ -142,7 +160,11 @@ export class Game {
       this.keys.add(e.key.toLowerCase());
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    // iPad Safari reports sizes late after rotating or showing toolbars, so watch the canvas itself.
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    window.visualViewport?.addEventListener('resize', () => this.resize());
+    if (window.ResizeObserver) new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -155,25 +177,49 @@ export class Game {
   resize() {
     const dprCap = this.settings.graphics === 'low' ? 1 : this.settings.graphics === 'high' ? 2 : 1.5;
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cssW = this.canvas.clientWidth || window.innerWidth;
+    const cssH = this.canvas.clientHeight || window.innerHeight;
+    // One battlefield size for every screen: the world is zoomed to fit, so tablets
+    // get the same proportions as phones and phones see more of the field.
+    const zoom = Math.max(0.75, Math.min(1.5, Math.min(cssW / 460, cssH / 860)));
+    const w = cssW / zoom;
+    const h = cssH / zoom;
+    const pixels = `${Math.floor(cssW * dpr)}x${Math.floor(cssH * dpr)}`;
+    if (pixels === this.pixels && zoom === this.zoom) return;
+    this.pixels = pixels;
+    this.zoom = zoom;
+    if (this.playing && this.w && this.h) this.rescale(w / this.w, h / this.h);
+    this.canvas.width = Math.floor(cssW * dpr);
+    this.canvas.height = Math.floor(cssH * dpr);
     this.w = w;
     this.h = h;
-    setSpriteResolution(dpr);
+    setSpriteResolution(dpr * zoom);
     clearSprites();
     this.ground = null;
-    this.unit = Math.max(0.78, Math.min(1.2, Math.min(w / 390, h / 760)));
+    this.unit = Math.max(0.78, Math.min(1.1, Math.min(w / 390, h / 760)));
+  }
+
+  // Keep everything in the same relative place when the screen changes mid-level.
+  rescale(sx, sy) {
+    const move = (item) => {
+      if (!item) return;
+      item.x *= sx;
+      item.y *= sy;
+      if (item.homeX != null) item.homeX *= sx;
+      if (item.holdY != null) item.holdY *= sy;
+      if (item.worldY != null) item.worldY = item.y - this.groundScroll;
+    };
+    move(this.player);
+    [this.enemies, this.pBullets, this.eBullets, this.missiles, this.eMissiles, this.powerups].forEach((list) => (list || []).forEach(move));
+    this.pointer.active = false;
   }
 
   onPointer(event) {
     if (!event.isTrusted) return; // ignore script-generated input
     if (!this.playing || this.paused) return;
     const rect = this.canvas.getBoundingClientRect();
-    this.pointer.x = event.clientX - rect.left;
-    this.pointer.y = event.clientY - rect.top;
+    this.pointer.x = (event.clientX - rect.left) / this.zoom;
+    this.pointer.y = (event.clientY - rect.top) / this.zoom;
     this.pointer.active = true;
   }
 
@@ -200,6 +246,8 @@ export class Game {
     this.giftTotal = giftCount;
     this.giftsTaken = 0;
     this.tokens = 0;
+    this.patrolTimer = 3;
+    this.patrolIndex = 0;
     this.bossDown = false;
     this.levelTime = 0;
     this.groundScroll = 0;
@@ -495,7 +543,7 @@ export class Game {
     const pool = enemyPoolForLevel(this.level);
     if (pattern.id === 'raid') {
       const airPool = pool.filter((type) => !isGroundEnemyType(type));
-      const count = this.cfg.waveSize + 1;
+      const count = this.cfg.waveSize + 2;
       const raidY = this.hudSafeTop() + 70;
       this.spawnQueue = Array.from({ length: count }, (_, i) => ({
         type: airPool[(this.waveIndex + i) % airPool.length],
@@ -507,7 +555,7 @@ export class Game {
         delay: 0.15 + i * 0.42,
       }));
     } else {
-      const count = this.cfg.waveSize + (this.waveIndex % 2);
+      const count = this.cfg.waveSize + 1 + (this.waveIndex % 2);
       const airPool = pool.filter((type) => !isGroundEnemyType(type));
       const groundType = this.waveIndex % 2 ? 'tank' : 'bunker';
       this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
@@ -554,7 +602,7 @@ export class Game {
       if (el.classList.contains('hidden')) return;
       bottom = Math.max(bottom, el.getBoundingClientRect().bottom);
     });
-    return bottom + 16;
+    return bottom / (this.zoom || 1) + 16;
   }
 
   groundSpawnY() {
@@ -607,6 +655,7 @@ export class Game {
       heading: 0,
       previousX: placedX,
       tankMuzzle: 0,
+      aim: Math.PI / 2,
       holdY: ground ? placedY : Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
       flash: 0,
       scale,
@@ -626,6 +675,22 @@ export class Game {
     boat.worldY = boat.y - this.groundScroll;
     boat.x = this.groundRouteXAt('gunboat', boat.worldY);
     boat.fire = 1.6;
+  }
+
+  // Watchtowers, road rovers and river skiffs. Like the gunboat they never hold up a wave.
+  spawnPatrol(type) {
+    this.spawnEnemy(type, 0, 0);
+    const unit = this.enemies[this.enemies.length - 1];
+    unit.patrol = true;
+    unit.y = type === 'rover' ? -110 : -40;
+    unit.worldY = unit.y - this.groundScroll;
+    const road = this.groundRouteXAt('tank', unit.worldY);
+    const river = this.groundRouteXAt('gunboat', unit.worldY);
+    if (type === 'tower') {
+      this.towerSide = !this.towerSide;
+      unit.x = this.towerSide ? (road + river) / 2 : Math.max(34, road - 80);
+    } else unit.x = type === 'rover' ? road : river;
+    unit.fire = 1.2 + Math.random();
   }
 
   burst(x, y, color, n) {
@@ -673,14 +738,25 @@ export class Game {
     return { vx: (dx / len) * spd, vy: (dy / len) * spd, aimed: true };
   }
 
-  pushEnemyShot(enemy, vx, vy, aimed) {
+  // Tanks and towers fire from the end of a barrel that follows the player.
+  turretShot(enemy, speed) {
+    const reach = 27 * (enemy.scale || 1.4);
+    const from = { x: enemy.x + Math.cos(enemy.aim) * reach, y: enemy.y - 6 + Math.sin(enemy.aim) * reach };
+    const dx = this.player.x - from.x;
+    const dy = this.player.y - from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    this.pushEnemyShot(enemy, (dx / len) * speed, (dy / len) * speed, true, from);
+    enemy.tankMuzzle = 0.18;
+  }
+
+  pushEnemyShot(enemy, vx, vy, aimed, from) {
     this.shotStats.total += 1;
     if (aimed) this.shotStats.aimed += 1;
     const spec = ENEMY_SHOTS[enemy.type] || ENEMY_SHOTS.skitter;
     const style = BULLET_STYLES[spec.kind] || BULLET_STYLES.orb;
     this.eBullets.push({
-      x: enemy.x,
-      y: enemy.y + 8,
+      x: from ? from.x : enemy.x,
+      y: from ? from.y : enemy.y + 8,
       vx,
       vy,
       r: enemy.type === 'tank' ? 6 : (aimed ? 5 : style.r),
@@ -1020,12 +1096,23 @@ export class Game {
       this.boatTimer = Math.max(5, 9 - this.level * 0.04);
       this.spawnBoat();
     }
+    this.patrolTimer = (this.patrolTimer ?? 3) - dt;
+    if (this.patrolTimer <= 0 && !this.bossSpawned) {
+      this.patrolTimer = Math.max(3.5, 6 - this.level * 0.03);
+      this.patrolIndex = (this.patrolIndex || 0) + 1;
+      this.spawnPatrol(['tower', 'rover', 'skiff'][this.patrolIndex % 3]);
+    }
     this.enemies.forEach((enemy) => {
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
       enemy.tankMuzzle = Math.max(0, (enemy.tankMuzzle || 0) - dt);
       if (isGroundEnemyType(enemy.type)) {
         enemy.y = enemy.worldY + this.groundScroll;
+        if (enemy.type === 'tank' || enemy.type === 'tower') {
+          const want = Math.atan2(this.player.y - enemy.y, this.player.x - enemy.x);
+          const turn = Math.atan2(Math.sin(want - enemy.aim), Math.cos(want - enemy.aim));
+          enemy.aim += Math.max(-2.4 * dt, Math.min(2.4 * dt, turn));
+        }
         if (enemy.type === 'tank') {
           enemy.lanePhase = (enemy.lanePhase || 0) + dt * 0.75;
           const routeX = this.groundRouteXAt('tank', enemy.worldY);
@@ -1037,17 +1124,18 @@ export class Game {
           enemy.fire -= dt;
           if (enemy.fire <= 0 && enemy.y > 70 && enemy.y < this.h * 0.62) {
             enemy.fire = Math.max(0.9, this.cfg.fireInterval * this.diff.fire * 1.25);
-            const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.58);
-            this.pushEnemyShot(enemy, shot.vx, shot.vy, true);
-            enemy.tankMuzzle = 0.18;
+            this.turretShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.58);
           }
         } else if (enemy.patrol) {
-          enemy.x = this.groundRouteXAt('gunboat', enemy.worldY);
+          if (enemy.type !== 'tower') enemy.x = this.groundRouteXAt(enemy.type === 'rover' ? 'tank' : 'gunboat', enemy.worldY);
           enemy.fire -= dt;
           if (enemy.fire <= 0 && enemy.y > 30 && enemy.y < this.h * 0.6) {
             enemy.fire = this.cfg.fireInterval * this.diff.fire * 1.8;
-            const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.6);
-            this.pushEnemyShot(enemy, shot.vx, shot.vy, false);
+            if (enemy.type === 'tower') this.turretShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.55);
+            else {
+              const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.6);
+              this.pushEnemyShot(enemy, shot.vx, shot.vy, false);
+            }
           }
         }
         if (enemy.y > this.h + enemy.r) {
@@ -1372,15 +1460,10 @@ export class Game {
       drawPowerup(ctx, p.kind, p.x, p.y);
     });
     this.enemies.forEach((enemy) => {
-      if (enemy.type === 'gunboat') this.drawWake(ctx, enemy);
+      if (enemy.type === 'gunboat' || enemy.type === 'skiff') this.drawWake(ctx, enemy);
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
       enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level), enemy.heading || 0);
-      if (enemy.type === 'tank' && enemy.tankMuzzle > 0) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        drawGlow(ctx, '#ffdd66', enemy.x, enemy.y - 22 * (enemy.scale || 1.45), 12 * (enemy.scale || 1.45), 1);
-        ctx.restore();
-      }
+      if (enemy.type === 'tank' || enemy.type === 'tower') drawTurret(ctx, enemy);
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
