@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -100,7 +100,7 @@
             </div>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend $BLUST on fighter skins, fire modes, abilities, and SAM drone levels. Later tiers stay locked until you clear the listed level. Two SAM drones always fly beside your fighter.</p>
+          <p class="muted">Spend simulated $BLUST credits on fighter skins, fire modes, abilities, SAM upgrades, and escort fighters. Credits are in-game only; no token is deployed and no funds are sent.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -112,6 +112,8 @@
           <div id="fire-list" class="card-list"></div>
           <h3>Abilities</h3>
           <div id="ability-list" class="card-list"></div>
+          <h3>Escort fighters</h3>
+          <div id="wingman-list" class="card-list"></div>
         </div>
       </section>
 
@@ -172,6 +174,9 @@
           <span>Hull</span>
           <div class="health-bar"><i id="hud-hp-fill"></i></div>
           <span id="hud-hp">5/5</span>
+          <button id="btn-quantum" class="quantum-btn" aria-label="Activate Post-Quantum fire boost">
+            <span>POST-QUANTUM</span><span id="quantum-status">READY · SPACE</span>
+          </button>
         </div>
         <div id="hud-fps" class="hud-fps hidden"></div>
         <div id="wave-banner" class="wave-banner hidden">WAVE 1</div>

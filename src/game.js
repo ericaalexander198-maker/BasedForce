@@ -31,6 +31,9 @@ const ENEMY_SHOTS = {
   hexwing: { kind: 'shard', color: '#ff4fd8', speed: 0.7 },
   howler: { kind: 'pulse', color: '#ff7a45', speed: 0.8 },
   carrier: { kind: 'orb', color: '#ff8a3a', speed: 0.78 },
+  tank: { kind: 'dart', color: '#ffad56', speed: 0.66 },
+  bunker: { kind: 'beam', color: '#ffcf71', speed: 0.6 },
+  gunboat: { kind: 'dart', color: '#ff8b66', speed: 0.72 },
   sentinel: { kind: 'beam', color: '#ff5d73', speed: 0.82 },
   razor: { kind: 'shard', color: '#ff4d6d', speed: 0.85 },
   wasp: { kind: 'pellet', color: '#ffd23a', speed: 0.95 },
@@ -57,7 +60,7 @@ const ENEMY_SHOTS = {
   gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -122,7 +125,13 @@ export class Game {
     canvas.addEventListener('pointermove', (e) => this.onPointer(e));
     canvas.addEventListener('pointerup', () => { this.pointer.active = false; });
     canvas.addEventListener('pointercancel', () => { this.pointer.active = false; });
-    window.addEventListener('keydown', (e) => this.keys.add(e.key.toLowerCase()));
+    window.addEventListener('keydown', (e) => {
+      if (e.key === ' ' && !e.repeat && this.playing && !this.paused) {
+        e.preventDefault();
+        this.activatePostQuantum();
+      }
+      this.keys.add(e.key.toLowerCase());
+    });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -230,6 +239,10 @@ export class Game {
     this.killSpeed = 1;
     this.pierce = 0;
     this.overdrive = 0;
+    this.quantumTime = 0;
+    this.quantumCooldown = 0;
+    this.wingmen = save.wingmen === true;
+    this.wingmanCd = 0;
     this.magnetBoost = 0;
     this.droneLevel = Math.max(0, save.abilities.sam || 0);
     this.drones = [
@@ -275,6 +288,9 @@ export class Game {
       bossType: this.bossType,
       bossChoices: this.bossChoices || [],
       bossCap: this.level ? bossPowerCap(this.level) : 0,
+      wingmen: this.wingmen,
+      quantumTime: this.quantumTime || 0,
+      quantumCooldown: this.quantumCooldown || 0,
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -290,6 +306,17 @@ export class Game {
     if (!this.playing) return false;
     this.paused = !this.paused;
     return this.paused;
+  }
+
+  activatePostQuantum() {
+    if (!this.playing || this.paused || this.quantumCooldown > 0) return false;
+    this.quantumTime = 3;
+    this.quantumCooldown = 6;
+    this.fireCd = 0;
+    this.laserTick = 0;
+    this.hooks.onHud(this.hud());
+    this.hooks.onSfx('gift');
+    return true;
   }
 
   steerWaveEnemy(enemy, dt) {
@@ -322,13 +349,14 @@ export class Game {
   firePlayer(dt, rapid) {
     const mode = this.fireMode || 'forward';
     const tier = this.fireTier || 0;
-    const dmg = (this.overdrive > 0 ? 4 : 2) + Math.max(0, tier - 1) * 0.7;
+    const quantumActive = this.quantumTime > 0;
+    const dmg = ((this.overdrive > 0 ? 4 : 2) + Math.max(0, tier - 1) * 0.7) * (quantumActive ? 3 : 1);
     const pierce = this.pierce > 0 ? 1 : 0;
     const nose = 24 * this.fighterScale();
     const boost = this.laneBoost > 0 ? 1 : 0;
     this.laserBeam = null;
     if (mode === 'laser') {
-      this.laserTick -= dt;
+      this.laserTick -= dt * (quantumActive ? 2.5 : 1);
       const width = 7 + tier * 3 + boost * 3;
       this.laserBeam = { x: this.player.x, y: this.player.y - nose, width, tier };
       if (this.laserTick <= 0) {
@@ -440,15 +468,30 @@ export class Game {
     this.waveClock = 0;
     this.hooks.onWave(pattern.banner);
     const pool = enemyPoolForLevel(this.level);
-    const count = 1 + (this.waveIndex % 2);
-    this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
-      type: pool[(this.waveIndex - 1 + i) % pool.length],
-      x: slot.x,
-      y: slot.y,
-      holdY: slot.y,
-      role: slot.role,
-      delay: 0.15 + i * this.cfg.spawnGap,
-    }));
+    if (pattern.id === 'raid') {
+      const airPool = pool.filter((type) => !isGroundEnemyType(type));
+      const count = 4;
+      const raidY = this.hudSafeTop() + 70;
+      this.spawnQueue = Array.from({ length: count }, (_, i) => ({
+        type: airPool[(this.waveIndex + i) % airPool.length],
+        x: 32 + ((i + 0.5) / count) * (this.w - 64),
+        y: raidY,
+        holdY: raidY,
+        role: 'raid',
+        raidIndex: i,
+        delay: 0.15 + i * 0.42,
+      }));
+    } else {
+      const count = 1 + (this.waveIndex % 2);
+      this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
+        type: pool[(this.waveIndex - 1 + i) % pool.length],
+        x: slot.x,
+        y: slot.y,
+        holdY: slot.y,
+        role: slot.role,
+        delay: 0.15 + i * this.cfg.spawnGap,
+      }));
+    }
     this.spawning = true;
     this.hooks.onHud(this.hud());
   }
@@ -487,17 +530,19 @@ export class Game {
     return bottom + 16;
   }
 
-  spawnEnemy(type, x, y, role = 'hold', holdY) {
+  spawnEnemy(type, x, y, role = 'hold', holdY, raidIndex = -1) {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
+    const ground = isGroundEnemyType(type);
     const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
     const base = boss ? Math.round(bossById(type).hp * (this.cfg.bossHpMul || 2.1)) : body;
     const spawned = Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp) * 3;
     const hp = Math.max(1, Math.round(spawned * 0.8));
-    const scale = boss ? this.bossScale() : 1.28 * this.unit;
+    const scale = boss ? this.bossScale() : ground ? 1.02 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
-    const placedY = Math.max(y, minY);
+    const groundY = Math.min(this.h * 0.4, this.hudSafeTop() + Math.max(70, this.h * 0.2));
+    const placedY = ground ? groundY : Math.max(y, minY);
     this.enemies.push({
       type,
       x,
@@ -507,12 +552,13 @@ export class Game {
       maxHp: hp,
       fire: 0.55 + Math.random() * this.cfg.fireInterval,
       phase: Math.random() * Math.PI * 2,
-      holdY: Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
+      holdY: ground ? placedY : Math.max(minY + 6, boss ? minY + 10 : Math.min(this.h * 0.42, holdY ?? placedY)),
       flash: 0,
       scale,
       role,
       age: 0,
       homeX: x,
+      raidIndex,
     });
   }
 
@@ -773,6 +819,8 @@ export class Game {
     this.speedBoost = Math.max(0, (this.speedBoost || 0) - dt);
     this.pierce = Math.max(0, (this.pierce || 0) - dt);
     this.overdrive = Math.max(0, (this.overdrive || 0) - dt);
+    this.quantumTime = Math.max(0, this.quantumTime - dt);
+    this.quantumCooldown = Math.max(0, this.quantumCooldown - dt);
     this.magnetBoost = Math.max(0, (this.magnetBoost || 0) - dt);
     this.killSpeed = Math.max(1, this.killSpeed - dt * 0.06);
 
@@ -846,8 +894,27 @@ export class Game {
     }
 
     const rapid = (this.save.abilities.rapid || 0) + (this.rapidBoost > 0 ? 2 : 0);
-    this.fireCd -= dt;
+    this.fireCd -= dt * (this.quantumTime > 0 ? 2.5 : 1);
     this.firePlayer(dt, rapid);
+    this.wingmanCd -= dt;
+    if (this.wingmen && this.wingmanCd <= 0) {
+      this.wingmanCd = this.quantumTime > 0 ? 0.11 : 0.28;
+      const wingmanGap = 56 * this.fighterScale();
+      const wingmanDamage = this.quantumTime > 0 ? 3.6 : 1.2;
+      [-1, 1].forEach((side) => {
+        this.pBullets.push({
+          x: clamp(this.player.x + side * wingmanGap, 8, this.w - 8),
+          y: this.player.y - 8 * this.fighterScale(),
+          vx: 0,
+          vy: -500,
+          dmg: wingmanDamage,
+          pierce: 0,
+          hit: [],
+          kind: 'forward',
+          color: this.quantumTime > 0 ? '#ffdd7a' : '#8af3ff',
+        });
+      });
+    }
 
     if (this.waveTimer > 0) {
       this.waveTimer -= dt;
@@ -855,7 +922,7 @@ export class Game {
     }
     if (this.spawning) {
       this.spawnQueue.forEach((item) => { item.delay -= dt; });
-      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role, item.holdY));
+      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role, item.holdY, item.raidIndex));
       this.spawnQueue = this.spawnQueue.filter((item) => item.delay > 0);
       if (!this.spawnQueue.length) this.spawning = false;
     }
@@ -866,12 +933,31 @@ export class Game {
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
       const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
-      if (enemy.y < enemy.holdY) enemy.y += fall * dt;
-      if (enemy.r > 30) {
+      if (isGroundEnemyType(enemy.type)) {
+        if (enemy.type === 'tank') enemy.x += Math.sin(enemy.age * 0.7 + enemy.phase) * 14 * dt;
+        enemy.x = clamp(enemy.x, 28, this.w - 28);
+        enemy.y = enemy.holdY;
+      } else if (enemy.r > 30) {
+        if (enemy.y < enemy.holdY) enemy.y += fall * dt;
         const half = 64 * (enemy.scale || 1);
         const sway = Math.max(0, Math.min(70, this.w * 0.12, this.w * 0.5 - half - 10));
         enemy.x = this.w * 0.5 + Math.sin(enemy.phase * 0.7) * sway;
+      } else if (enemy.role === 'raid') {
+        const direction = enemy.homeX < this.w * 0.5 ? 1 : -1;
+        if (!enemy.retreating) {
+          enemy.y = Math.min(this.h * 0.48, enemy.y + fall * 1.5 * dt);
+          enemy.x += direction * (100 + Math.sin(enemy.age * 5) * 32) * dt;
+          if (enemy.age >= 1.8) enemy.retreating = true;
+        } else {
+          enemy.y -= 250 * dt;
+          enemy.x += direction * 90 * dt;
+          if (enemy.y < -50) {
+            enemy.hp = 0;
+            enemy.escaped = true;
+          }
+        }
       } else {
+        if (enemy.y < enemy.holdY) enemy.y += fall * dt;
         this.steerWaveEnemy(enemy, dt);
         enemy.x = clamp(enemy.x, 20, this.w - 20);
       }
@@ -963,7 +1049,7 @@ export class Game {
     const livingEnemies = this.enemies.filter((e) => e.hp > 0);
     if (livingEnemies.length === 0 && this.enemies.length > 0) this.dropDueGifts(true);
     else this.dropDueGifts();
-    this.enemies.filter((e) => e.hp <= 0).forEach((enemy) => {
+    this.enemies.filter((e) => e.hp <= 0 && !e.escaped).forEach((enemy) => {
       this.kills += 1;
       this.score += enemy.r > 30 ? 250 : 40;
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
@@ -972,7 +1058,7 @@ export class Game {
       if (enemy.r > 30 && this.settings.shake) this.shake = 0.32;
       this.dropLoot(enemy);
     });
-    this.enemies = this.enemies.filter((e) => e.hp > 0);
+    this.enemies = this.enemies.filter((e) => e.hp > 0 && !e.escaped);
 
     const magnet = 70 + (this.save.abilities.magnet || 0) * 36 + (this.magnetBoost > 0 ? 50 : 0);
     const take = (arr, onTake) => {
@@ -1167,6 +1253,18 @@ export class Game {
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
       if (!blink) {
+        if (this.wingmen) {
+          const wingmanGap = 56 * this.fighterScale();
+          [-1, 1].forEach((side) => {
+            drawFighter(
+              ctx,
+              this.save.selectedSkin,
+              clamp(this.player.x + side * wingmanGap, 18, this.w - 18),
+              this.player.y + 8,
+              this.fighterScale() * 0.56,
+            );
+          });
+        }
         drawFighter(ctx, this.save.selectedSkin, this.player.x, this.player.y, this.fighterScale(), false, false);
         (this.drones || []).forEach((drone) => {
           ctx.save();
@@ -1199,6 +1297,16 @@ export class Game {
         ctx.beginPath();
         ctx.arc(this.player.x, this.player.y, 26, 0, Math.PI * 2);
         ctx.stroke();
+      }
+      if (this.quantumTime > 0) {
+        ctx.strokeStyle = 'rgba(255, 221, 122, 0.88)';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#ffd36a';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(this.player.x, this.player.y, 34 * this.fighterScale(), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
       }
       if (this.killSpeed > 1.08) {
         ctx.strokeStyle = 'rgba(255, 224, 138, 0.55)';

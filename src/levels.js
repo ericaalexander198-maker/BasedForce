@@ -16,14 +16,14 @@ export function levelConfig(level) {
   const climb = t;
   return {
     level: L,
-    waves: 4 + Math.floor(t * 7),
+    waves: 6 + Math.floor(t * 8),
     enemyHpMul: 1 + climb * 2.95,
     enemySpeedMul: 1 + climb * 0.58,
     fireInterval: Math.max(0.38, 1.78 - climb * 1.32),
     bulletSpeed: 184 + climb * 250,
     giftBudget: giftBudgetForLevel(L),
-    spawnGap: Math.max(0.5, 0.78 - climb * 0.28),
-    waveBreak: 1.35,
+    spawnGap: Math.max(0.62, 0.92 - climb * 0.22),
+    waveBreak: 1.8,
     aimedShare: 0.2 + climb * 0.08,
     bossHpMul: 2.38 * (1 + climb * 0.68),
   };
@@ -35,15 +35,27 @@ export const NEW_ENEMY_TYPES = [
   'needle', 'forge', 'mirage', 'harrier', 'gale', 'obsidian',
 ];
 
+export const GROUND_ENEMY_TYPES = ['tank', 'bunker', 'gunboat'];
+
+export function isGroundEnemyType(type) {
+  return GROUND_ENEMY_TYPES.includes(type);
+}
+
 export function enemyPoolForLevel(level) {
-  if (level <= 6) return ['skitter', 'lance', 'razor', 'falcon', 'needle'];
-  if (level <= 14) return ['skitter', 'lance', 'dart', 'razor', 'wasp', 'hornet', 'kestrel', 'falcon'];
-  if (level <= 24) return ['skitter', 'lance', 'dart', 'weaver', 'wasp', 'viper', 'lynx', 'mantis', 'hornet'];
-  if (level <= 36) return ['lance', 'dart', 'weaver', 'spiral', 'mine', 'viper', 'talon', 'striker', 'scythe', 'phantom'];
-  if (level <= 50) return ['weaver', 'spiral', 'mine', 'bulwark', 'prism', 'talon', 'cobra', 'raptor', 'vortex', 'spectre'];
-  if (level <= 68) return ['spiral', 'bulwark', 'prism', 'hexwing', 'howler', 'cobra', 'rook', 'bomber', 'forge', 'mirage'];
-  if (level <= 84) return ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel', 'rook', 'talon', 'harrier', 'gale', 'obsidian'];
-  return ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine', 'cobra', 'viper', 'rook', 'raptor', 'gale', 'obsidian', 'harrier', 'bomber'];
+  let air;
+  if (level <= 6) air = ['skitter', 'lance', 'razor', 'falcon', 'needle'];
+  else if (level <= 14) air = ['skitter', 'lance', 'dart', 'razor', 'wasp', 'hornet', 'kestrel', 'falcon'];
+  else if (level <= 24) air = ['skitter', 'lance', 'dart', 'weaver', 'wasp', 'viper', 'lynx', 'mantis', 'hornet'];
+  else if (level <= 36) air = ['lance', 'dart', 'weaver', 'spiral', 'mine', 'viper', 'talon', 'striker', 'scythe', 'phantom'];
+  else if (level <= 50) air = ['weaver', 'spiral', 'mine', 'bulwark', 'prism', 'talon', 'cobra', 'raptor', 'vortex', 'spectre'];
+  else if (level <= 68) air = ['spiral', 'bulwark', 'prism', 'hexwing', 'howler', 'cobra', 'rook', 'bomber', 'forge', 'mirage'];
+  else if (level <= 84) air = ['bulwark', 'hexwing', 'howler', 'carrier', 'sentinel', 'rook', 'talon', 'harrier', 'gale', 'obsidian'];
+  else air = ['hexwing', 'howler', 'carrier', 'sentinel', 'prism', 'mine', 'cobra', 'viper', 'rook', 'raptor', 'gale', 'obsidian', 'harrier', 'bomber'];
+  const ground = [];
+  if (level >= 6) ground.push('tank');
+  if (level >= 12) ground.push('bunker');
+  if (level >= 18) ground.push('gunboat');
+  return [...air, ...ground];
 }
 
 export const BOSSES = [
@@ -70,6 +82,7 @@ export const WAVE_PATTERNS = [
   { id: 'sweep', name: 'Sweep', banner: 'SWEEP · WAIT THE TURN' },
   { id: 'dive', name: 'Dive', banner: 'DIVE · DODGE THE DROP' },
   { id: 'cross', name: 'Crossfire', banner: 'CROSSFIRE · SHIFT LANES' },
+  { id: 'raid', name: 'Raider pass', banner: 'GUERRILLA PASS · TRACK THE FORMATION' },
 ];
 
 export function wavePatternFor(waveIndex) {

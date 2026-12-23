@@ -6,6 +6,7 @@ const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
 
 export const POINTS_PER_TOKEN = 10;
+export const WINGMEN_COST = 180;
 
 export const SKINS = [
   { id: 'scout', name: 'Scout', cost: 0, unlockLevel: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
@@ -74,13 +75,14 @@ function defaults() {
     music: true,
     wallet: '',
     walletChainId: null,
+    wingmen: false,
     airdropEarned: 0,
     settings: {
       graphics: 'medium',
       difficulty: 'standard',
       shake: true,
       showFps: false,
-      theme: 'light',
+      theme: 'dark',
     },
   };
 }
@@ -140,6 +142,7 @@ function migrate(raw) {
     walletChainId: raw.walletChainId == null
       ? null
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
+    wingmen: raw.wingmen === true,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }
