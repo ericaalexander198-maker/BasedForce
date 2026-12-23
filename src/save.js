@@ -6,39 +6,39 @@ const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
 
 export const POINTS_PER_TOKEN = 10;
-export const WINGMEN_COST = 180;
+export const WINGMEN_COST = 515;
 
 export const SKINS = [
   { id: 'scout', name: 'Scout', cost: 0, unlockLevel: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
-  { id: 'vanguard', name: 'Vanguard', cost: 16, unlockLevel: 4, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
-  { id: 'eclipse', name: 'Eclipse', cost: 26, unlockLevel: 10, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
-  { id: 'aurora', name: 'Aurora', cost: 38, unlockLevel: 18, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
-  { id: 'titan', name: 'Titan', cost: 52, unlockLevel: 28, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
-  { id: 'nova', name: 'Nova', cost: 70, unlockLevel: 40, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
-  { id: 'wraith', name: 'Wraith', cost: 92, unlockLevel: 52, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
-  { id: 'helios', name: 'Helios', cost: 118, unlockLevel: 66, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
-  { id: 'bastion', name: 'Bastion', cost: 148, unlockLevel: 80, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
-  { id: 'comet', name: 'Comet', cost: 186, unlockLevel: 92, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
+  { id: 'vanguard', name: 'Vanguard', cost: 45, unlockLevel: 4, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
+  { id: 'eclipse', name: 'Eclipse', cost: 75, unlockLevel: 10, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
+  { id: 'aurora', name: 'Aurora', cost: 110, unlockLevel: 18, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
+  { id: 'titan', name: 'Titan', cost: 150, unlockLevel: 28, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
+  { id: 'nova', name: 'Nova', cost: 200, unlockLevel: 40, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
+  { id: 'wraith', name: 'Wraith', cost: 265, unlockLevel: 52, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
+  { id: 'helios', name: 'Helios', cost: 340, unlockLevel: 66, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
+  { id: 'bastion', name: 'Bastion', cost: 425, unlockLevel: 80, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
+  { id: 'comet', name: 'Comet', cost: 535, unlockLevel: 92, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
 ];
 
 export const FIRE_MODES = [
   { id: 'forward', name: 'Forward shot', max: 0, blurb: 'Starter single shot straight ahead.', costs: [], gates: [] },
-  { id: 'triple', name: 'Triple lane fire', max: 3, blurb: 'Three parallel lanes. Wider with each tier.', costs: [12, 22, 36], gates: [2, 14, 28] },
-  { id: 'burst', name: 'Burst lane fire', max: 3, blurb: 'A tight burst down one lane, then a pause.', costs: [20, 34, 50], gates: [9, 22, 38] },
-  { id: 'cluster', name: 'Cluster fire', max: 3, blurb: 'A diamond cluster of short-range pellets.', costs: [32, 48, 68], gates: [18, 34, 50] },
-  { id: 'laser', name: 'Laser fire', max: 3, blurb: 'A piercing beam that ticks damage.', costs: [46, 66, 90], gates: [30, 46, 64] },
-  { id: 'missile', name: 'Missile fire', max: 3, blurb: 'Slow homing missiles from the fighter.', costs: [62, 86, 114], gates: [44, 60, 78] },
-  { id: 'sonic', name: 'Sonic wave fire', max: 3, blurb: 'A rising arc that hits a wide band.', costs: [80, 108, 140], gates: [58, 74, 90] },
+  { id: 'triple', name: 'Triple lane fire', max: 3, blurb: 'Three parallel lanes. Wider with each tier.', costs: [35, 65, 105], gates: [2, 14, 28] },
+  { id: 'burst', name: 'Burst lane fire', max: 3, blurb: 'A tight burst down one lane, then a pause.', costs: [55, 95, 145], gates: [9, 22, 38] },
+  { id: 'cluster', name: 'Cluster fire', max: 3, blurb: 'A diamond cluster of short-range pellets.', costs: [90, 135, 195], gates: [18, 34, 50] },
+  { id: 'laser', name: 'Laser fire', max: 3, blurb: 'A piercing beam that ticks damage.', costs: [130, 190, 260], gates: [30, 46, 64] },
+  { id: 'missile', name: 'Missile fire', max: 3, blurb: 'Slow homing missiles from the fighter.', costs: [180, 245, 325], gates: [44, 60, 78] },
+  { id: 'sonic', name: 'Sonic wave fire', max: 3, blurb: 'A rising arc that hits a wide band.', costs: [230, 310, 400], gates: [58, 74, 90] },
 ];
 
 export const ABILITIES = [
-  { id: 'rapid', name: 'Rapid pulse', max: 4, blurb: 'Raises automatic fire rate.', costs: [14, 24, 36, 52], gates: [3, 12, 24, 40] },
-  { id: 'aegis', name: 'Aegis shield', max: 3, blurb: 'Starts each level with shield hits.', costs: [16, 30, 48], gates: [5, 18, 36] },
-  { id: 'magnet', name: 'Crate magnet', max: 3, blurb: 'Pulls gift crates toward your fighter.', costs: [15, 28, 44], gates: [4, 16, 32] },
-  { id: 'hull', name: 'Reinforced hull', max: 4, blurb: 'Adds maximum hull.', costs: [18, 32, 50, 72], gates: [6, 18, 34, 52] },
-  { id: 'afterburn', name: 'Afterburn', max: 3, blurb: 'Makes the fighter follow your drag faster.', costs: [14, 26, 42], gates: [3, 14, 28] },
-  { id: 'repair', name: 'Field repair', max: 2, blurb: 'Restores hull once or twice each level.', costs: [22, 40], gates: [8, 26] },
-  { id: 'sam', name: 'SAM drone', max: 3, blurb: 'Upgrades the wing drone: faster fire, then twin missiles, then heavier hits.', costs: [24, 42, 64], gates: [7, 22, 44] },
+  { id: 'rapid', name: 'Rapid pulse', max: 4, blurb: 'Raises automatic fire rate.', costs: [40, 70, 105, 150], gates: [3, 12, 24, 40] },
+  { id: 'aegis', name: 'Aegis shield', max: 3, blurb: 'Starts each level with shield hits.', costs: [45, 85, 135], gates: [5, 18, 36] },
+  { id: 'magnet', name: 'Crate magnet', max: 3, blurb: 'Pulls gift crates toward your fighter.', costs: [45, 80, 125], gates: [4, 16, 32] },
+  { id: 'hull', name: 'Reinforced hull', max: 4, blurb: 'Adds maximum hull.', costs: [50, 90, 145, 205], gates: [6, 18, 34, 52] },
+  { id: 'afterburn', name: 'Afterburn', max: 3, blurb: 'Makes the fighter follow your drag faster.', costs: [40, 75, 120], gates: [3, 14, 28] },
+  { id: 'repair', name: 'Field repair', max: 2, blurb: 'Restores hull once or twice each level.', costs: [65, 115], gates: [8, 26] },
+  { id: 'sam', name: 'SAM drone', max: 3, blurb: 'Upgrades the wing drone: faster fire, then twin missiles, then heavier hits.', costs: [70, 120, 185], gates: [7, 22, 44] },
 ];
 
 export function todayKey(date = new Date()) {
@@ -77,6 +77,7 @@ function defaults() {
     walletChainId: null,
     wingmen: false,
     airdropEarned: 0,
+    chainCheckins: {},
     settings: {
       graphics: 'medium',
       difficulty: 'standard',
@@ -147,6 +148,7 @@ function migrate(raw) {
       ? null
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
+    chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }

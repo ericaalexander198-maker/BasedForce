@@ -1,6 +1,8 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
+import { BIOMES } from './scenery.js';
+import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
 import {
@@ -451,7 +453,7 @@ function applyTheme() {
   save.settings.theme = theme;
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#07060c' : '#3ec8d6');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#05060f' : '#0a1f3a');
 }
 
 function applySettings() {
@@ -476,14 +478,19 @@ function renderLevels() {
   $('airdrop-cap').textContent = MAX_AIRDROP_PER_PLAYER.toFixed(2);
   $('airdrop-earned').textContent = Number(save.airdropEarned || 0).toFixed(2);
   $('level-board-note').textContent = `Play is free. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Gift crates count only when collected.`;
+  const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
+  const next = Math.min(100, save.highestCleared + 1);
+  let current = null;
   for (let sector = 0; sector < 10; sector += 1) {
     const band = document.createElement('section');
     band.className = 'sortie-band';
-    const head = document.createElement('p');
-    head.className = 'sortie-label';
+    band.style.setProperty('--sector', accents[sector]);
     const from = sector * 10 + 1;
     const to = from + 9;
-    head.textContent = `Sector ${String(sector + 1).padStart(2, '0')} · Levels ${from}–${to}`;
+    const done = Math.max(0, Math.min(10, save.highestCleared - from + 1));
+    const head = document.createElement('div');
+    head.className = 'sortie-label';
+    head.innerHTML = `<span>Sector ${String(sector + 1).padStart(2, '0')}</span><strong>${BIOMES[sector].name}</strong><em>${done}/10</em><i style="--done:${done * 10}%"></i>`;
     const row = document.createElement('div');
     row.className = 'sortie-row';
     for (let i = from; i <= to; i += 1) {
@@ -491,19 +498,27 @@ function renderLevels() {
       const unlocked = isAdminUsername(save.username) || i === 1 || i <= save.highestCleared + 1;
       const cfg = levelConfig(i);
       const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
+      const mark = state === 'Cleared' ? '✓ clear' : state === 'Ready' ? '▶ play' : '🔒';
       btn.type = 'button';
       btn.disabled = !unlocked;
       btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} $BLUST`);
-      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-copy"><span class="level-state">${state}</span><span class="level-reward">${cfg.giftBudget.toFixed(2)} $BLUST</span></span>`;
+      btn.title = `${cfg.giftBudget.toFixed(2)} $BLUST`;
+      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-state">${mark}</span><span class="level-reward">${Math.round(cfg.giftBudget)} $B</span>`;
       if (i <= save.highestCleared) btn.classList.add('cleared');
       if (unlocked && i > save.highestCleared) btn.classList.add('ready');
       if (!unlocked) btn.classList.add('locked');
+      if (i === next) {
+        btn.classList.add('current');
+        current = btn;
+      }
       btn.addEventListener('click', () => askStart(i));
       row.appendChild(btn);
     }
     band.append(head, row);
     grid.appendChild(band);
   }
+  // Open the ladder at the next level to play, once the screen is visible.
+  if (current && next > 10) requestAnimationFrame(() => current.scrollIntoView({ block: 'center' }));
 }
 
 function drawHangarPreview() {
@@ -699,7 +714,39 @@ function askStart(level) {
   $('confirm-body').textContent = rewardEligible()
     ? `Starting this level is free. Collected gift crates can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`
     : 'Starting this level is free. You can play without reward eligibility. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST. No on-chain token or payouts are active.';
+  const gate = needsLevelCheckIn(save, level);
+  if (gate) $('confirm-body').textContent = `Level ${level} needs a check-in on Base: a 0 ETH transaction from your wallet. You pay only the network gas fee. Replaying cleared levels needs none.`;
+  $('btn-confirm-yes').textContent = gate ? 'Check in & start' : 'Start';
+  $('btn-confirm-yes').disabled = false;
   ui.confirm.classList.remove('hidden');
+}
+
+// A transaction that is still confirming is reused, so a retry never charges gas twice.
+const pendingCheckIns = new Map();
+
+async function checkInThenStart(level) {
+  const button = $('btn-confirm-yes');
+  button.disabled = true;
+  button.textContent = 'Confirm in wallet…';
+  try {
+    if (!pendingCheckIns.has(level)) {
+      await connectBaseWallet();
+      pendingCheckIns.set(level, sendLevelCheckIn(injectedWallet(), cleanWalletAddress(save.wallet), level));
+    }
+    const hash = await pendingCheckIns.get(level);
+    save.chainCheckins = { ...save.chainCheckins, [level]: hash };
+    persist();
+    pendingCheckIns.delete(level);
+    // Only start if the player is still waiting on this dialog.
+    if (ui.confirm.classList.contains('hidden') || pendingLevel !== level) return;
+    ui.confirm.classList.add('hidden');
+    startLevel(level);
+  } catch (err) {
+    pendingCheckIns.delete(level);
+    button.disabled = false;
+    button.textContent = 'Check in & start';
+    $('confirm-body').textContent = readableError(err && err.message, 'Check-in was not completed.');
+  }
 }
 
 function startLevel(level) {
@@ -926,8 +973,15 @@ function bind() {
     ui.confirm.classList.add('hidden');
   });
   $('btn-confirm-yes').addEventListener('click', () => {
+    if (!requirePlay()) {
+      ui.confirm.classList.add('hidden');
+      return;
+    }
+    if (needsLevelCheckIn(save, pendingLevel)) {
+      void checkInThenStart(pendingLevel);
+      return;
+    }
     ui.confirm.classList.add('hidden');
-    if (!requirePlay()) return;
     startLevel(pendingLevel);
   });
   $('btn-pause').addEventListener('click', () => {
@@ -1006,12 +1060,17 @@ game = new Game($('view'), {
     $('hud-fire').textContent = state.fireTier ? `${state.fireMode} ${state.fireTier}` : (state.fireMode || 'Forward shot');
     const quantumButton = $('btn-quantum');
     quantumButton.classList.toggle('active', state.quantumTime > 0);
+    // Ring: drains while firing, refills while cooling down (3s boost, 6s total).
+    const charge = state.quantumTime > 0
+      ? state.quantumTime / 3
+      : 1 - Math.min(1, (state.quantumCooldown || 0) / 6);
+    quantumButton.style.setProperty('--charge', `${Math.round(charge * 100)}%`);
     quantumButton.disabled = state.quantumCooldown > 0;
     $('quantum-status').textContent = state.quantumTime > 0
-      ? `FIRING · ${state.quantumTime.toFixed(1)}s`
+      ? 'FIRING'
       : state.quantumCooldown > 0
-        ? `COOLDOWN · ${state.quantumCooldown.toFixed(1)}s`
-        : 'READY · SPACE';
+        ? `${Math.ceil(state.quantumCooldown)}s`
+        : 'READY';
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {

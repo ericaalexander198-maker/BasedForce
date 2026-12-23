@@ -33,7 +33,7 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 
 ## How to play
 
-1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
+1. Open **Launch**, pick an unlocked level (1–100), and confirm. Level 1 and replays are free. Each new level from 2 up needs a check-in on Base: a 0 ETH transaction from your wallet, so you pay gas. The check is client-side and uses no contract.
 2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST.
 3. Drag with mouse or touch to move. Gift crates appear at random moments during the fight, while enemies are still on the arena. Waiting for a crate does not finish the level.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
