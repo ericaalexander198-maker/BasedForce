@@ -1,5 +1,6 @@
 import { isAdminUsername } from './weekly.js';
 import { cleanCountry } from './countries.js';
+import { cleanWalletAddress, cleanXHandle } from './profile.js';
 
 const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
@@ -58,6 +59,7 @@ function defaults() {
     highestCleared: 0,
     username: '',
     country: '',
+    xHandle: '',
     sessionToken: '',
     progressResetV1: true,
     lastCheckIn: null,
@@ -70,7 +72,7 @@ function defaults() {
     pointsConverted: true,
     sound: true,
     music: true,
-    wallet: null,
+    wallet: '',
     walletChainId: null,
     airdropEarned: 0,
     settings: {
@@ -120,6 +122,7 @@ function migrate(raw) {
     progressResetV1: true,
     username: typeof raw.username === 'string' ? raw.username : '',
     country: cleanCountry(raw.country),
+    xHandle: cleanXHandle(raw.xHandle),
     sessionToken: typeof raw.sessionToken === 'string' ? raw.sessionToken : '',
     unlockedSkins: Array.isArray(raw.unlockedSkins) ? raw.unlockedSkins : ['scout'],
     abilities,
@@ -133,8 +136,10 @@ function migrate(raw) {
     },
     sound: raw.sound !== false,
     music: raw.music !== false,
-    wallet: raw.wallet || null,
-    walletChainId: raw.walletChainId ?? null,
+    wallet: cleanWalletAddress(raw.wallet),
+    walletChainId: raw.walletChainId == null
+      ? null
+      : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }

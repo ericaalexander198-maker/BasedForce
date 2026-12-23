@@ -48,6 +48,7 @@
             <button id="btn-options" class="icon-btn" aria-label="Options">Options</button>
             <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
             <button id="btn-leaderboard" class="icon-btn" aria-label="Leaderboard">Leaderboard</button>
+            <button id="btn-profile" class="icon-btn" aria-label="Player profile">Profile</button>
             <button id="btn-admin" class="icon-btn hidden" aria-label="Admin" hidden>Admin</button>
           </div>
 
@@ -73,15 +74,15 @@
           </div>
           <div class="airdrop-board" id="airdrop-board">
             <div>
-              <span>Airdrop pool</span>
+              <span>Simulated budget</span>
               <strong id="airdrop-pool">100,000,000</strong>
             </div>
             <div>
-              <span>Player cap</span>
+              <span>Per-player cap</span>
               <strong id="airdrop-cap">10,000.00</strong>
             </div>
             <div>
-              <span>Earned</span>
+              <span>Earned in-game</span>
               <strong id="airdrop-earned">0.00</strong>
             </div>
           </div>
@@ -212,6 +213,37 @@
           <p id="username-error" class="muted"></p>
           <div class="row">
             <button id="btn-username-save" class="primary">Save username</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="profile" class="screen hidden">
+        <div class="panel profile-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Pilot profile</p>
+              <h2>Player profile</h2>
+            </div>
+            <button id="btn-profile-back" class="ghost">Back</button>
+          </div>
+          <p class="muted">Add your X handle and connect a Base wallet to qualify for simulated in-game $BLUST rewards. X handles are format-checked, not verified through X. Everyone can play. No on-chain token or payouts are active.</p>
+          <label class="opt profile-field">X handle
+            <input id="profile-x-handle" maxlength="16" placeholder="@yourhandle" autocomplete="off" autocapitalize="off" />
+          </label>
+          <section class="profile-wallet" aria-labelledby="profile-wallet-title">
+            <div>
+              <p class="eyebrow" id="profile-wallet-title">Base wallet</p>
+              <p id="profile-wallet-status" class="profile-wallet-status">Not connected</p>
+            </div>
+            <div class="profile-actions">
+              <button id="btn-wallet-connect" class="primary">Connect wallet</button>
+              <button id="btn-wallet-remove" class="ghost hidden">Remove wallet</button>
+            </div>
+          </section>
+          <p id="profile-reward-status" class="profile-reward-status" aria-live="polite"></p>
+          <p id="profile-error" class="muted" role="status"></p>
+          <div class="row">
+            <button id="btn-profile-save" class="primary">Save profile</button>
           </div>
         </div>
       </section>
