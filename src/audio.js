@@ -24,7 +24,7 @@ function playTone(ctx, dest, freq, dur, type, gain, slide, when) {
   osc.stop(when + dur);
 }
 
-function playNoise(ctx, dest, dur, gain, hp, when, seed = 1) {
+function playNoise(ctx, dest, dur, gain, cutoff, when, seed = 1, pass = 'highpass') {
   const frames = Math.max(1, Math.floor(ctx.sampleRate * dur));
   const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -36,8 +36,8 @@ function playNoise(ctx, dest, dur, gain, hp, when, seed = 1) {
   const src = ctx.createBufferSource();
   src.buffer = buffer;
   const filter = ctx.createBiquadFilter();
-  filter.type = 'highpass';
-  filter.frequency.value = hp;
+  filter.type = pass;
+  filter.frequency.value = cutoff;
   const amp = ctx.createGain();
   amp.gain.setValueAtTime(gain, when);
   amp.gain.exponentialRampToValueAtTime(0.0001, when + dur);
@@ -95,6 +95,27 @@ export function renderShot(ctx, dest, skinId = 'scout', when = ctx.currentTime) 
   return SHOT_PROFILES.scout;
 }
 
+// Combat impacts: soft sine and filtered noise, no buzzing saw or square waves.
+export function renderImpact(ctx, dest, kind, when = ctx.currentTime, step = 0) {
+  if (kind === 'hit') {
+    // A short glassy tick. The pitch steps around so rapid fire doesn't drone.
+    const pitch = [1320, 1480, 1175, 1568][step % 4];
+    playTone(ctx, dest, pitch, 0.05, 'sine', 0.022, -pitch * 0.45, when);
+  } else if (kind === 'explode') {
+    playTone(ctx, dest, 160, 0.28, 'sine', 0.11, -115, when);
+    playNoise(ctx, dest, 0.3, 0.07, 900, when, 17 + (step % 4), 'lowpass');
+    playTone(ctx, dest, 640, 0.12, 'triangle', 0.018, -420, when + 0.015);
+  } else if (kind === 'shield') {
+    playTone(ctx, dest, 660, 0.2, 'sine', 0.05, 330, when);
+    playTone(ctx, dest, 990, 0.24, 'sine', 0.03, 495, when + 0.03);
+  } else {
+    // Hull hit: a deep thump with a falling energy sweep.
+    playTone(ctx, dest, 120, 0.22, 'sine', 0.13, -70, when);
+    playTone(ctx, dest, 520, 0.2, 'triangle', 0.035, -380, when);
+    playNoise(ctx, dest, 0.12, 0.05, 1400, when, 29, 'lowpass');
+  }
+}
+
 // Synthwave loop: four-chord progression, 16 steps to the bar. Notes are MIDI numbers.
 const CHORDS = [[45, 57, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62]];
 const ARP = [1, 2, 3, 2, 1, 3, 2, 3];
@@ -141,11 +162,25 @@ export class Sfx {
     if (!ctx) return;
     renderShot(ctx, ctx.destination, skinId, ctx.currentTime);
   }
-  hit() { this.tone(180, 0.08, 'sawtooth', 0.04, -80); }
-  explode() { this.tone(90, 0.22, 'sawtooth', 0.07, -50); }
+  // Many hits can land in the same instant, so each kind has a minimum gap.
+  impact(kind, gap = 0) {
+    if (!this.enabled) return;
+    const ctx = this.ensure();
+    if (!ctx) return;
+    this.lastImpact = this.lastImpact || {};
+    const last = this.lastImpact[kind];
+    if (last && ctx.currentTime - last.at < gap) return;
+    const step = last ? last.step + 1 : 0;
+    this.lastImpact[kind] = { at: ctx.currentTime, step };
+    renderImpact(ctx, ctx.destination, kind, ctx.currentTime, step);
+  }
+
+  hit() { this.impact('hit', 0.09); }
+  explode() { this.impact('explode', 0.07); }
+  shield() { this.impact('shield'); }
   gift() { this.tone(880, 0.12, 'triangle', 0.05, 220); }
   ui() { this.tone(520, 0.07, 'triangle', 0.04); }
-  hurt() { this.tone(140, 0.16, 'square', 0.06, -60); }
+  hurt() { this.impact('hurt'); }
   win() {
     this.tone(523, 0.12, 'triangle', 0.05);
     setTimeout(() => this.tone(659, 0.12, 'triangle', 0.05), 110);
