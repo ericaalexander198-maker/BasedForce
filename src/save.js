@@ -162,6 +162,27 @@ function migrate(raw) {
   };
 }
 
+// Everything that belongs to one pilot. Sound, graphics and other settings stay with the device.
+const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'username', 'country', 'xHandle', 'sessionToken', 'wallet',
+  'walletChainId', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
+  'wingmen', 'quantum', 'allies', 'airdropEarned', 'chainCheckins', 'week', 'serverBalance', 'season'];
+
+// Puts the current pilot away on this device and brings out another one (or a brand new one).
+// The kept login is what lets a pilot sign back in without a password.
+export function switchAccount(save, username, keepLogin = true) {
+  const accounts = { ...(save.accounts || {}) };
+  if (save.username) {
+    const stored = {};
+    ACCOUNT_KEYS.forEach((key) => { stored[key] = save[key]; });
+    if (!keepLogin) stored.sessionToken = '';
+    accounts[save.username.toLowerCase()] = stored;
+  }
+  const fresh = { ...defaults(), serverBalance: null, season: save.season };
+  const next = accounts[String(username || '').toLowerCase()] || fresh;
+  ACCOUNT_KEYS.forEach((key) => { save[key] = next[key] === undefined ? fresh[key] : next[key]; });
+  save.accounts = accounts;
+}
+
 // Clears this browser's progress and purchases when the server starts a new season.
 export function resetProgress(save, season) {
   const fresh = defaults();

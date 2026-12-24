@@ -23,6 +23,7 @@ import {
   QUANTUM_COST,
   applyAdminUnlocks,
   resetProgress,
+  switchAccount,
   fireModeById,
   formatTokens,
   loadSave,
@@ -385,7 +386,7 @@ function adoptServer(player) {
   save.serverBalance = balance;
   save.points = Number(player.points) || 0;
   save.airdropEarned = Number(player.airdropEarned) || 0;
-  save.highestCleared = Math.max(save.highestCleared, Number(player.highestCleared) || 0);
+  save.highestCleared = Number(player.highestCleared) || 0; // the server decides what is unlocked
   if (player.week) save.week = player.week;
   persist();
   refreshStats();
@@ -987,6 +988,23 @@ function unlockAudio() {
   if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
 }
 
+// The login is put away on this device, so the same name can sign back in here.
+async function signOut() {
+  await sendSpending().catch(() => {}); // anything unsent stays stored with the account
+  switchAccount(save, '', !adminSession);
+  adminSession = false;
+  walletConnected = false;
+  persist();
+  refreshStats();
+  $('username-input').value = '';
+  $('username-country').value = '';
+  $('admin-password').value = '';
+  $('admin-password-field').classList.add('hidden');
+  $('username-error').textContent = '';
+  show('username');
+  toast('Signed out.');
+}
+
 function signedOut() {
   save.sessionToken = '';
   persist();
@@ -1031,8 +1049,17 @@ async function chooseUsername(raw, rawCountry, password) {
   if (!country) {
     throw new Error(COUNTRY_REQUIRED);
   }
+  const name = username.toLowerCase();
+  const stored = save.accounts?.[name];
+  // Changing pilots: each name has its own levels, $BLUST and purchases.
+  const changing = save.username ? save.username.toLowerCase() !== name : Boolean(stored);
+  const token = changing ? stored?.sessionToken || '' : save.sessionToken;
   try {
-    const result = await saveUsername(username, country, save.sessionToken, password);
+    const result = await saveUsername(username, country, token, password);
+    if (changing) {
+      switchAccount(save, username, !adminSession);
+      walletConnected = false;
+    }
     save.username = result.player.username;
     save.country = cleanCountry(result.player.country) || country;
     if (result.token) {
@@ -1044,8 +1071,7 @@ async function chooseUsername(raw, rawCountry, password) {
     adoptServer(result.player);
   } catch (err) {
     // The admin name never falls back to an offline profile.
-    if (isAdminUsername(username) || (err && [400, 401, 409, 429].includes(err.status))) throw err;
-    if (username.toLowerCase() !== String(save.username || '').toLowerCase()) save.sessionToken = '';
+    if (changing || isAdminUsername(username) || (err && [400, 401, 409, 429].includes(err.status))) throw err;
     save.username = username;
     save.country = country;
     adminSession = false;
@@ -1106,7 +1132,7 @@ function bind() {
   $('btn-username-save').addEventListener('click', async () => {
     $('username-error').textContent = '';
     try {
-      await chooseUsername($('username-input').value, $('username-country').value, $('admin-password').value);
+      await queued(() => chooseUsername($('username-input').value, $('username-country').value, $('admin-password').value));
       $('admin-password').value = '';
       $('admin-password-field').classList.add('hidden');
       show('menu');
@@ -1127,6 +1153,7 @@ function bind() {
     show('profile');
   });
   $('btn-profile-back').addEventListener('click', () => show('menu'));
+  $('btn-signout').addEventListener('click', () => queued(() => signOut()));
   $('btn-wallet-connect').addEventListener('click', async () => {
     $('profile-error').textContent = '';
     try {
