@@ -5,7 +5,6 @@ export const CAMPAIGN_WEEKS = 40;
 // While true, anyone with a username earns test $BLUST without a wallet or X handle.
 // Set to false before a real token.
 export const TEST_MODE = true;
-export const WEEKLY_LEVEL_CAP = 1250;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function campaignWeek(now = Date.now()) {

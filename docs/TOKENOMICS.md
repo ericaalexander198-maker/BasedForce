@@ -6,12 +6,12 @@ Released over 40 weeks, 7,500,000 per week. Start date is `CAMPAIGN_START` in `s
 
 | Part | 40-week pool | Per week | Max per player per week | In the game now |
 |---|---|---|---|---|
-| Play levels (30% kills, 70% final boss) | 150,000,000 | 3,750,000 | 1,250 | Yes |
+| Play levels (30% kills, 70% final boss) | 150,000,000 | 3,750,000 | No limit | Yes |
 | Weekly tasks and daily check-in | 75,000,000 | 1,875,000 | 625 | Yes |
 | Referrals | 45,000,000 | 1,125,000 | 375 | No, needs server work |
 | Weekly leaderboard (top 500) | 30,000,000 | 750,000 | by rank | Plan text only |
 
-With 3,000 active players at the maximum, the weekly pool is exactly used. A player can earn 90,000 over the campaign, plus any leaderboard share. With fewer players, the unused part stays in the treasury.
+**The per-player weekly limit on level earnings was removed on request.** A few heavy players or bots can now take far more than the weekly budget, and nothing stops the total at 300,000,000. Add a server-side pool limit before a real token.
 
 ## Shop
 Everything can be bought from the start, by price only. The whole shop costs about 40,000, so spending lowers what a player can later claim.
