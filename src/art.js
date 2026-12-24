@@ -693,14 +693,6 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true
     ctx.beginPath();
     ctx.ellipse(0, 3, 8, 14, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(30,34,40,0.75)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-21, -16);
-    ctx.lineTo(21, 20);
-    ctx.moveTo(21, -16);
-    ctx.lineTo(-21, 20);
-    ctx.stroke();
     ctx.fillStyle = trim;
     ctx.fillRect(-4, 7, 8, 7);
   } else if (type === 'twinfang') {
