@@ -242,6 +242,7 @@
           <p class="eyebrow">Pilot name</p>
           <h2>Choose a username</h2>
           <p>A username and country are required before play. Your country flag appears beside your username on the public leaderboard.</p>
+          <p class="muted">Each username is a separate pilot with its own levels and $BLUST. A new name starts at level 1.</p>
           <label class="opt">Username <input id="username-input" maxlength="16" autocomplete="username" /></label>
           <label class="opt">Country
             <select id="username-country" required>
@@ -295,6 +296,8 @@
           <div class="row">
             <button id="btn-profile-save" class="primary">Save profile</button>
           </div>
+          <button id="btn-signout" class="ghost">Sign out</button>
+          <p class="muted">You can sign back in with the same name on this device. There is no password, so anyone using this device can too.</p>
         </div>
       </section>
 
