@@ -2,6 +2,10 @@
 
 BasedForce is a 2D vertical shooter that runs in the browser. Drag or swipe to fly, guns fire automatically, and waves of original enemy craft come from the top of the screen.
 
+## Testing phase
+
+`TEST_MODE` in `src/campaign.js` lets anyone with a username earn test $BLUST without a wallet or X handle. Set it to `false` before a real token.
+
 ## Admin login
 
 Set `ADMIN_PASSWORD` in the Vercel project environment variables and redeploy. Without it the admin name cannot log in. Never commit the password.
