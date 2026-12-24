@@ -276,3 +276,11 @@ html[data-theme] .quantum-btn.hidden { display: none; }
 html[data-theme] .menu-hero h1.glitch { font-size: min(10cqw, 68px); max-width: 100%; white-space: nowrap; }
 html[data-theme] .menu-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 html[data-theme] .menu-tools .icon-btn { white-space: nowrap; font-size: clamp(9px, 2.6vw, 14px); padding-inline: 1px; }
+
+/* Hangar bay and equipment numbers */
+html[data-theme] #hangar-preview { height: clamp(220px, 40vh, 420px); }
+.hangar-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.hangar-stats div { display: flex; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid rgba(0, 229, 255, 0.4); font-size: 12px; }
+.hangar-stats b { color: #ffe66b; }
+html[data-theme] .card small.num { color: #7df3ff; }
+html[data-theme="light"] .card small.num, html[data-theme="light"] .hangar-stats b { color: inherit; font-weight: 700; }

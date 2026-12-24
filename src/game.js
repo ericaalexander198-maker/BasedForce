@@ -76,6 +76,7 @@ const QUANTUM_TIME = 3;
 const ALLY_TIME = 3;
 const ALLY_WAIT = 15;
 import { fireModeById, skinById } from './save.js';
+import { AFTERBURN_STEP, ALLY_DAMAGE, ALLY_INTERVAL, HULL_PER_LEVEL, RAPID_BONUS, SAM_DAMAGE, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats } from './stats.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -125,6 +126,30 @@ function drawTurret(ctx, enemy) {
   ctx.fill();
   ctx.restore();
   if (enemy.tankMuzzle > 0) drawGlow(ctx, '#ffdd66', enemy.x + Math.cos(enemy.aim) * 27 * scale, enemy.y - 6 + Math.sin(enemy.aim) * 27 * scale, 12 * scale, 1);
+}
+
+// Blades are drawn live on top of the helicopter so they can spin.
+function drawRotor(ctx, enemy, time) {
+  const scale = enemy.scale || 1.28;
+  ctx.save();
+  ctx.translate(enemy.x, enemy.y + 2 * scale);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = 'rgba(220, 235, 240, 0.1)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(time * 17);
+  ctx.fillStyle = '#20252b';
+  ctx.globalAlpha = 0.8;
+  ctx.fillRect(-21, -1, 42, 2);
+  ctx.fillRect(-1, -21, 2, 42);
+  ctx.fillStyle = '#ffd23a';
+  ctx.fillRect(-21, -1, 4, 2);
+  ctx.fillRect(17, -1, 4, 2);
+  ctx.beginPath();
+  ctx.arc(0, 0, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export class Game {
@@ -284,7 +309,7 @@ export class Game {
     this.shotStats = { total: 0, aimed: 0 };
     const skin = skinById(save.selectedSkin);
     this.skin = skin;
-    this.maxHp = 5 + this.cfg.hullBonus + (save.abilities.hull || 0) + (skin.hull || 0);
+    this.maxHp = 5 + this.cfg.hullBonus + (save.abilities.hull || 0) * HULL_PER_LEVEL + (skin.hull || 0);
     this.hp = this.maxHp;
     this.shield = save.abilities.aegis || 0;
     this.repairs = save.abilities.repair || 0;
@@ -360,6 +385,7 @@ export class Game {
       quantumOwned: Boolean(this.save?.quantum),
       allyTime: this.allyTime || 0,
       allyCooldown: this.allyCooldown || 0,
+      alliesOwned: Boolean(this.save?.allies),
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -379,7 +405,7 @@ export class Game {
 
   // Three laser planes join for a few seconds.
   callAllies() {
-    if (!this.playing || this.paused || this.ended || this.allyCooldown > 0) return false;
+    if (!this.playing || this.paused || this.ended || !this.save.allies || this.allyCooldown > 0) return false;
     this.allyTime = ALLY_TIME;
     this.allyCooldown = ALLY_TIME + ALLY_WAIT;
     this.allyTick = 0;
@@ -402,27 +428,20 @@ export class Game {
     this.allyTime = Math.max(0, this.allyTime - dt);
     this.allyTick -= dt;
     if (this.allyTick > 0) return;
-    this.allyTick = 0.15;
-    this.allyPlanes().forEach((plane) => {
-      this.enemies.forEach((enemy) => {
-        if (enemy.y > 0 && enemy.y < plane.y && Math.abs(enemy.x - plane.x) < this.enemyHitR(enemy) + 10) {
-          this.damageEnemy(enemy, 3, enemy.x, enemy.y);
-        }
+    this.allyTick = ALLY_INTERVAL;
+    this.allyPlanes().forEach((plane, i) => {
+      this.missiles.push({
+        x: plane.x, y: plane.y - 18, vx: (i - 1) * 40, vy: -320, life: 2.6,
+        damage: ALLY_DAMAGE, homing: 7, trail: [], color: '#ff5ac8',
       });
     });
+    this.hooks.onSfx('shoot', 'vanguard');
   }
 
   drawAllies(ctx) {
     if (!(this.allyTime > 0)) return;
     this.allyPlanes().forEach((plane) => {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(255, 45, 170, 0.45)';
-      ctx.fillRect(plane.x - 7, 0, 14, plane.y - 18);
-      ctx.fillStyle = '#ffd6f2';
-      ctx.fillRect(plane.x - 2, 0, 4, plane.y - 18);
-      ctx.restore();
-      drawGlow(ctx, '#ff2daa', plane.x, plane.y - 18, 16, 0.9);
+      drawGlow(ctx, '#ff2daa', plane.x, plane.y + 14, 18, 0.8);
       fighterSprite(ctx, 'vanguard', plane.x, plane.y, this.fighterScale() * 0.7);
     });
   }
@@ -469,7 +488,9 @@ export class Game {
     const mode = this.fireMode || 'forward';
     const tier = this.fireTier || 0;
     const quantumActive = this.quantumTime > 0;
-    const dmg = ((this.overdrive > 0 ? 4 : 2) + Math.max(0, tier - 1) * 0.7) * (quantumActive ? 3 : 1);
+    const boosted = (this.overdrive > 0 ? 2 : 1) * (quantumActive ? 3 : 1);
+    const dmg = fireStats(mode, tier, 0, this.save.selectedSkin).perHit * boosted;
+    const haste = 1 + rapid * RAPID_BONUS;
     const pierce = this.pierce > 0 ? 1 : 0;
     const nose = 24 * this.fighterScale();
     const boost = this.laneBoost > 0 ? 1 : 0;
@@ -479,11 +500,11 @@ export class Game {
       const width = 7 + tier * 3 + boost * 3;
       this.laserBeam = { x: this.player.x, y: this.player.y - nose, width, tier };
       if (this.laserTick <= 0) {
-        this.laserTick = Math.max(0.08, 0.14 - rapid * 0.012);
+        this.laserTick = 0.14 / haste;
         this.enemies.forEach((enemy) => {
           if (enemy.hp <= 0) return;
           if (Math.abs(enemy.x - this.player.x) < this.enemyHitR(enemy) + width && enemy.y < this.player.y) {
-            this.damageEnemy(enemy, dmg * 0.7, enemy.x, enemy.y);
+            this.damageEnemy(enemy, dmg, enemy.x, enemy.y);
           }
         });
         this.hooks.onSfx('shoot', this.save.selectedSkin);
@@ -493,16 +514,16 @@ export class Game {
     if (this.fireCd > 0) return;
     if (mode === 'burst') {
       if (this.burstLeft <= 0) this.burstLeft = 2 + tier;
-      this.fireCd = this.burstLeft > 1 ? 0.07 : Math.max(0.28, 0.46 - rapid * 0.03);
+      this.fireCd = (this.burstLeft > 1 ? 0.07 : 0.46) / haste;
       this.burstLeft -= 1;
     } else if (mode === 'missile') {
-      this.fireCd = Math.max(0.28, 0.52 - rapid * 0.03 - tier * 0.04);
+      this.fireCd = (0.52 - tier * 0.04) / haste;
     } else if (mode === 'sonic') {
-      this.fireCd = Math.max(0.22, 0.4 - rapid * 0.025);
+      this.fireCd = 0.4 / haste;
     } else if (mode === 'cluster') {
-      this.fireCd = Math.max(0.12, 0.22 - rapid * 0.018);
+      this.fireCd = 0.22 / haste;
     } else {
-      this.fireCd = Math.max(0.07, 0.16 - rapid * 0.018);
+      this.fireCd = 0.16 / haste;
     }
     const shot = (x, y, vx, vy, kind, color, extra = {}) => {
       this.pBullets.push({ x, y, vx, vy, dmg, pierce, hit: [], kind, color, ...extra });
@@ -532,7 +553,7 @@ export class Game {
           vx: (i === 0 ? -20 : 20),
           vy: -180,
           life: 2.8,
-          damage: 2.8 + tier * 0.9,
+          damage: dmg,
           homing: 3.4 + tier * 0.4,
           trail: [],
           player: true,
@@ -1061,7 +1082,7 @@ export class Game {
     this.dropDueGifts();
 
     this.invuln = Math.max(0, this.invuln - dt);
-    const follow = (18 + (this.save.abilities.afterburn || 0) * 3.2) * this.killSpeed * (this.speedBoost > 0 ? 1.35 : 1);
+    const follow = (18 + (this.save.abilities.afterburn || 0) * AFTERBURN_STEP) * this.killSpeed * (this.speedBoost > 0 ? 1.35 : 1);
     const speed = follow * (this.skin.speed || 1);
     let tx = this.pointer.active ? this.pointer.x : this.player.x;
     let ty = this.pointer.active ? this.pointer.y : this.player.y;
@@ -1111,7 +1132,7 @@ export class Game {
             vx: Math.cos(ang + spread) * 160,
             vy: Math.sin(ang + spread) * 160,
             life: 2.6,
-            damage: sam >= 3 ? 0.85 : 0.5,
+            damage: SAM_DAMAGE[sam] || SAM_DAMAGE[0],
             homing: 4.2 + sam * 0.6,
             trail: [],
           });
@@ -1124,9 +1145,9 @@ export class Game {
     this.firePlayer(dt, rapid);
     this.wingmanCd -= dt;
     if (this.wingmen && this.wingmanCd <= 0) {
-      this.wingmanCd = this.quantumTime > 0 ? 0.11 : 0.28;
+      this.wingmanCd = this.quantumTime > 0 ? 0.11 : WINGMAN_INTERVAL;
       const wingmanGap = 56 * this.fighterScale();
-      const wingmanDamage = this.quantumTime > 0 ? 3.6 : 1.2;
+      const wingmanDamage = WINGMAN_DAMAGE * (this.quantumTime > 0 ? 3 : 1);
       [-1, 1].forEach((side) => {
         this.pBullets.push({
           x: clamp(this.player.x + side * wingmanGap, 8, this.w - 8),
@@ -1527,11 +1548,12 @@ export class Game {
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
       enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level), enemy.heading || 0);
       if (enemy.type === 'tank' || enemy.type === 'tower') drawTurret(ctx, enemy);
+      if (enemy.type === 'chopper') drawRotor(ctx, enemy, this.levelTime || 0);
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
     this.drawAllies(ctx);
-    this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
+    this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail, m.color));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;
       if (!blink) {

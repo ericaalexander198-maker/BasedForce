@@ -8,18 +8,19 @@ const LEGACY = 'basedforce.save.v1';
 export const POINTS_PER_TOKEN = 10;
 export const WINGMEN_COST = 2575;
 export const QUANTUM_COST = 1500;
+export const ALLY_COST = 2000;
 
 export const SKINS = [
-  { id: 'scout', name: 'Scout', cost: 0, unlockLevel: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
-  { id: 'vanguard', name: 'Vanguard', cost: 225, unlockLevel: 0, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
-  { id: 'eclipse', name: 'Eclipse', cost: 375, unlockLevel: 0, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
-  { id: 'aurora', name: 'Aurora', cost: 550, unlockLevel: 0, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
-  { id: 'titan', name: 'Titan', cost: 750, unlockLevel: 0, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
-  { id: 'nova', name: 'Nova', cost: 1000, unlockLevel: 0, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
-  { id: 'wraith', name: 'Wraith', cost: 1325, unlockLevel: 0, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
-  { id: 'helios', name: 'Helios', cost: 1700, unlockLevel: 0, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
-  { id: 'bastion', name: 'Bastion', cost: 2125, unlockLevel: 0, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
-  { id: 'comet', name: 'Comet', cost: 2675, unlockLevel: 0, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
+  { id: 'scout', damage: 1, name: 'Scout', cost: 0, unlockLevel: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
+  { id: 'vanguard', damage: 1.05, name: 'Vanguard', cost: 225, unlockLevel: 0, blurb: 'Twin-engine fighter. +1 hull.', hull: 1, speed: 1 },
+  { id: 'eclipse', damage: 1.1, name: 'Eclipse', cost: 375, unlockLevel: 0, blurb: 'Stealth dart. Faster handling.', hull: 0, speed: 1.12 },
+  { id: 'aurora', damage: 1.15, name: 'Aurora', cost: 550, unlockLevel: 0, blurb: 'Energy-wing striker.', hull: 0, speed: 1.06 },
+  { id: 'titan', damage: 1.2, name: 'Titan', cost: 750, unlockLevel: 0, blurb: 'Heavy gunship. +2 hull.', hull: 2, speed: 0.92 },
+  { id: 'nova', damage: 1.25, name: 'Nova', cost: 1000, unlockLevel: 0, blurb: 'Starburst fighter with bright shots.', hull: 0, speed: 1.08 },
+  { id: 'wraith', damage: 1.3, name: 'Wraith', cost: 1325, unlockLevel: 0, blurb: 'Crescent craft. Fast and sharp.', hull: 0, speed: 1.16 },
+  { id: 'helios', damage: 1.35, name: 'Helios', cost: 1700, unlockLevel: 0, blurb: 'Solar lancer. +1 hull.', hull: 1, speed: 1.04 },
+  { id: 'bastion', damage: 1.4, name: 'Bastion', cost: 2125, unlockLevel: 0, blurb: 'Armored escort. +3 hull.', hull: 3, speed: 0.88 },
+  { id: 'comet', damage: 1.5, name: 'Comet', cost: 2675, unlockLevel: 0, blurb: 'Red interceptor with a long trail.', hull: 1, speed: 1.18 },
 ];
 
 export const FIRE_MODES = [
@@ -33,10 +34,10 @@ export const FIRE_MODES = [
 ];
 
 export const ABILITIES = [
-  { id: 'rapid', name: 'Rapid pulse', max: 4, blurb: 'Raises automatic fire rate.', costs: [200, 350, 525, 750], gates: [0, 0, 0, 0] },
+  { id: 'rapid', name: 'Rapid pulse', max: 4, blurb: '+12% fire rate and weapon damage per second per level.', costs: [200, 350, 525, 750], gates: [0, 0, 0, 0] },
   { id: 'aegis', name: 'Aegis shield', max: 3, blurb: 'Starts each level with shield hits.', costs: [225, 425, 675], gates: [0, 0, 0] },
   { id: 'magnet', name: 'Crate magnet', max: 3, blurb: 'Pulls gift crates toward your fighter.', costs: [225, 400, 625], gates: [0, 0, 0] },
-  { id: 'hull', name: 'Reinforced hull', max: 4, blurb: 'Adds maximum hull.', costs: [250, 450, 725, 1025], gates: [0, 0, 0, 0] },
+  { id: 'hull', name: 'Reinforced hull', max: 4, blurb: '+2 hull per level.', costs: [250, 450, 725, 1025], gates: [0, 0, 0, 0] },
   { id: 'afterburn', name: 'Afterburn', max: 3, blurb: 'Makes the fighter follow your drag faster.', costs: [200, 375, 600], gates: [0, 0, 0] },
   { id: 'repair', name: 'Field repair', max: 2, blurb: 'Restores hull once or twice each level.', costs: [325, 575], gates: [0, 0] },
   { id: 'sam', name: 'SAM drone', max: 3, blurb: 'Upgrades the wing drone: faster fire, then twin missiles, then heavier hits.', costs: [350, 600, 925], gates: [0, 0, 0] },
@@ -78,6 +79,7 @@ function defaults() {
     walletChainId: null,
     wingmen: false,
     quantum: false,
+    allies: false,
     airdropEarned: 0,
     chainCheckins: {},
     week: null,
@@ -152,6 +154,7 @@ function migrate(raw) {
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
     quantum: raw.quantum === true,
+    allies: raw.allies === true,
     chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
     serverBalance: Number.isFinite(raw.serverBalance) ? raw.serverBalance : null,
     week: raw.week && Array.isArray(raw.week.claimed) ? raw.week : null,
@@ -163,7 +166,7 @@ function migrate(raw) {
 export function resetProgress(save, season) {
   const fresh = defaults();
   ['testBalance', 'points', 'highestCleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
-    'fireModes', 'equippedFire', 'wingmen', 'quantum', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
+    'fireModes', 'equippedFire', 'wingmen', 'quantum', 'allies', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
   save.serverBalance = null;
   save.season = season;
 }
@@ -230,6 +233,7 @@ export function applyAdminUnlocks(state) {
     abilities,
     wingmen: true,
     quantum: true,
+    allies: true,
   };
 }
 

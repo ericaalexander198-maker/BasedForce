@@ -4,6 +4,8 @@ import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
 import { TEST_MODE, CAMPAIGN_WEEKS, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
 import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
+import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
+import { drawHangarScene } from './hangar.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
 import {
@@ -17,6 +19,7 @@ import {
   FIRE_MODES,
   SKINS,
   WINGMEN_COST,
+  ALLY_COST,
   QUANTUM_COST,
   applyAdminUnlocks,
   resetProgress,
@@ -633,32 +636,49 @@ function renderTasks() {
 }
 
 function drawHangarPreview() {
-  const canvas = $('hangar-preview');
-  const ctx = canvas.getContext('2d');
-  const w = canvas.clientWidth || 320;
-  const h = canvas.clientHeight || 180;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  canvas.width = Math.floor(w * dpr);
-  canvas.height = Math.floor(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const dark = save.settings.theme === 'dark';
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  if (dark) {
-    sky.addColorStop(0, '#1a2238');
-    sky.addColorStop(1, '#07060c');
-  } else {
-    sky.addColorStop(0, '#9aeff4');
-    sky.addColorStop(1, '#3ec8d6');
-  }
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = dark ? 'rgba(154, 216, 255, 0.28)' : 'rgba(255,255,255,0.35)';
-  for (let i = 0; i < 8; i += 1) {
-    ctx.beginPath();
-    ctx.ellipse((i * 47) % w, 18 + (i % 3) * 22, 16, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  drawFighter(ctx, save.selectedSkin, w * 0.5, h * 0.52 + Math.sin(previewTick) * 4, 1.624);
+  drawHangarScene($('hangar-preview'), playSave(), save.selectedSkin, save.equippedFire, previewTick);
+}
+
+const one = (value) => Number(value.toFixed(1));
+
+function renderHangarStats() {
+  const stats = loadoutStats(playSave(), save.equippedFire, save.selectedSkin);
+  const rows = [
+    ['Total damage / sec', one(stats.dps)],
+    ['Main gun damage / hit', one(stats.fire.perHit)],
+    ['Volleys / sec', one(stats.fire.rate)],
+    ['Speed', `${stats.speed}%`],
+    ['Hull', stats.hull],
+    ['Shield hits', stats.shield],
+    ['SAM drones / sec', one(stats.sam.dps)],
+    ['Wingmen / sec', one(stats.wing)],
+  ];
+  $('hangar-stats').innerHTML = rows.map(([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`).join('');
+}
+
+function skinNumbers(skin) {
+  return `Damage ×${skin.damage.toFixed(2)} · Speed ${Math.round(skin.speed * 100)}% · Hull ${5 + skin.hull}`;
+}
+
+function fireNumbers(mode, level, loadout) {
+  const at = (tier) => fireStats(mode.id, tier, loadout.abilities.rapid || 0, save.selectedSkin);
+  const now = at(Math.max(1, level));
+  const next = mode.id !== 'forward' && level > 0 && level < mode.max ? ` · next tier ${one(at(level + 1).dps)}` : '';
+  return `${one(now.perHit)} damage × ${now.hits} · ${one(now.rate)} volleys/s · ${one(now.dps)} damage/s${next}`;
+}
+
+function abilityNumbers(id, level, max) {
+  const value = (n) => {
+    if (id === 'rapid') return `+${Math.round(n * RAPID_BONUS * 100)}% fire rate`;
+    if (id === 'aegis') return `${n} shield hits`;
+    if (id === 'magnet') return `${70 + n * 36} pull range`;
+    if (id === 'hull') return `+${n * 2} hull`;
+    if (id === 'afterburn') return `${Math.round(((18 + n * 4.5) / 18) * 100)}% speed`;
+    if (id === 'repair') return `${n} repairs (50% hull each)`;
+    const sam = samStats(n);
+    return `${sam.damage} damage × ${sam.shots * 2} missiles · ${one(sam.dps)} damage/s`;
+  };
+  return level < max ? `Now: ${value(level)} → next: ${value(level + 1)}` : `Now: ${value(level)}`;
 }
 
 function canBuy(cost, gate) {
@@ -678,6 +698,7 @@ function renderHangar() {
   $('hangar-skin-name').textContent = `Equipped: ${equipped.name}`;
   $('hangar-fire-name').textContent = fireTier ? `Fire mode: ${fire.name} ${fireTier}/${fire.max}` : `Fire mode: ${fire.name}`;
   drawHangarPreview();
+  renderHangarStats();
   const skins = $('skin-list');
   skins.innerHTML = '';
   SKINS.forEach((skin) => {
@@ -688,7 +709,7 @@ function renderHangar() {
     swatch.className = 'swatch';
     drawSkinIcon(swatch, skin.id);
     const info = document.createElement('div');
-    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small>`;
+    info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small><small class="num">${skinNumbers(skin)}</small>`;
     const btn = document.createElement('button');
     if (!owned) {
       btn.textContent = buyLabel(skin.cost, skin.unlockLevel, false);
@@ -730,7 +751,7 @@ function renderHangar() {
     const gate = nextGate(mode, level);
     const tierText = mode.id === 'forward' ? 'Starter' : `${level}/${mode.max}`;
     const gateNote = cost != null ? `<small class="gate">${Number(cost).toFixed(2)} $BLUST</small>` : '';
-    card.innerHTML = `<div><strong>${mode.name} ${tierText}</strong><small>${mode.blurb}</small>${gateNote}</div>`;
+    card.innerHTML = `<div><strong>${mode.name} ${tierText}</strong><small>${mode.blurb}</small><small class="num">${fireNumbers(mode, level, loadout)}</small>${gateNote}</div>`;
     const actions = document.createElement('div');
     actions.className = 'card-actions';
     if (mode.id !== 'forward' && level < mode.max) {
@@ -776,7 +797,7 @@ function renderHangar() {
     const cost = nextCost(ab, level);
     const gate = nextGate(ab, level);
     const gateNote = cost != null ? `<small class="gate">${Number(cost).toFixed(2)} $BLUST</small>` : '';
-    card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small>${gateNote}</div>`;
+    card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small><small class="num">${abilityNumbers(ab.id, level, ab.max)}</small>${gateNote}</div>`;
     const btn = document.createElement('button');
     btn.textContent = buyLabel(cost, gate, level >= ab.max);
     btn.disabled = level >= ab.max || !canBuy(cost, gate);
@@ -800,7 +821,7 @@ function renderHangar() {
   const wingmanCard = document.createElement('div');
   wingmanCard.className = 'card';
   const wingmanInfo = document.createElement('div');
-  wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two compact escort fighters fly beside your jet and add covering fire. One-time unlock · ${WINGMEN_COST.toFixed(2)} simulated $BLUST.</small>`;
+  wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two escort fighters fly beside your jet: ${WINGMAN_DAMAGE} damage each, ${one((2 * WINGMAN_DAMAGE) / WINGMAN_INTERVAL)} damage/s. One-time unlock · ${WINGMEN_COST.toFixed(2)} simulated $BLUST.</small>`;
   const wingmanButton = document.createElement('button');
   wingmanButton.textContent = save.wingmen ? 'Owned' : `Buy ${WINGMEN_COST.toFixed(2)}`;
   wingmanButton.disabled = save.wingmen || save.testBalance < WINGMEN_COST;
@@ -821,7 +842,7 @@ function renderHangar() {
   const quantumCard = document.createElement('div');
   quantumCard.className = 'card';
   const quantumInfo = document.createElement('div');
-  quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then triples your fire for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} simulated $BLUST.</small>`;
+  quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then 3× damage and 2.5× fire rate for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} simulated $BLUST.</small>`;
   const quantumBuy = document.createElement('button');
   quantumBuy.textContent = save.quantum ? 'Owned' : `Buy ${QUANTUM_COST.toFixed(2)}`;
   quantumBuy.disabled = save.quantum || save.testBalance < QUANTUM_COST;
@@ -838,6 +859,27 @@ function renderHangar() {
   });
   quantumCard.append(quantumInfo, quantumBuy);
   wingmen.appendChild(quantumCard);
+
+  const allyCard = document.createElement('div');
+  allyCard.className = 'card';
+  const allyInfo = document.createElement('div');
+  allyInfo.innerHTML = `<strong>Ally reinforcement ${save.allies ? '· Owned' : ''}</strong><small>3 planes fire SAM missiles for 3 seconds, ${ALLY_DAMAGE} damage each (${Math.round((3 * ALLY_DAMAGE) / ALLY_INTERVAL)} damage/s). 15 second cooldown. One-time unlock · ${ALLY_COST.toFixed(2)} simulated $BLUST.</small>`;
+  const allyBuy = document.createElement('button');
+  allyBuy.textContent = save.allies ? 'Owned' : `Buy ${ALLY_COST.toFixed(2)}`;
+  allyBuy.disabled = save.allies || save.testBalance < ALLY_COST;
+  allyBuy.addEventListener('click', () => {
+    if (save.allies || save.testBalance < ALLY_COST) return;
+    save.testBalance = Number((save.testBalance - ALLY_COST).toFixed(2));
+    queueMicrotask(syncProgress);
+    save.allies = true;
+    persist();
+    sfx.ui();
+    renderHangar();
+    refreshStats();
+    toast('Ally reinforcement unlocked with simulated credits.');
+  });
+  allyCard.append(allyInfo, allyBuy);
+  wingmen.appendChild(allyCard);
 }
 
 function askStart(level) {
@@ -1229,6 +1271,7 @@ game = new Game($('view'), {
     };
     quantumButton.classList.toggle('hidden', !state.quantumOwned);
     paint(quantumButton, $('quantum-status'), state.quantumTime, 3, state.quantumCooldown, 10);
+    $('btn-ally').classList.toggle('hidden', !state.alliesOwned);
     paint($('btn-ally'), $('ally-status'), state.allyTime, 3, state.allyCooldown, 15);
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
