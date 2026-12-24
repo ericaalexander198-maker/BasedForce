@@ -69,7 +69,9 @@ const ENEMY_SHOTS = {
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
   tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel } from './levels.js';
+
+const QUANTUM_KILLS = 10;
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -297,6 +299,7 @@ export class Game {
     this.overdrive = 0;
     this.quantumTime = 0;
     this.quantumCooldown = 0;
+    this.quantumKills = 0;
     this.wingmen = save.wingmen === true;
     this.wingmanCd = 0;
     this.magnetBoost = 0;
@@ -348,6 +351,7 @@ export class Game {
       wingmen: this.wingmen,
       quantumTime: this.quantumTime || 0,
       quantumCooldown: this.quantumCooldown || 0,
+      quantumReady: this.quantumKills >= QUANTUM_KILLS && !(this.quantumCooldown > 0),
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -366,7 +370,8 @@ export class Game {
   }
 
   activatePostQuantum() {
-    if (!this.playing || this.paused || this.quantumCooldown > 0) return false;
+    if (!this.playing || this.paused || this.quantumCooldown > 0 || this.quantumKills < QUANTUM_KILLS) return false;
+    this.quantumKills = 0;
     this.quantumTime = 3;
     this.quantumCooldown = 6;
     this.fireCd = 0;
@@ -536,7 +541,7 @@ export class Game {
       }
       return;
     }
-    const pattern = wavePatternFor(this.waveIndex);
+    const pattern = wavePatternFor(this.waveIndex + this.level - 1);
     this.wavePattern = pattern.id;
     this.waveClock = 0;
     this.hooks.onWave(pattern.banner);
@@ -558,7 +563,7 @@ export class Game {
       const count = this.cfg.waveSize + 1 + (this.waveIndex % 2);
       const airPool = pool.filter((type) => !isGroundEnemyType(type));
       const groundType = this.waveIndex % 2 ? 'tank' : 'bunker';
-      this.spawnQueue = formationSlots(count, this.waveIndex, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
+      this.spawnQueue = formationSlots(count, this.waveIndex + this.level - 1, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
         type: i === 0 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
         x: slot.x,
         y: slot.y,
@@ -610,15 +615,13 @@ export class Game {
   }
 
   groundRouteXAt(type, worldY) {
-    if (type === 'gunboat') {
-      return clamp(
-        this.w * 0.73 + Math.sin(worldY * 0.0028) * this.w * 0.09 + Math.sin(worldY * 0.0064) * this.w * 0.025,
-        40,
-        this.w - 40,
-      );
-    }
+    const layout = layoutForLevel(this.level);
+    const river = type === 'gunboat';
+    const base = river ? layout.river : layout.road;
+    const swing = river ? layout.riverSwing : layout.roadSwing;
+    const phase = (this.level || 1) * 0.9 + (river ? 0 : 1.4);
     return clamp(
-      this.w * 0.3 + Math.sin(worldY * 0.0025 + 1.4) * this.w * 0.09 + Math.sin(worldY * 0.006) * this.w * 0.025,
+      this.w * base + Math.sin(worldY * 0.0026 * layout.bend + phase) * this.w * swing + Math.sin(worldY * 0.0062) * this.w * 0.025,
       40,
       this.w - 40,
     );
@@ -688,7 +691,8 @@ export class Game {
     const river = this.groundRouteXAt('gunboat', unit.worldY);
     if (type === 'tower') {
       this.towerSide = !this.towerSide;
-      unit.x = this.towerSide ? (road + river) / 2 : Math.max(34, road - 80);
+      // Either between the road and river, or on the far side of the road.
+      unit.x = this.towerSide ? (road + river) / 2 : clamp(road + (road < river ? -80 : 80), 34, this.w - 34);
     } else unit.x = type === 'rover' ? road : river;
     unit.fire = 1.2 + Math.random();
   }
@@ -1268,6 +1272,8 @@ export class Game {
     else this.dropDueGifts();
     this.enemies.filter((e) => e.hp <= 0 && !e.escaped).forEach((enemy) => {
       this.kills += 1;
+      this.quantumKills += 1;
+      if (this.quantumKills === QUANTUM_KILLS) this.hooks.onHud(this.hud());
       const boss = isBossType(enemy.type);
       if (boss) this.bossDown = true;
       const paid = runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);

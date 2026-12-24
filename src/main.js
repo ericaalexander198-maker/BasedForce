@@ -2,7 +2,7 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
-import { CAMPAIGN_WEEKS, WEEKLY_LEVEL_CAP, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
+import { TEST_MODE, CAMPAIGN_WEEKS, WEEKLY_LEVEL_CAP, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
 import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
@@ -161,7 +161,7 @@ function populateCountrySelect() {
 }
 
 function rewardEligible() {
-  return hasRewardProfile(save, walletConnected);
+  return TEST_MODE || hasRewardProfile(save, walletConnected);
 }
 
 function shortWallet(wallet) {
@@ -189,7 +189,9 @@ function updateProfileStatus() {
     ? 'Not connected'
     : `${shortWallet(wallet)} · ${walletConnected ? 'Base connected' : onBase ? 'Not connected' : 'Switch to Base'}`;
   $('btn-wallet-remove').classList.toggle('hidden', !wallet);
-  $('profile-reward-status').textContent = rewardEligible()
+  $('profile-reward-status').textContent = TEST_MODE
+    ? 'Testing phase: test $BLUST is earned without a wallet or X handle.'
+    : rewardEligible()
     ? 'Profile complete — simulated in-game $BLUST rewards are enabled. No on-chain token or payouts are active.'
     : 'Add a valid X handle and connect a Base wallet to enable simulated rewards. You can play without them.';
   $('profile-reward-status').classList.toggle('eligible', rewardEligible());
@@ -387,7 +389,7 @@ function adoptServer(player) {
 
 // The server pays rewards, so it needs the same X handle and wallet the screen shows.
 async function sendProfile() {
-  if (!save.sessionToken || !rewardEligible()) return;
+  if (!save.sessionToken || !hasRewardProfile(save, walletConnected)) return;
   await saveProfile(save.sessionToken, {
     xHandle: cleanXHandle(save.xHandle), wallet: cleanWalletAddress(save.wallet), walletChainId: save.walletChainId,
   });
@@ -1192,18 +1194,13 @@ game = new Game($('view'), {
     if (state.wingmen) $('hud-drone').textContent += ' · Wingmen';
     $('hud-fire').textContent = state.fireTier ? `${state.fireMode} ${state.fireTier}` : (state.fireMode || 'Forward shot');
     const quantumButton = $('btn-quantum');
+    // Hidden until 10 kills; then a ring drains while the 3 second boost fires.
+    quantumButton.classList.toggle('hidden', !(state.quantumReady || state.quantumTime > 0));
     quantumButton.classList.toggle('active', state.quantumTime > 0);
-    // Ring: drains while firing, refills while cooling down (3s boost, 6s total).
-    const charge = state.quantumTime > 0
-      ? state.quantumTime / 3
-      : 1 - Math.min(1, (state.quantumCooldown || 0) / 6);
+    const charge = state.quantumTime > 0 ? state.quantumTime / 3 : 1;
     quantumButton.style.setProperty('--charge', `${Math.round(charge * 100)}%`);
-    quantumButton.disabled = state.quantumCooldown > 0;
-    $('quantum-status').textContent = state.quantumTime > 0
-      ? 'FIRING'
-      : state.quantumCooldown > 0
-        ? `${Math.ceil(state.quantumCooldown)}s`
-        : 'READY';
+    quantumButton.disabled = !state.quantumReady;
+    $('quantum-status').textContent = state.quantumTime > 0 ? 'FIRING' : 'READY';
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {

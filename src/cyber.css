@@ -242,3 +242,27 @@ html[data-theme] :is(.screen, .pause-btn, .hud-score, .hud-gifts, .hud-drone, .h
 /* Stop iPad double-tap and pinch zoom from shifting the game */
 html, body { overscroll-behavior: none; touch-action: manipulation; }
 #app { position: fixed; inset: 0; overflow: hidden; }
+
+/* Landing page */
+html[data-theme] .menu-screen { background: radial-gradient(ellipse at 50% 18%, rgba(120, 30, 160, 0.55), rgba(4, 5, 16, 0.9) 70%); overflow-x: hidden; }
+.menu-screen::after { content: ''; position: absolute; left: -50%; right: -50%; bottom: 0; height: 42%; z-index: 0; pointer-events: none;
+  background-image: linear-gradient(rgba(0, 229, 255, 0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 45, 170, 0.35) 1px, transparent 1px);
+  background-size: 44px 44px; transform: perspective(260px) rotateX(58deg); transform-origin: bottom;
+  -webkit-mask-image: linear-gradient(transparent, #000 60%); mask-image: linear-gradient(transparent, #000 60%); }
+.menu-shell { position: relative; z-index: 1; }
+html[data-theme] .menu-hero h1.glitch { position: relative; display: inline-block; font-size: clamp(36px, 12vw, 84px); letter-spacing: 0.04em;
+  color: #fff; text-shadow: 0 0 12px var(--neon), 0 0 36px #ff2daa; }
+.glitch::before, .glitch::after { content: attr(data-text); position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.glitch::before { color: #00e5ff; animation: glitch 4s infinite steps(1); }
+.glitch::after { color: #ff2daa; animation: glitch 4s infinite steps(1) reverse; }
+@keyframes glitch { 0%, 100% { opacity: 0; transform: none; } 91% { opacity: 0.8; transform: translate(-4px, 1px); clip-path: inset(10% 0 55% 0); }
+  94% { opacity: 0.8; transform: translate(4px, -1px); clip-path: inset(60% 0 8% 0); } 97% { opacity: 0; } }
+.tagline { margin: 4px 0; font: 700 clamp(14px, 4vw, 20px) Orbitron, sans-serif; letter-spacing: 0.16em; text-transform: uppercase; color: #cfefff; }
+.tagline b { color: #ffe66b; text-shadow: 0 0 12px rgba(255, 45, 170, 0.9); }
+.hero-chips { display: flex; justify-content: center; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
+.hero-chips li { flex: 1; max-width: 120px; padding: 6px 4px; background: rgba(8, 12, 36, 0.8); border: 1px solid rgba(0, 229, 255, 0.55);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.hero-chips b { display: block; font: 800 22px Orbitron, sans-serif; color: var(--neon); }
+.hero-chips span { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #c9d6ff; }
+@media (max-height: 720px) { .hero-chips { display: none; } }
+@media (prefers-reduced-motion: reduce) { .glitch::before, .glitch::after { animation: none; } }
