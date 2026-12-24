@@ -71,6 +71,7 @@ const ENEMY_SHOTS = {
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel } from './levels.js';
 
+const QUAKE_TIME = 1.2;
 const QUANTUM_WAIT = 10;
 const QUANTUM_TIME = 3;
 const ALLY_TIME = 3;
@@ -304,6 +305,7 @@ export class Game {
     this.combo = 0;
     this.comboTime = 0;
     this.winTimer = 0;
+    this.quake = 0;
     this.blasts = [];
     this.boatTimer = 2;
     this.shotStats = { total: 0, aimed: 0 };
@@ -1362,6 +1364,12 @@ export class Game {
       this.hooks.onSfx('explode');
       this.destroyFx(enemy);
       if (enemy.r > 30 && this.settings.shake) this.shake = 0.32;
+      if (boss) {
+        // Incoming fire goes at once, so the impact never hides a bullet that can still hit.
+        this.eBullets = [];
+        this.eMissiles = [];
+        if (this.settings.shake) this.quake = QUAKE_TIME;
+      }
       this.dropLoot(enemy);
     });
     this.enemies = this.enemies.filter((e) => e.hp > 0 && !e.escaped);
@@ -1528,9 +1536,16 @@ export class Game {
 
   draw() {
     const ctx = this.ctx;
-    const shakeX = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
-    const shakeY = this.shake > 0 ? (Math.random() - 0.5) * 6 : 0;
-    ctx.setTransform(this.canvas.width / this.w, 0, 0, this.canvas.height / this.h, shakeX, shakeY);
+    // A boss kill hits hard and dies away; the picture zooms in a little so no edge shows.
+    const impact = this.quake > 0 && !this.paused ? (this.quake / QUAKE_TIME) ** 1.5 : 0;
+    const px = this.canvas.width / this.w;
+    const py = this.canvas.height / this.h;
+    const amp = impact * 18 * px;
+    const zoom = 1 + (amp * 2.4) / this.canvas.width;
+    const jitter = () => (Math.random() - 0.5) * 2 * amp + (this.shake > 0 ? (Math.random() - 0.5) * 6 : 0);
+    ctx.setTransform(px * zoom, 0, 0, py * zoom,
+      jitter() - (this.canvas.width * (zoom - 1)) / 2,
+      jitter() - (this.canvas.height * (zoom - 1)) / 2);
     const dark = this.settings.theme === 'dark';
     this.drawBattlefield(ctx);
     if (this.settings.graphics !== 'low') drawClouds(ctx, biomeIndex(this.level), this.w, this.h, this.groundScroll || 0);
@@ -1661,6 +1676,11 @@ export class Game {
       ctx.font = '700 28px Segoe UI, sans-serif';
       ctx.fillText('Paused', this.w / 2, this.h / 2);
     }
+    const flash = this.quake > 0 ? (this.quake - (QUAKE_TIME - 0.25)) / 0.25 : 0; // burst in the first quarter second
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255, 244, 214, ${0.45 * Math.min(1, flash)})`;
+      ctx.fillRect(-40, -40, this.w + 80, this.h + 80);
+    }
   }
 
   loop(now) {
@@ -1688,6 +1708,9 @@ export class Game {
       if (this.playing) this.hooks.onHud(this.hud());
     }
     if (this.shake > 0) this.shake -= dt;
+    if (this.quake > 0 && !this.paused) {
+      this.quake -= dt;
+    }
     this.update(dt);
     this.draw();
     requestAnimationFrame((t) => this.loop(t));
