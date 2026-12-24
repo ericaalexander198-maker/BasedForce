@@ -241,6 +241,7 @@ html[data-theme] :is(.screen, .pause-btn, .hud-score, .hud-gifts, .hud-drone, .h
 
 /* Stop iPad double-tap and pinch zoom from shifting the game */
 html, body { overscroll-behavior: none; touch-action: manipulation; }
+#app, #app .screen, #app .panel, #app button { touch-action: pan-x pan-y; }
 #app { position: fixed; inset: 0; overflow: hidden; }
 
 /* Landing page */

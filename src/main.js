@@ -481,7 +481,16 @@ async function openAdmin() {
         <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
         ${player.flags ? `<p class="muted">Flagged ${player.flags} times: ${player.lastFlag}</p>` : ''}
         <button class="primary" type="submit">Save player</button>
+        <button type="button" class="unlock-login">Unlock login (30 min)</button>
       `;
+      card.querySelector('.unlock-login').addEventListener('click', async () => {
+        try {
+          await patchAdminPlayer(save.sessionToken, player.username, { unlockLogin: true });
+          toast(`${player.username} can sign in again for 30 minutes.`);
+        } catch (err) {
+          $('admin-error').textContent = readableError(err && err.message, 'Could not unlock.');
+        }
+      });
       card.addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = new FormData(card);
@@ -933,8 +942,18 @@ function startLevel(level) {
     ? queued(async () => {
       await sendProfile();
       await sendSpending();
-      return (await startRunOnServer(save.sessionToken, level)).runId;
-    }).catch((err) => ({ error: readableError(err && err.message, 'the server was not reached.') }))
+      const start = () => startRunOnServer(save.sessionToken, level);
+      // One more try if the connection dropped (no status means the server never answered).
+      const run = await start().catch(async (err) => {
+        if (err && err.status) throw err;
+        await new Promise((done) => setTimeout(done, 1500));
+        return start();
+      });
+      return run.runId;
+    }).catch((err) => {
+      if (err && err.status === 401) signedOut();
+      return { error: readableError(err && err.message, 'the server was not reached.') };
+    })
     : Promise.resolve('');
   show('play');
   $('btn-pause').textContent = '❚❚';
@@ -968,6 +987,12 @@ function unlockAudio() {
   if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
 }
 
+function signedOut() {
+  save.sessionToken = '';
+  persist();
+  toast('You are signed out. Tap your pilot name to sign in again.');
+}
+
 async function restoreSession() {
   if (!save.sessionToken) return;
   try {
@@ -988,8 +1013,9 @@ async function restoreSession() {
     if (canPlay()) show('menu');
     else show('username');
   } catch (err) {
-    if (!(err && err.status === 503)) save.sessionToken = '';
+    // Only the server saying the login is invalid signs you out. A weak signal keeps it.
     adminSession = false;
+    if (err && err.status === 401) signedOut();
     persist();
     refreshStats();
     if (!canPlay()) show('username');
@@ -1019,9 +1045,9 @@ async function chooseUsername(raw, rawCountry, password) {
   } catch (err) {
     // The admin name never falls back to an offline profile.
     if (isAdminUsername(username) || (err && [400, 401, 409, 429].includes(err.status))) throw err;
+    if (username.toLowerCase() !== String(save.username || '').toLowerCase()) save.sessionToken = '';
     save.username = username;
     save.country = country;
-    save.sessionToken = '';
     adminSession = false;
     if (err && err.status === 503) {
       toast(readableError(err && err.message, 'Shared player storage is unavailable until Upstash Redis or Vercel KV is connected.'));
@@ -1311,7 +1337,10 @@ game = new Game($('view'), {
     currentRun = Promise.resolve('');
     queued(async () => {
       const runId = await run;
-      if (!runId || runId.error) throw new Error(runId ? runId.error : 'the server was not reached.');
+      if (!runId || runId.error) {
+        if (runId) throw new Error(runId.error);
+        throw new Error(save.sessionToken ? 'the server was not reached.' : 'you are signed out. Tap your pilot name in the menu to sign in.');
+      }
       const result = await finishRunOnServer(save.sessionToken, {
         runId, won: report.won, kills: report.kills, score, automated: navigator.webdriver === true,
       });
@@ -1339,6 +1368,8 @@ game = new Game($('view'), {
   },
 });
 
+// iPad Safari ignores the no-zoom setting, and a zoomed page cuts off the edges.
+['gesturestart', 'gesturechange'].forEach((name) => document.addEventListener(name, (event) => event.preventDefault(), { passive: false }));
 populateCountrySelect();
 bind();
 bindWalletEvents();
