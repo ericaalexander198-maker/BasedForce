@@ -266,3 +266,13 @@ html[data-theme] .menu-hero h1.glitch { position: relative; display: inline-bloc
 .hero-chips span { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #c9d6ff; }
 @media (max-height: 720px) { .hero-chips { display: none; } }
 @media (prefers-reduced-motion: reduce) { .glitch::before, .glitch::after { animation: none; } }
+
+/* Ally button sits bottom left, opposite Quantum */
+html[data-theme] .quantum-btn.ally-btn { right: auto; left: calc(14px + var(--safe-left, 0px)); }
+html[data-theme] .quantum-btn.ally-btn:not(.active) { --ring: #ff2daa; }
+html[data-theme] .quantum-btn.hidden { display: none; }
+/* Title scales with its column, so it can't be cut off; menu buttons stay in even rows */
+.menu-hero { container-type: inline-size; width: 100%; }
+html[data-theme] .menu-hero h1.glitch { font-size: min(10cqw, 68px); max-width: 100%; white-space: nowrap; }
+html[data-theme] .menu-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+html[data-theme] .menu-tools .icon-btn { white-space: nowrap; font-size: clamp(9px, 2.6vw, 14px); padding-inline: 1px; }

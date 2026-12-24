@@ -71,7 +71,10 @@ const ENEMY_SHOTS = {
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel } from './levels.js';
 
-const QUANTUM_KILLS = 10;
+const QUANTUM_WAIT = 10;
+const QUANTUM_TIME = 3;
+const ALLY_TIME = 3;
+const ALLY_WAIT = 15;
 import { fireModeById, skinById } from './save.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -159,6 +162,7 @@ export class Game {
         e.preventDefault();
         this.activatePostQuantum();
       }
+      if (e.key.toLowerCase() === 'e' && !e.repeat) this.callAllies();
       this.keys.add(e.key.toLowerCase());
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -298,8 +302,10 @@ export class Game {
     this.pierce = 0;
     this.overdrive = 0;
     this.quantumTime = 0;
-    this.quantumCooldown = 0;
-    this.quantumKills = 0;
+    this.quantumCooldown = QUANTUM_WAIT; // charges for 10 seconds first
+    this.allyTime = 0;
+    this.allyCooldown = 0;
+    this.allyTick = 0;
     this.wingmen = save.wingmen === true;
     this.wingmanCd = 0;
     this.magnetBoost = 0;
@@ -351,7 +357,9 @@ export class Game {
       wingmen: this.wingmen,
       quantumTime: this.quantumTime || 0,
       quantumCooldown: this.quantumCooldown || 0,
-      quantumReady: this.quantumKills >= QUANTUM_KILLS && !(this.quantumCooldown > 0),
+      quantumOwned: Boolean(this.save?.quantum),
+      allyTime: this.allyTime || 0,
+      allyCooldown: this.allyCooldown || 0,
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -369,11 +377,60 @@ export class Game {
     return this.paused;
   }
 
+  // Three laser planes join for a few seconds.
+  callAllies() {
+    if (!this.playing || this.paused || this.ended || this.allyCooldown > 0) return false;
+    this.allyTime = ALLY_TIME;
+    this.allyCooldown = ALLY_TIME + ALLY_WAIT;
+    this.allyTick = 0;
+    this.hooks.onHud(this.hud());
+    this.hooks.onSfx('shield');
+    return true;
+  }
+
+  allyPlanes() {
+    const rise = Math.min(1, (ALLY_TIME - this.allyTime) / 0.35); // fly in from below
+    return [0.2, 0.5, 0.8].map((lane, i) => ({
+      x: this.w * lane,
+      y: this.h - (i === 1 ? 70 : 100) * this.unit + (1 - rise) * 180,
+    }));
+  }
+
+  updateAllies(dt) {
+    this.allyCooldown = Math.max(0, (this.allyCooldown || 0) - dt);
+    if (this.allyTime <= 0) return;
+    this.allyTime = Math.max(0, this.allyTime - dt);
+    this.allyTick -= dt;
+    if (this.allyTick > 0) return;
+    this.allyTick = 0.15;
+    this.allyPlanes().forEach((plane) => {
+      this.enemies.forEach((enemy) => {
+        if (enemy.y > 0 && enemy.y < plane.y && Math.abs(enemy.x - plane.x) < this.enemyHitR(enemy) + 10) {
+          this.damageEnemy(enemy, 3, enemy.x, enemy.y);
+        }
+      });
+    });
+  }
+
+  drawAllies(ctx) {
+    if (!(this.allyTime > 0)) return;
+    this.allyPlanes().forEach((plane) => {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(255, 45, 170, 0.45)';
+      ctx.fillRect(plane.x - 7, 0, 14, plane.y - 18);
+      ctx.fillStyle = '#ffd6f2';
+      ctx.fillRect(plane.x - 2, 0, 4, plane.y - 18);
+      ctx.restore();
+      drawGlow(ctx, '#ff2daa', plane.x, plane.y - 18, 16, 0.9);
+      fighterSprite(ctx, 'vanguard', plane.x, plane.y, this.fighterScale() * 0.7);
+    });
+  }
+
   activatePostQuantum() {
-    if (!this.playing || this.paused || this.quantumCooldown > 0 || this.quantumKills < QUANTUM_KILLS) return false;
-    this.quantumKills = 0;
-    this.quantumTime = 3;
-    this.quantumCooldown = 6;
+    if (!this.playing || this.paused || !this.save.quantum || this.quantumCooldown > 0) return false;
+    this.quantumTime = QUANTUM_TIME;
+    this.quantumCooldown = QUANTUM_TIME + QUANTUM_WAIT;
     this.fireCd = 0;
     this.laserTick = 0;
     this.hooks.onHud(this.hud());
@@ -988,9 +1045,11 @@ export class Game {
     this.quantumTime = Math.max(0, this.quantumTime - dt);
     this.quantumCooldown = Math.max(0, this.quantumCooldown - dt);
     this.magnetBoost = Math.max(0, (this.magnetBoost || 0) - dt);
-    if (this.quantumCooldown > 0 || this.quantumWasBusy) {
+    this.updateAllies(dt);
+    const charging = this.quantumCooldown > 0 || this.allyCooldown > 0;
+    if (charging || this.quantumWasBusy) {
       this.ringClock = (this.ringClock || 0) - dt;
-      const finished = this.quantumCooldown <= 0;
+      const finished = !charging;
       if (this.ringClock <= 0 || finished) {
         this.ringClock = 0.1;
         this.hooks.onHud(this.hud());
@@ -1272,8 +1331,6 @@ export class Game {
     else this.dropDueGifts();
     this.enemies.filter((e) => e.hp <= 0 && !e.escaped).forEach((enemy) => {
       this.kills += 1;
-      this.quantumKills += 1;
-      if (this.quantumKills === QUANTUM_KILLS) this.hooks.onHud(this.hud());
       const boss = isBossType(enemy.type);
       if (boss) this.bossDown = true;
       const paid = runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);
@@ -1473,6 +1530,7 @@ export class Game {
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
+    this.drawAllies(ctx);
     this.missiles.forEach((m) => drawMissile(ctx, m.x, m.y, Math.atan2(m.vy, m.vx) + Math.PI / 2, m.trail));
     if (this.player && this.playing) {
       const blink = this.invuln > 0 && Math.floor(this.invuln * 16) % 2 === 0;

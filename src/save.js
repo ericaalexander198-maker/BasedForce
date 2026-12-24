@@ -7,6 +7,7 @@ const LEGACY = 'basedforce.save.v1';
 
 export const POINTS_PER_TOKEN = 10;
 export const WINGMEN_COST = 2575;
+export const QUANTUM_COST = 1500;
 
 export const SKINS = [
   { id: 'scout', name: 'Scout', cost: 0, unlockLevel: 0, blurb: 'Balanced starter interceptor.', hull: 0, speed: 1 },
@@ -76,6 +77,7 @@ function defaults() {
     wallet: '',
     walletChainId: null,
     wingmen: false,
+    quantum: false,
     airdropEarned: 0,
     chainCheckins: {},
     week: null,
@@ -149,6 +151,7 @@ function migrate(raw) {
       ? null
       : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
+    quantum: raw.quantum === true,
     chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
     serverBalance: Number.isFinite(raw.serverBalance) ? raw.serverBalance : null,
     week: raw.week && Array.isArray(raw.week.claimed) ? raw.week : null,
@@ -160,7 +163,7 @@ function migrate(raw) {
 export function resetProgress(save, season) {
   const fresh = defaults();
   ['testBalance', 'points', 'highestCleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
-    'fireModes', 'equippedFire', 'wingmen', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
+    'fireModes', 'equippedFire', 'wingmen', 'quantum', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
   save.serverBalance = null;
   save.season = season;
 }
@@ -225,6 +228,8 @@ export function applyAdminUnlocks(state) {
     unlockedSkins: SKINS.map((skin) => skin.id),
     fireModes,
     abilities,
+    wingmen: true,
+    quantum: true,
   };
 }
 

@@ -2,7 +2,7 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
-import { TEST_MODE, CAMPAIGN_WEEKS, WEEKLY_LEVEL_CAP, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
+import { TEST_MODE, CAMPAIGN_WEEKS, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
 import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
 import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
@@ -17,6 +17,7 @@ import {
   FIRE_MODES,
   SKINS,
   WINGMEN_COST,
+  QUANTUM_COST,
   applyAdminUnlocks,
   resetProgress,
   fireModeById,
@@ -535,9 +536,8 @@ function renderLevels() {
   const grid = $('level-grid');
   grid.innerHTML = '';
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
-  $('airdrop-cap').textContent = WEEKLY_LEVEL_CAP.toFixed(2);
   $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
-  $('level-board-note').textContent = `Play is free. Levels pay up to ${WEEKLY_LEVEL_CAP} $BLUST a week. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Kills and the final boss earn it.`;
+  $('level-board-note').textContent = `Play is free. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Kills and the final boss earn it.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
   const next = Math.min(100, save.highestCleared + 1);
   let current = null;
@@ -817,6 +817,27 @@ function renderHangar() {
   });
   wingmanCard.append(wingmanInfo, wingmanButton);
   wingmen.appendChild(wingmanCard);
+
+  const quantumCard = document.createElement('div');
+  quantumCard.className = 'card';
+  const quantumInfo = document.createElement('div');
+  quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then triples your fire for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} simulated $BLUST.</small>`;
+  const quantumBuy = document.createElement('button');
+  quantumBuy.textContent = save.quantum ? 'Owned' : `Buy ${QUANTUM_COST.toFixed(2)}`;
+  quantumBuy.disabled = save.quantum || save.testBalance < QUANTUM_COST;
+  quantumBuy.addEventListener('click', () => {
+    if (save.quantum || save.testBalance < QUANTUM_COST) return;
+    save.testBalance = Number((save.testBalance - QUANTUM_COST).toFixed(2));
+    queueMicrotask(syncProgress);
+    save.quantum = true;
+    persist();
+    sfx.ui();
+    renderHangar();
+    refreshStats();
+    toast('Quantum fire unlocked with simulated credits.');
+  });
+  quantumCard.append(quantumInfo, quantumBuy);
+  wingmen.appendChild(quantumCard);
 }
 
 function askStart(level) {
@@ -1154,6 +1175,9 @@ function bind() {
     applySettings();
     refreshPauseMenu();
   });
+  $('btn-ally').addEventListener('click', () => {
+    if (game.callAllies()) sfx.ui();
+  });
   $('btn-quantum').addEventListener('click', () => {
     if (!game.activatePostQuantum()) return;
     sfx.ui();
@@ -1194,13 +1218,18 @@ game = new Game($('view'), {
     if (state.wingmen) $('hud-drone').textContent += ' · Wingmen';
     $('hud-fire').textContent = state.fireTier ? `${state.fireMode} ${state.fireTier}` : (state.fireMode || 'Forward shot');
     const quantumButton = $('btn-quantum');
-    // Hidden until 10 kills; then a ring drains while the 3 second boost fires.
-    quantumButton.classList.toggle('hidden', !(state.quantumReady || state.quantumTime > 0));
-    quantumButton.classList.toggle('active', state.quantumTime > 0);
-    const charge = state.quantumTime > 0 ? state.quantumTime / 3 : 1;
-    quantumButton.style.setProperty('--charge', `${Math.round(charge * 100)}%`);
-    quantumButton.disabled = !state.quantumReady;
-    $('quantum-status').textContent = state.quantumTime > 0 ? 'FIRING' : 'READY';
+    // A button's ring drains while it is firing and refills while it recharges.
+    const paint = (button, label, time, duration, cooldown, wait) => {
+      const active = time > 0;
+      button.classList.toggle('active', active);
+      const charge = active ? time / duration : 1 - Math.min(1, cooldown / wait);
+      button.style.setProperty('--charge', `${Math.round(charge * 100)}%`);
+      button.disabled = active || cooldown > 0;
+      label.textContent = active ? 'FIRING' : cooldown > 0 ? `${Math.ceil(cooldown)}s` : 'READY';
+    };
+    quantumButton.classList.toggle('hidden', !state.quantumOwned);
+    paint(quantumButton, $('quantum-status'), state.quantumTime, 3, state.quantumCooldown, 10);
+    paint($('btn-ally'), $('ally-status'), state.allyTime, 3, state.allyCooldown, 15);
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {

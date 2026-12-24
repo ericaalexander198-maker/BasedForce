@@ -62,7 +62,7 @@ This is a **testing phase**.
 - Starting a level charges nothing.
 - Hangar upgrades cost $BLUST. Early levels stay playable with the starter Scout and forward shot.
 - Planned token supply is 1,000,000,000. 30% (300,000,000) is the community pool, tracked only as $BLUST accounting. See `docs/TOKENOMICS.md`.
-- Kills earn 30% of a level reward and the final boss 70%. Level 1 pays 300.00 and level 100 pays 700.00 in full. Each player earns at most 1,250.00 from levels per week.
+- Kills earn 30% of a level reward and the final boss 70%. Level 1 pays 300.00 and level 100 pays 700.00 in full. There is no weekly earning limit.
 - The pool runs as a 40-week campaign with weekly tasks. The shop is open from the start and priced in $BLUST.
 - Daily check-in adds 25.00 $BLUST.
 - Play starts after the player chooses a username.
