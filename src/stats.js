@@ -1,5 +1,5 @@
 // One source for equipment numbers, so the hangar shows exactly what the game does.
-// Damage is at level 1; it grows up to 3x by level 100.
+// Damage is the same at every level; better gear is what makes you stronger.
 import { skinById } from './save.js';
 
 // Damage per second (every projectile hitting) at tier 1. Rises with price.
@@ -34,6 +34,16 @@ export function samStats(level) {
   const interval = Math.max(0.32, 0.62 - level * 0.08);
   const damage = SAM_DAMAGE[level] || SAM_DAMAGE[0];
   return { damage, interval, shots, dps: (2 * shots * damage) / interval };
+}
+
+// How much stronger a loadout is than the free starter jet (1 = starter).
+export function powerRatio(loadout, fireMode, skinId) {
+  const starter = loadoutStats({ abilities: {} }, 'forward', 'scout').dps;
+  return Math.max(1, loadoutStats(loadout, fireMode, skinId).dps / starter);
+}
+
+export function starterDps() {
+  return loadoutStats({ abilities: {} }, 'forward', 'scout').dps;
 }
 
 export function loadoutStats(loadout, fireMode, skinId) {

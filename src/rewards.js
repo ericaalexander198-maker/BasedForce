@@ -1,13 +1,15 @@
 // How a run turns into $BLUST. The browser uses this for the live counter; the server uses
 // the same numbers to decide what is actually paid. 30% comes from ordinary kills and 70%
 // from the final boss of the level.
-import { giftBudgetForLevel, levelConfig } from './levels.js';
+import { giftBudgetForLevel, levelConfig, waveSizeFor } from './levels.js';
 
 export const KILL_SHARE = 0.3;
 
 export function expectedKills(level) {
   const cfg = levelConfig(level);
-  return cfg.waves * (cfg.waveSize + 2);
+  let total = 1; // the boss
+  for (let wave = 1; wave <= cfg.waves; wave += 1) total += waveSizeFor(level, wave);
+  return total;
 }
 
 export function runReward(level, kills, bossDown) {
