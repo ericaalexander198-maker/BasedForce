@@ -270,6 +270,8 @@ export class Game {
     this.spawnQueue = [];
     this.kills = 0;
     this.collected = 0;
+    // A level already cleared is for fun and score only.
+    this.replay = this.cfg.level <= (save.highestCleared || 0);
     const giftCount = this.cfg.level < 40 ? 5 : 4;
     const giftValues = splitGiftBudget(this.cfg.giftBudget, giftCount);
     const dropPlan = planGiftDrops(giftCount, this.cfg.waves);
@@ -1400,8 +1402,8 @@ export class Game {
       this.kills += 1;
       const boss = isBossType(enemy.type);
       if (boss) this.bossDown = true;
-      const paid = runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);
-      if (boss) this.hooks.onWave(`BOSS DOWN · +${(paid - this.tokens).toFixed(0)} $BLUST`);
+      const paid = this.replay ? 0 : runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);
+      if (boss) this.hooks.onWave(this.replay ? 'BOSS DOWN' : `BOSS DOWN · +${(paid - this.tokens).toFixed(0)} $BLUST`);
       this.tokens = paid;
       this.addCombo(enemy);
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
@@ -1445,7 +1447,7 @@ export class Game {
       this.floaters.push({
         x: clamp(this.player.x + side, 70, this.w - 70),
         y: Math.max(this.hudSafeTop() + 24, this.player.y - 86),
-        text: `+${gift.value.toFixed(2)} $BLUST`,
+        text: '+25 POINTS',
         life: 0.95,
       });
       this.hooks.onSfx('gift');
