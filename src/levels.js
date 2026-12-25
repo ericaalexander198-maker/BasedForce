@@ -18,8 +18,8 @@ export function levelConfig(level) {
     level: L,
     waves: 6 + Math.floor(t * 8),
     enemyHpMul: 1 + climb * 1.5,
-    fighterPower: 1 + climb * 2,
-    waveSize: 2 + Math.floor(t * 2),
+    waveStart: 2 + Math.floor(t * 2),
+    wavePeak: 6 + Math.floor(t * 4),
     enemyFireMul: 1.7,
     missileCap: 2 + Math.floor(t * 3),
     hullBonus: Math.floor(L / 20),
@@ -30,8 +30,21 @@ export function levelConfig(level) {
     spawnGap: Math.max(0.62, 0.92 - climb * 0.22),
     waveBreak: 1.8,
     aimedShare: 0.2 + climb * 0.08,
-    bossHpMul: 2.38 * (1 + climb * 0.68),
   };
+}
+
+// How far into the level a wave is: 0 for the first, 1 for the last.
+export function waveProgress(level, waveIndex) {
+  const { waves } = levelConfig(level);
+  return Math.min(1, Math.max(0, (waveIndex - 1) / (waves - 1)));
+}
+
+// Enemies per wave: a few at first, more and more after, with an easier breather every fourth wave.
+export function waveSizeFor(level, waveIndex) {
+  const cfg = levelConfig(level);
+  const size = cfg.waveStart + (cfg.wavePeak - cfg.waveStart) * waveProgress(level, waveIndex);
+  const breather = waveIndex % 4 === 0 && waveIndex < cfg.waves;
+  return Math.max(2, Math.round(size * (breather ? 0.6 : 1)));
 }
 
 export const NEW_ENEMY_TYPES = [

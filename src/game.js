@@ -69,7 +69,7 @@ const ENEMY_SHOTS = {
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
   tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel, waveProgress, waveSizeFor } from './levels.js';
 
 const QUAKE_TIME = 1.2;
 const QUANTUM_WAIT = 10;
@@ -77,7 +77,7 @@ const QUANTUM_TIME = 3;
 const ALLY_TIME = 3;
 const ALLY_WAIT = 15;
 import { fireModeById, skinById } from './save.js';
-import { AFTERBURN_STEP, ALLY_DAMAGE, ALLY_INTERVAL, HULL_PER_LEVEL, RAPID_BONUS, SAM_DAMAGE, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats } from './stats.js';
+import { AFTERBURN_STEP, ALLY_DAMAGE, ALLY_INTERVAL, HULL_PER_LEVEL, RAPID_BONUS, SAM_DAMAGE, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, powerRatio, starterDps } from './stats.js';
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -262,6 +262,9 @@ export class Game {
     this.level = this.cfg.level;
     this.waveIndex = 0;
     this.waveTimer = 1.1;
+    this.waveHeat = 1.5;
+    // Enemies toughen with your gear, but more slowly, so every upgrade still feels stronger.
+    this.power = powerRatio(save, save.equippedFire, save.selectedSkin);
     this.spawning = false;
     this.spawnQueue = [];
     this.kills = 0;
@@ -610,6 +613,7 @@ export class Game {
     this.waveIndex += 1;
     if (this.waveIndex > this.cfg.waves) {
       if (!this.bossSpawned) {
+        this.waveHeat = 1;
         this.bossSpawned = true;
         const boss = bossForLevel(this.level);
         const type = boss.id;
@@ -621,14 +625,19 @@ export class Game {
       }
       return;
     }
+    const progress = waveProgress(this.level, this.waveIndex);
+    const size = waveSizeFor(this.level, this.waveIndex);
+    this.waveHeat = 1.5 - 0.6 * progress; // how long enemies wait between shots
+    const gap = this.cfg.spawnGap * (1.1 - 0.55 * progress);
     const pattern = wavePatternFor(this.waveIndex + this.level - 1);
     this.wavePattern = pattern.id;
     this.waveClock = 0;
-    this.hooks.onWave(pattern.banner);
+    this.hooks.onWave(this.waveIndex === this.cfg.waves ? 'FINAL RUSH' : pattern.banner);
     const pool = enemyPoolForLevel(this.level);
     if (pattern.id === 'raid') {
-      const airPool = pool.filter((type) => !isGroundEnemyType(type));
-      const count = this.cfg.waveSize + 2;
+      const allAir = pool.filter((type) => !isGroundEnemyType(type));
+      const airPool = allAir.slice(0, Math.max(2, Math.ceil(allAir.length * (0.3 + 0.7 * progress))));
+      const count = size;
       const raidY = this.hudSafeTop() + 70;
       this.spawnQueue = Array.from({ length: count }, (_, i) => ({
         type: airPool[(this.waveIndex + i) % airPool.length],
@@ -637,19 +646,21 @@ export class Game {
         holdY: raidY,
         role: 'raid',
         raidIndex: i,
-        delay: 0.15 + i * 0.42,
+        delay: 0.15 + i * gap * 0.55,
       }));
     } else {
-      const count = this.cfg.waveSize + 1 + (this.waveIndex % 2);
-      const airPool = pool.filter((type) => !isGroundEnemyType(type));
+      const count = size;
+      // New enemy kinds join as the level goes on.
+      const allAir = pool.filter((type) => !isGroundEnemyType(type));
+      const airPool = allAir.slice(0, Math.max(2, Math.ceil(allAir.length * (0.3 + 0.7 * progress))));
       const groundType = this.waveIndex % 2 ? 'tank' : 'bunker';
       this.spawnQueue = formationSlots(count, this.waveIndex + this.level - 1, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
-        type: i === 0 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
+        type: i === 0 && this.waveIndex > 1 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
         x: slot.x,
         y: slot.y,
         holdY: slot.y,
         role: slot.role,
-        delay: 0.15 + i * this.cfg.spawnGap,
+        delay: 0.15 + i * gap,
       }));
     }
     this.spawning = true;
@@ -712,9 +723,18 @@ export class Game {
     const boss = isBossType(type);
     const ground = isGroundEnemyType(type);
     const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
-    const base = boss ? Math.round(bossById(type).hp * (this.cfg.bossHpMul || 2.1)) : body;
-    const spawned = Math.round(base * (boss ? 1 : this.cfg.enemyHpMul) * this.diff.hp) * 3;
-    const hp = Math.max(1, Math.round(spawned * 0.8));
+    const base = body;
+    const progress = this.bossSpawned ? 0.5 : waveProgress(this.level, this.waveIndex);
+    let hp;
+    if (boss) {
+      // Sized so a boss fight lasts roughly 22 to 40 seconds of steady hits.
+      const seconds = (22 + 18 * ((this.level - 1) / 99)) * (bossById(type).hp / 100 + 0.45) ** 0.35;
+      hp = starterDps() * (this.power || 1) ** 0.85 * seconds * this.diff.hp;
+    } else {
+      const toughness = (this.power || 1) ** 0.78 * (0.8 + 0.45 * progress);
+      hp = base * this.cfg.enemyHpMul * this.diff.hp * 2.4 * toughness;
+    }
+    hp = Math.max(1, Math.round(hp));
     const scale = boss ? this.bossScale() : ground ? 1.45 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
@@ -1031,9 +1051,27 @@ export class Game {
     return best;
   }
 
+  // At two thirds and one third health the boss gets angry: faster fire and escorts.
+  enrageBoss(boss) {
+    const stage = boss.hp < boss.maxHp / 3 ? 2 : boss.hp < (boss.maxHp * 2) / 3 ? 1 : 0;
+    if (stage <= (boss.stage || 0)) return;
+    boss.stage = stage;
+    this.hooks.onWave(stage === 2 ? 'BOSS ENRAGED · FINISH IT' : 'BOSS CALLS ESCORTS');
+    const air = enemyPoolForLevel(this.level).filter((type) => !isGroundEnemyType(type));
+    const top = this.hudSafeTop() + 60;
+    [0.15, 0.85, ...(stage === 2 ? [0.5] : [])].forEach((at, i) => {
+      this.spawnEnemy(air[(i + stage) % air.length], this.w * at, -40 - i * 20, 'sweep', top + i * 30);
+    });
+  }
+
   damageEnemy(enemy, amount, x, y) {
     if (enemy.hp <= 0) return;
-    enemy.hp -= amount * (this.cfg.fighterPower || 1);
+    if (isBossType(enemy.type)) {
+      // A boss can only lose so much per second, so no burst ends the fight at once.
+      amount = Math.min(amount, enemy.guard ?? enemy.maxHp / 14);
+      enemy.guard = (enemy.guard ?? enemy.maxHp / 14) - amount;
+    }
+    enemy.hp -= amount;
     enemy.flash = 0.1;
     this.burst(x, y, '#fff4c8', 5);
     this.hooks.onSfx('hit');
@@ -1232,6 +1270,11 @@ export class Game {
       }
 
       enemy.phase += dt * 1.6;
+      if (isBossType(enemy.type)) {
+        const limit = enemy.maxHp / 14;
+        enemy.guard = Math.min(limit, (enemy.guard ?? limit) + limit * dt);
+        this.enrageBoss(enemy);
+      }
       const fall = (enemy.r > 30 ? 70 : 110) * this.cfg.enemySpeedMul * this.diff.speed;
       if (enemy.r > 30) {
         if (enemy.y < enemy.holdY) enemy.y += fall * dt;
@@ -1268,7 +1311,7 @@ export class Game {
       }
       enemy.fire -= dt;
       if (enemy.fire <= 0 && enemy.y > 20) {
-        enemy.fire = (this.cfg.fireInterval * this.diff.fire * (enemy.r > 30 ? 1 : this.cfg.enemyFireMul)) * (enemy.r > 30 ? 0.55 : 0.9 + Math.random() * 0.35);
+        enemy.fire = (this.cfg.fireInterval * this.diff.fire * (enemy.r > 30 ? 1 : this.cfg.enemyFireMul)) * (enemy.r > 30 ? 0.55 * (1 - 0.18 * (enemy.stage || 0)) : (0.9 + Math.random() * 0.35) * (this.waveHeat || 1));
         this.enemyFire(enemy);
       }
       if (enemy.y > this.h + 20) {
