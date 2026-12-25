@@ -71,6 +71,7 @@ const ENEMY_SHOTS = {
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel, waveProgress, waveSizeFor } from './levels.js';
 
+const ENEMY_LIFE = 0.75; // one dial for every enemy and boss
 const QUAKE_TIME = 1.2;
 const QUANTUM_WAIT = 10;
 const QUANTUM_TIME = 3;
@@ -734,7 +735,7 @@ export class Game {
       const toughness = (this.power || 1) ** 0.78 * (0.8 + 0.45 * progress);
       hp = base * this.cfg.enemyHpMul * this.diff.hp * 2.4 * toughness;
     }
-    hp = Math.max(1, Math.round(hp));
+    hp = Math.max(1, Math.round(hp * ENEMY_LIFE));
     const scale = boss ? this.bossScale() : ground ? 1.45 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
