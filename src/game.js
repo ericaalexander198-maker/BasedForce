@@ -71,7 +71,7 @@ const ENEMY_SHOTS = {
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel, waveProgress, waveSizeFor } from './levels.js';
 
-const ENEMY_LIFE = 0.75; // one dial for every enemy and boss
+const ENEMY_LIFE = 0.6; // one dial for every enemy and boss
 const QUAKE_TIME = 1.2;
 const QUANTUM_WAIT = 10;
 const QUANTUM_TIME = 3;
