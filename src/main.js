@@ -576,7 +576,7 @@ function renderLevels() {
       btn.disabled = !unlocked;
       btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} $BLUST`);
       btn.title = `${cfg.giftBudget.toFixed(2)} $BLUST`;
-      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-state">${mark}</span><span class="level-reward">${Math.round(cfg.giftBudget)} $B</span>`;
+      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-state">${mark}</span><span class="level-reward">${i <= save.highestCleared ? 'Done' : `${Math.round(cfg.giftBudget)} $B`}</span>`;
       if (i <= save.highestCleared) btn.classList.add('cleared');
       if (unlocked && i > save.highestCleared) btn.classList.add('ready');
       if (!unlocked) btn.classList.add('locked');
