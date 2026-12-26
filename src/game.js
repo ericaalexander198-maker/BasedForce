@@ -155,6 +155,25 @@ function drawRotor(ctx, enemy, time) {
   ctx.restore();
 }
 
+// A small bar and percentage above a squad leader.
+function drawHealth(ctx, enemy) {
+  const share = Math.max(0, Math.min(1, enemy.hp / enemy.maxHp));
+  const width = 46;
+  const y = enemy.y - 30 * (enemy.scale || 1.28) - 6;
+  ctx.fillStyle = 'rgba(10, 8, 18, 0.85)';
+  ctx.fillRect(enemy.x - width / 2 - 2, y - 2, width + 4, 9);
+  ctx.fillStyle = share > 0.5 ? '#6dffb0' : share > 0.25 ? '#ffd23a' : '#ff4d5e';
+  ctx.fillRect(enemy.x - width / 2, y, width * share, 5);
+  ctx.font = '800 13px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(10, 8, 18, 0.9)';
+  ctx.strokeText(`${Math.ceil(share * 100)}%`, enemy.x, y - 5);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${Math.ceil(share * 100)}%`, enemy.x, y - 5);
+}
+
 export class Game {
   constructor(canvas, hooks) {
     this.canvas = canvas;
@@ -667,8 +686,55 @@ export class Game {
         delay: 0.15 + i * gap,
       }));
     }
+    // Every second wave, and the final rush, flies in behind a squad leader.
+    this.squadLeader = null;
+    if (pattern.id !== 'raid' && (this.waveIndex % 2 === 0 || this.waveIndex === this.cfg.waves)) this.formSquad();
     this.spawning = true;
     this.hooks.onHud(this.hud());
+  }
+
+  // The wave's aircraft fly in a V behind their leader. The wave stays the same size.
+  formSquad() {
+    const air = this.spawnQueue.filter((item) => !isGroundEnemyType(item.type));
+    if (!air.length) return;
+    const [lead, ...others] = air;
+    // A squad is always a real cluster, even early in a level.
+    const types = air.map((item) => item.type);
+    while (others.length < 6) {
+      const extra = { type: types[others.length % types.length] };
+      others.push(extra);
+      this.spawnQueue.push(extra);
+    }
+    const depth = Math.max(1, Math.ceil(others.length / 2));
+    const spacing = Math.min(56 * this.unit, (this.w * 0.5 - 40) / depth);
+    const rowGap = 34 * this.unit;
+    const holdY = this.hudSafeTop() + 50 + depth * rowGap;
+    Object.assign(lead, { type: 'commander', x: this.w * 0.5, y: holdY, holdY, role: 'leader', delay: 0.15 });
+    others.forEach((item, i) => {
+      const step = Math.floor(i / 2) + 1;
+      const offset = { x: (i % 2 ? 1 : -1) * step * spacing, y: -step * rowGap };
+      Object.assign(item, { x: this.w * 0.5 + offset.x, y: holdY + offset.y, holdY: holdY + offset.y, role: 'escort', offset, delay: 0.3 + i * 0.12 });
+    });
+    this.hooks.onWave('SQUAD LEADER INCOMING');
+  }
+
+  steerSquad(enemy, dt, fall) {
+    if (enemy.role === 'leader') {
+      if (enemy.y < enemy.holdY) enemy.y += fall * dt;
+      enemy.x = this.w * 0.5 + Math.sin((enemy.age || 0) * 0.7) * this.w * 0.18;
+      return;
+    }
+    const leader = this.squadLeader;
+    if (!leader || leader.hp <= 0) {
+      // Without a leader the formation breaks and each plane flies on its own.
+      enemy.role = 'hold';
+      enemy.homeX = enemy.x;
+      enemy.holdY = enemy.y;
+      return;
+    }
+    enemy.x += (leader.x + enemy.offset.x - enemy.x) * Math.min(1, dt * 3);
+    const wantY = leader.y + enemy.offset.y;
+    enemy.y += clamp(wantY - enemy.y, -fall * 2 * dt, fall * 2 * dt);
   }
 
   fighterScale() {
@@ -727,7 +793,7 @@ export class Game {
     const boss = isBossType(type);
     const ground = isGroundEnemyType(type);
     const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
-    const base = body;
+    const base = type === 'commander' ? 12 : body; // a squad leader is about as tough as a mid-size plane
     const progress = this.bossSpawned ? 0.5 : waveProgress(this.level, this.waveIndex);
     let hp;
     if (boss) {
@@ -874,13 +940,53 @@ export class Game {
     });
   }
 
+  rocket(x, y, angle, speed, color, turn = 0) {
+    if (this.eMissiles.length >= 24) return;
+    this.shotStats.total += 1;
+    this.eMissiles.push({ x, y, vx: Math.sin(angle) * speed, vy: Math.cos(angle) * speed, speed, turn, life: turn ? 3 : 6, color, trail: [] });
+  }
+
+  // Each rocket boss fires its own pattern. Angle 0 points straight down.
+  rocketSalvo(boss) {
+    const speed = this.cfg.bulletSpeed * this.diff.speed * 0.68;
+    const size = boss.scale || 1.5;
+    const rage = boss.stage || 0;
+    boss.volley = (boss.volley || 0) + 1;
+    const fire = (dx, dy, angle, color, turn, pace = 1) => this.rocket(boss.x + dx * size, boss.y + dy * size, angle, speed * pace, color, turn);
+    if (boss.type === 'hailstorm') {
+      // Fans from the two racks in turn.
+      const side = boss.volley % 2 ? -1 : 1;
+      for (let i = 0; i < 4 + rage; i += 1) fire(side * (30 + i * 5), 22, -side * 0.12 + side * i * 0.13, '#d8ff6a');
+    } else if (boss.type === 'trident') {
+      // Three heavy rockets that bend toward you for a moment.
+      [-40, 0, 40].forEach((dx) => fire(dx, 30, dx / 130, '#5fffe0', 0.9 + rage * 0.3, 0.9));
+    } else if (boss.type === 'novarack') {
+      // A turning ring.
+      const count = 7 + rage;
+      for (let i = 0; i < count; i += 1) fire(0, 0, -1.7 + (i * 3.4) / (count - 1) + (boss.volley % 2) * 0.22, '#ff7af0', 0, 0.8);
+    } else {
+      // A wall of rockets with one gap to slip through.
+      const lanes = Math.max(5, Math.min(9, Math.floor(this.w / 80)));
+      const gap = Math.floor(Math.random() * (lanes - 1));
+      for (let i = 0; i < lanes; i += 1) {
+        if (i !== gap && i !== gap + 1) this.rocket(((i + 0.5) / lanes) * this.w, boss.y + 24 * size, 0, speed * (0.72 + rage * 0.08), '#ffb15a');
+      }
+    }
+    this.hooks.onHud(this.hud());
+  }
+
   enemyFire(enemy) {
+    if (isBossType(enemy.type) && bossById(enemy.type).rockets) {
+      this.rocketSalvo(enemy);
+      return;
+    }
     const spec = ENEMY_SHOTS[enemy.type] || ENEMY_SHOTS.skitter;
     const spd = this.cfg.bulletSpeed * this.diff.speed * (spec.speed || 1);
     const planned = [];
     const add = (vx, vy) => planned.push({ vx, vy });
     const t = enemy.type;
-    if (t === 'skitter' || t === 'dart' || t === 'falcon' || t === 'needle' || t === 'delta' || t === 'chopper') add(0, spd * 0.78);
+    if (t === 'commander') [-60, 0, 60].forEach((vx) => add(vx, spd * 0.8));
+    else if (t === 'skitter' || t === 'dart' || t === 'falcon' || t === 'needle' || t === 'delta' || t === 'chopper') add(0, spd * 0.78);
     else if (t === 'twinfang' || t === 'manta' || t === 'scorpion') {
       add(-45, spd * 0.75);
       add(45, spd * 0.75);
@@ -1213,7 +1319,12 @@ export class Game {
     }
     if (this.spawning) {
       this.spawnQueue.forEach((item) => { item.delay -= dt; });
-      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => this.spawnEnemy(item.type, item.x, item.y, item.role, item.holdY, item.raidIndex));
+      this.spawnQueue.filter((item) => item.delay <= 0).forEach((item) => {
+        this.spawnEnemy(item.type, item.x, item.y, item.role, item.holdY, item.raidIndex);
+        const spawned = this.enemies[this.enemies.length - 1];
+        if (item.role === 'leader') this.squadLeader = spawned;
+        if (item.role === 'escort') spawned.offset = item.offset;
+      });
       this.spawnQueue = this.spawnQueue.filter((item) => item.delay > 0);
       if (!this.spawnQueue.length) this.spawning = false;
     }
@@ -1300,8 +1411,11 @@ export class Game {
           }
         }
       } else {
-        if (enemy.y < enemy.holdY) enemy.y += fall * dt;
-        this.steerWaveEnemy(enemy, dt);
+        if (enemy.role === 'leader' || enemy.role === 'escort') this.steerSquad(enemy, dt, fall);
+        else {
+          if (enemy.y < enemy.holdY) enemy.y += fall * dt;
+          this.steerWaveEnemy(enemy, dt);
+        }
         // Keep every enemy inside the strip the fighter can actually shoot.
         const reach = 34 * this.fighterScale();
         enemy.x = clamp(enemy.x, reach, this.w - reach);
@@ -1316,6 +1430,7 @@ export class Game {
       enemy.fire -= dt;
       if (enemy.fire <= 0 && enemy.y > 20) {
         enemy.fire = (this.cfg.fireInterval * this.diff.fire * (enemy.r > 30 ? 1 : this.cfg.enemyFireMul)) * (enemy.r > 30 ? 0.55 * (1 - 0.18 * (enemy.stage || 0)) : (0.9 + Math.random() * 0.35) * (this.waveHeat || 1));
+        if (isBossType(enemy.type) && bossById(enemy.type).rockets) enemy.fire *= enemy.type === 'manticore' ? 3.2 : 2.2;
         this.enemyFire(enemy);
       }
       if (enemy.y > this.h + 20) {
@@ -1355,12 +1470,14 @@ export class Game {
     });
     this.eMissiles.forEach((m) => {
       m.life -= dt;
-      if (this.player) {
+      const turn = m.turn ?? 2.4;
+      if (this.player && turn) {
         const dx = this.player.x - m.x;
         const dy = this.player.y - m.y;
         const len = Math.hypot(dx, dy) || 1;
-        m.vx += ((dx / len) * 180 - m.vx) * Math.min(1, dt * 2.4);
-        m.vy += ((dy / len) * 180 - m.vy) * Math.min(1, dt * 2.4);
+        const speed = m.speed || 180;
+        m.vx += ((dx / len) * speed - m.vx) * Math.min(1, dt * turn);
+        m.vy += ((dy / len) * speed - m.vy) * Math.min(1, dt * turn);
       }
       m.x += m.vx * dt;
       m.y += m.vy * dt;
@@ -1406,6 +1523,7 @@ export class Game {
       const paid = this.replay ? 0 : runReward(this.level, this.kills - (this.bossDown ? 1 : 0), this.bossDown);
       if (boss) this.hooks.onWave(this.replay ? 'BOSS DOWN' : `BOSS DOWN · +${(paid - this.tokens).toFixed(0)} $BLUST`);
       this.tokens = paid;
+      if (enemy.type === 'commander') this.floaters.push({ x: enemy.x, y: enemy.y, text: 'LEADER DOWN', life: 1 });
       this.addCombo(enemy);
       this.killSpeed = Math.min(1.7, this.killSpeed + 0.05);
       this.hooks.onSfx('explode');
@@ -1611,6 +1729,7 @@ export class Game {
       enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level), enemy.heading || 0);
       if (enemy.type === 'tank' || enemy.type === 'tower') drawTurret(ctx, enemy);
       if (enemy.type === 'chopper') drawRotor(ctx, enemy, this.levelTime || 0);
+      if (enemy.type === 'commander') drawHealth(ctx, enemy);
     });
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);

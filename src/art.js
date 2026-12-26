@@ -62,7 +62,12 @@ export const ENEMY_ART = {
   rover: { body: '#8a7a55', trim: '#e0604a', r: 19 },
   skiff: { body: '#5f7f91', trim: '#ffb347', r: 18 },
   gunboat: { body: '#55788a', trim: '#a7e4ef', r: 28 },
+  commander: { body: '#ffb21f', trim: '#fff2c2', r: 24 },
   overseer: { body: '#ff3355', trim: '#ffd36a', r: 40 },
+  hailstorm: { body: '#5f7f4a', trim: '#e8ff9a', r: 46 },
+  trident: { body: '#1fb5a8', trim: '#c8fff4', r: 45 },
+  novarack: { body: '#a23fd0', trim: '#ffc4fb', r: 46 },
+  manticore: { body: '#c2462c', trim: '#ffd9a0', r: 48 },
   warden: { body: '#6aa8ff', trim: '#dcecff', r: 42 },
   hydra: { body: '#39d6a6', trim: '#d7fff2', r: 42 },
   reaper: { body: '#c45cff', trim: '#f0d8ff', r: 42 },
@@ -80,6 +85,7 @@ export const ENEMY_ART = {
 };
 
 const BOSS_TYPES = new Set([
+  'hailstorm', 'trident', 'novarack', 'manticore',
   'overseer', 'warden', 'hydra', 'reaper', 'queen', 'tempest', 'colossus', 'crown',
   'seraph', 'dread', 'hollow', 'leviathan', 'omen', 'tyrant', 'apex',
 ]);
@@ -493,6 +499,107 @@ function drawCrown(ctx, body, trim) {
   ctx.fillStyle = '#ffe08a';
   ctx.fillRect(-20, 30, 5, 4);
   ctx.fillRect(15, 30, 5, 4);
+}
+
+// A rocket seen in its tube, nose pointing down at the player.
+function rocketTip(ctx, x, y, trim, size = 1) {
+  ctx.fillStyle = '#141018';
+  ctx.fillRect(x - 3.6 * size, y - 9 * size, 7.2 * size, 12 * size);
+  ctx.fillStyle = trim;
+  ctx.fillRect(x - 2.2 * size, y - 7 * size, 4.4 * size, 10 * size);
+  ctx.fillStyle = '#ff4a2a';
+  poly(ctx, [[x - 2.6 * size, y + 3 * size], [x + 2.6 * size, y + 3 * size], [x, y + 9 * size]]);
+}
+
+// The four rocket bosses, each with its own outline.
+function drawRocketBoss(ctx, type, body, trim) {
+  drawBossAura(ctx, body, 48);
+  if (type === 'hailstorm') {
+    // A wide flying launcher: two racks of tubes on a flat wing.
+    ctx.fillStyle = '#1a1e14';
+    poly(ctx, [[-62, -16], [62, -16], [56, 12], [-56, 12]]);
+    [-1, 1].forEach((side) => {
+      ctx.fillStyle = body;
+      poly(ctx, [[side * 22, -24], [side * 58, -24], [side * 58, 16], [side * 22, 16]]);
+      [30, 40, 50].forEach((x, i) => rocketTip(ctx, side * x, 20 + (i % 2) * 3, trim));
+    });
+    ctx.fillStyle = trim;
+    ctx.fillRect(-58, -20, 36, 3);
+    ctx.fillRect(22, -20, 36, 3);
+    ctx.fillStyle = body;
+    poly(ctx, [[-18, -30], [18, -30], [20, 12], [0, 32], [-20, 12]]);
+    drawBossEyes(ctx, [[0, 2, 8]], '#ffe08a');
+    return;
+  }
+  if (type === 'trident') {
+    // Three long prongs, each carrying a heavy rocket.
+    ctx.fillStyle = '#0d2624';
+    poly(ctx, [[-52, -30], [-30, -8], [30, -8], [52, -30], [44, 8], [-44, 8]]);
+    [-40, 0, 40].forEach((x) => {
+      const reach = x ? 26 : 34;
+      ctx.fillStyle = body;
+      poly(ctx, [[x - 9, -18], [x + 9, -18], [x + 6, reach - 8], [x - 6, reach - 8]]);
+      rocketTip(ctx, x, reach, trim, 1.5);
+    });
+    ctx.fillStyle = body;
+    poly(ctx, [[-30, -20], [0, -38], [30, -20], [20, 6], [-20, 6]]);
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.4;
+    strokePoly(ctx, [[-30, -20], [0, -38], [30, -20], [20, 6], [-20, 6]]);
+    drawBossEyes(ctx, [[-9, -12, 4], [9, -12, 4]], '#ffe08a');
+    return;
+  }
+  if (type === 'novarack') {
+    // A wheel of rockets pointing every way.
+    for (let i = 0; i < 8; i += 1) {
+      ctx.save();
+      ctx.rotate((i * Math.PI) / 4);
+      ctx.fillStyle = body;
+      ctx.fillRect(-7, 18, 14, 18);
+      rocketTip(ctx, 0, 38, trim, 1.15);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#220c2e';
+    ctx.beginPath();
+    ctx.arc(0, 0, 27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fill();
+    drawBossEyes(ctx, [[0, 0, 9]], '#ffe08a');
+    return;
+  }
+  // manticore: two tall silos joined by a narrow bridge.
+  ctx.fillStyle = '#2a100c';
+  ctx.fillRect(-30, -12, 60, 18);
+  [-1, 1].forEach((side) => {
+    ctx.fillStyle = body;
+    poly(ctx, [[side * 24, -40], [side * 50, -32], [side * 54, 22], [side * 22, 22]]);
+    ctx.fillStyle = trim;
+    ctx.fillRect(side * 38 - 13, -24, 26, 3);
+    ctx.fillRect(side * 38 - 13, -8, 26, 3);
+    [31, 45].forEach((x) => {
+      rocketTip(ctx, side * x, 8, trim);
+      rocketTip(ctx, side * x, 28, trim);
+    });
+  });
+  ctx.fillStyle = body;
+  poly(ctx, [[-16, -24], [16, -24], [22, 6], [0, 26], [-22, 6]]);
+  drawBossEyes(ctx, [[-7, -4, 3.6], [7, -4, 3.6]], '#ffe08a');
+}
+
+// Squad leader: a gold gunship with swept wings and a star.
+function drawCommander(ctx, body, trim) {
+  ctx.fillStyle = '#3a2200';
+  poly(ctx, [[0, 30], [10, 4], [33, -18], [26, -24], [8, -14], [0, -26], [-8, -14], [-26, -24], [-33, -18], [-10, 4]]);
+  ctx.fillStyle = body;
+  poly(ctx, [[0, 26], [8, 2], [28, -18], [9, -9], [0, -22], [-9, -9], [-28, -18], [-8, 2]]);
+  ctx.fillStyle = trim;
+  poly(ctx, [[0, -11], [2.6, -3], [11, -3], [4.4, 2], [7, 10], [0, 5], [-7, 10], [-4.4, 2], [-11, -3], [-2.6, -3]]);
 }
 
 function drawVariantBoss(ctx, type, body, trim) {
@@ -1104,6 +1211,10 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true
     strokePoly(ctx, [[0, -18], [8, -5], [10, 11], [0, 16], [-10, 11], [-8, -5]]);
     ctx.fillStyle = '#ffd36a';
     ctx.fillRect(-2, 8, 4, 6);
+  } else if (type === 'commander') {
+    drawCommander(ctx, body, trim);
+  } else if (['hailstorm', 'trident', 'novarack', 'manticore'].includes(type)) {
+    drawRocketBoss(ctx, type, body, trim);
   } else if (type === 'overseer') {
     drawOverseer(ctx, body, trim);
   } else if (type === 'hydra') {
@@ -1118,7 +1229,7 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true
     poly(ctx, [[0, art.r], [art.r * 0.7, -art.r * 0.2], [0, -art.r], [-art.r * 0.7, -art.r * 0.2]]);
   }
 
-  if (!BOSS_TYPES.has(type) && !isGroundEnemyType(type)) {
+  if (!BOSS_TYPES.has(type) && !isGroundEnemyType(type) && type !== 'commander') {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(0, 3, 2.6, 0, Math.PI * 2);

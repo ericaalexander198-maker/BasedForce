@@ -1147,7 +1147,7 @@ game = new Game($('view'), {
     if (bossOn) {
       $('hud-boss-name').textContent = state.bossName || 'Boss';
       $('hud-boss-fill').style.width = `${Math.round((state.bossHp / state.bossMax) * 100)}%`;
-      $('hud-boss-hp').textContent = `${state.bossHp}/${state.bossMax}`;
+      $('hud-boss-hp').textContent = `${Math.ceil((state.bossHp / state.bossMax) * 100)}%`;
     }
     $('move-hint').classList.toggle('hidden', !state.hint);
   },

@@ -86,6 +86,10 @@ export function enemyPoolForLevel(level) {
 
 export const BOSSES = [
   { id: 'overseer', name: 'Ion Marshal', power: 1, hp: 48 },
+  { id: 'hailstorm', name: 'Hail Battery', power: 1, hp: 52, rockets: true },
+  { id: 'trident', name: 'Trident Fang', power: 2, hp: 60, rockets: true },
+  { id: 'novarack', name: 'Nova Wheel', power: 4, hp: 70, rockets: true },
+  { id: 'manticore', name: 'Twin Silo', power: 6, hp: 82, rockets: true },
   { id: 'warden', name: 'Dock Warden', power: 2, hp: 54 },
   { id: 'hydra', name: 'Coil Hydra', power: 3, hp: 62 },
   { id: 'reaper', name: 'Night Reaper', power: 4, hp: 68 },
