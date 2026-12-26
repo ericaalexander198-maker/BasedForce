@@ -38,8 +38,12 @@ export function fetchMe(token) {
   return request('/api/me', { token });
 }
 
-export function saveUsername(username, country, token, password) {
-  return request('/api/username', { method: 'POST', token, body: { username, country, password } });
+export function authCall(step, body) {
+  return request(`/api/auth/${step}`, { method: 'POST', body });
+}
+
+export function authConfig() {
+  return request('/api/auth/config');
 }
 
 export function saveProgress(token, payload) {

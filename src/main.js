@@ -2,12 +2,11 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
-import { TEST_MODE, CAMPAIGN_WEEKS, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
-import { needsLevelCheckIn, sendLevelCheckIn } from './checkin.js';
+import { CAMPAIGN_WEEKS, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
-import { BASE_CHAIN_ID, cleanWalletAddress, cleanXHandle, hasRewardProfile } from './profile.js';
+import { cleanXHandle } from './profile.js';
 import {
   AIRDROP_POOL,
   CHECK_IN_REWARD,
@@ -24,6 +23,8 @@ import {
   applyAdminUnlocks,
   resetProgress,
   switchAccount,
+  mergeLoadout,
+  pickLoadout,
   fireModeById,
   formatTokens,
   loadSave,
@@ -44,7 +45,8 @@ import {
   claimReward,
   saveProfile,
   saveProgress,
-  saveUsername,
+  authCall,
+  authConfig,
 } from './api.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { ADMIN_UNAVAILABLE, cleanUsername, COUNTRY_REQUIRED, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
@@ -77,7 +79,8 @@ let pendingLevel = 1;
 let lastLevel = 1;
 let game;
 let previewTick = 0;
-let walletConnected = false;
+let authMode = 'login';
+let emailCodes = false;
 
 function persist() { writeSave(save); }
 
@@ -165,15 +168,6 @@ function populateCountrySelect() {
   });
 }
 
-function rewardEligible() {
-  return TEST_MODE || hasRewardProfile(save, walletConnected);
-}
-
-function shortWallet(wallet) {
-  const address = cleanWalletAddress(wallet);
-  return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : '';
-}
-
 function updateProfileStats() {
   const number = (value) => Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   $('pf-name').textContent = save.username || 'Pilot';
@@ -182,24 +176,10 @@ function updateProfileStats() {
   $('pf-points').textContent = number(save.points);
   $('pf-levels').textContent = `${save.highestCleared} / 100`;
   $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
-  const wallet = cleanWalletAddress(save.wallet);
-  $('pf-wallet').textContent = wallet ? shortWallet(wallet) : 'Not connected';
 }
 
 function updateProfileStatus() {
   updateProfileStats();
-  const wallet = cleanWalletAddress(save.wallet);
-  const onBase = Number(save.walletChainId) === BASE_CHAIN_ID;
-  $('profile-wallet-status').textContent = !wallet
-    ? 'Not connected'
-    : `${shortWallet(wallet)} · ${walletConnected ? 'Base connected' : onBase ? 'Not connected' : 'Switch to Base'}`;
-  $('btn-wallet-remove').classList.toggle('hidden', !wallet);
-  $('profile-reward-status').textContent = TEST_MODE
-    ? 'Testing phase: test $BLUST is earned without a wallet or X handle.'
-    : rewardEligible()
-    ? 'Profile complete — simulated in-game $BLUST rewards are enabled. No on-chain token or payouts are active.'
-    : 'Add a valid X handle and connect a Base wallet to enable simulated rewards. You can play without them.';
-  $('profile-reward-status').classList.toggle('eligible', rewardEligible());
 }
 
 function refreshStats() {
@@ -218,24 +198,18 @@ function refreshStats() {
   $('btn-theme-options').textContent = themeLabel;
   const checked = save.lastCheckIn === todayKey();
   const ended = campaignOver();
-  const eligible = rewardEligible();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : eligible
-      ? `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`
-      : 'Add your X handle and connect a Base wallet in Profile to enable simulated rewards.';
+    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`;
   if (ended) $('checkin-status').textContent = 'The campaign has ended.';
-  $('btn-checkin').disabled = checked || ended || !eligible;
-  $('btn-checkin').textContent = checked || ended ? 'Done' : eligible ? 'Check-in' : 'Rewards locked';
-  if (cleanUsername(save.username) && cleanCountry(save.country)) {
+  $('btn-checkin').disabled = checked || ended;
+  $('btn-checkin').textContent = checked || ended ? 'Done' : 'Check-in';
+  if (canPlay()) {
     $('username-status').textContent = `Playing as ${save.username}.`;
     $('btn-username').textContent = save.username;
-  } else if (cleanUsername(save.username)) {
-    $('username-status').textContent = 'Select a country before playing.';
-    $('btn-username').textContent = 'Choose country';
   } else {
-    $('username-status').textContent = 'Choose a username before playing.';
-    $('btn-username').textContent = 'Set username';
+    $('username-status').textContent = 'Sign in to play.';
+    $('btn-username').textContent = 'Sign in';
   }
   updateProfileStatus();
   const adminOpen = adminSession;
@@ -245,99 +219,7 @@ function refreshStats() {
 }
 
 function canPlay() {
-  return Boolean(cleanUsername(save.username) && cleanCountry(save.country));
-}
-
-function injectedWallet() {
-  const provider = window.ethereum;
-  return provider && typeof provider.request === 'function' ? provider : null;
-}
-
-function updateWalletState(address, chainId) {
-  const wallet = cleanWalletAddress(address);
-  save.wallet = wallet;
-  save.walletChainId = wallet && Number.isInteger(chainId) ? chainId : null;
-  walletConnected = Boolean(wallet && chainId === BASE_CHAIN_ID);
-  persist();
-  updateProfileStatus();
-  refreshStats();
-}
-
-async function refreshWalletConnection(acceptNewAccount = false) {
-  const provider = injectedWallet();
-  if (!provider) {
-    walletConnected = false;
-    updateProfileStatus();
-    refreshStats();
-    return;
-  }
-  try {
-    const [accounts, chain] = await Promise.all([
-      provider.request({ method: 'eth_accounts' }),
-      provider.request({ method: 'eth_chainId' }),
-    ]);
-    const account = Array.isArray(accounts) ? cleanWalletAddress(accounts[0]) : '';
-    const chainId = Number(chain);
-    if (account && (account === cleanWalletAddress(save.wallet) || acceptNewAccount)) updateWalletState(account, chainId);
-    else {
-      walletConnected = false;
-      updateProfileStatus();
-      refreshStats();
-    }
-  } catch {
-    walletConnected = false;
-    updateProfileStatus();
-    refreshStats();
-  }
-}
-
-function bindWalletEvents() {
-  const provider = injectedWallet();
-  if (!provider || typeof provider.on !== 'function') return;
-  provider.on('accountsChanged', () => { void refreshWalletConnection(true); });
-  provider.on('chainChanged', () => { void refreshWalletConnection(); });
-}
-
-async function connectBaseWallet() {
-  const provider = injectedWallet();
-  if (!provider) {
-    throw new Error('No compatible wallet found. Open the game in a browser with a Base-compatible wallet.');
-  }
-  const accounts = await provider.request({ method: 'eth_requestAccounts' });
-  const account = Array.isArray(accounts) ? cleanWalletAddress(accounts[0]) : '';
-  if (!account) throw new Error('The wallet did not share an account.');
-
-  let chainId = Number(await provider.request({ method: 'eth_chainId' }));
-  if (chainId !== BASE_CHAIN_ID) {
-    try {
-      await provider.request({
-        method: 'wallet_switchEthereumChain',
-        params: [{ chainId: '0x2105' }],
-      });
-    } catch (err) {
-      if (err && err.code === 4902) {
-        await provider.request({
-          method: 'wallet_addEthereumChain',
-          params: [{
-            chainId: '0x2105',
-            chainName: 'Base',
-            nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-            rpcUrls: ['https://mainnet.base.org'],
-            blockExplorerUrls: ['https://basescan.org'],
-          }],
-        });
-      } else {
-        throw new Error('Switch to Base in your wallet to connect.');
-      }
-      await provider.request({
-        method: 'wallet_switchEthereumChain',
-        params: [{ chainId: '0x2105' }],
-      });
-    }
-    chainId = Number(await provider.request({ method: 'eth_chainId' }));
-  }
-  if (chainId !== BASE_CHAIN_ID) throw new Error('Connect to Base to qualify for simulated rewards.');
-  updateWalletState(account, chainId);
+  return Boolean(save.sessionToken && cleanUsername(save.username) && cleanCountry(save.country));
 }
 
 async function savePlayerProfile() {
@@ -345,13 +227,9 @@ async function savePlayerProfile() {
   if (!xHandle) {
     throw new Error('Enter a valid X handle (1 to 15 letters, numbers, or underscores).');
   }
-  const wallet = cleanWalletAddress(save.wallet);
-  const walletChainId = wallet ? Number(save.walletChainId) : null;
   if (save.sessionToken) {
-    const result = await saveProfile(save.sessionToken, { xHandle, wallet, walletChainId });
+    const result = await saveProfile(save.sessionToken, { xHandle });
     save.xHandle = cleanXHandle(result.player.xHandle) || xHandle;
-    save.wallet = cleanWalletAddress(result.player.wallet);
-    save.walletChainId = result.player.walletChainId == null ? null : Number(result.player.walletChainId);
   } else {
     save.xHandle = xHandle;
   }
@@ -361,7 +239,7 @@ async function savePlayerProfile() {
 
 function requirePlay() {
   if (!canPlay()) {
-    show('username');
+    openGate();
     return false;
   }
   return true;
@@ -392,19 +270,11 @@ function adoptServer(player) {
   refreshStats();
 }
 
-// The server pays rewards, so it needs the same X handle and wallet the screen shows.
-async function sendProfile() {
-  if (!save.sessionToken || !hasRewardProfile(save, walletConnected)) return;
-  await saveProfile(save.sessionToken, {
-    xHandle: cleanXHandle(save.xHandle), wallet: cleanWalletAddress(save.wallet), walletChainId: save.walletChainId,
-  });
-}
-
 // Purchases made since the last sync are reported as spending.
 async function sendSpending() {
   if (!save.sessionToken || !cleanUsername(save.username)) return;
   const spend = save.serverBalance == null ? 0 : Math.max(0, Number((save.serverBalance - save.testBalance).toFixed(2)));
-  const result = await saveProgress(save.sessionToken, { spend });
+  const result = await saveProgress(save.sessionToken, { spend, loadout: pickLoadout(save) });
   if (spend) save.serverBalance = Number((save.serverBalance - spend).toFixed(2));
   adoptServer(result.player);
 }
@@ -478,20 +348,13 @@ async function openAdmin() {
         <label>$BLUST <input name="blustBalance" type="number" step="0.01" value="${Number(player.blustBalance || 0).toFixed(2)}" /></label>
         <label>Give extra $BLUST <input name="giveBlust" type="number" step="0.01" value="0" /></label>
         <label>Level progress <input name="highestCleared" type="number" min="0" max="100" value="${player.highestCleared || 0}" /></label>
+        <label>Gmail <input value="${player.email || 'none'}" readonly /></label>
+        <label>New password <input name="newPassword" type="text" minlength="8" autocomplete="off" placeholder="leave empty to keep" /></label>
         <label>Last login <input name="lastLogin" value="${player.lastLogin || ''}" /></label>
         <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
         ${player.flags ? `<p class="muted">Flagged ${player.flags} times: ${player.lastFlag}</p>` : ''}
         <button class="primary" type="submit">Save player</button>
-        <button type="button" class="unlock-login">Unlock login (30 min)</button>
       `;
-      card.querySelector('.unlock-login').addEventListener('click', async () => {
-        try {
-          await patchAdminPlayer(save.sessionToken, player.username, { unlockLogin: true });
-          toast(`${player.username} can sign in again for 30 minutes.`);
-        } catch (err) {
-          $('admin-error').textContent = readableError(err && err.message, 'Could not unlock.');
-        }
-      });
       card.addEventListener('submit', async (event) => {
         event.preventDefault();
         const form = new FormData(card);
@@ -504,6 +367,7 @@ async function openAdmin() {
             giveBlust: Number(form.get('giveBlust')) || undefined,
             highestCleared: Number(form.get('highestCleared')),
             lastLogin: String(form.get('lastLogin') || ''),
+            newPassword: String(form.get('newPassword') || '') || undefined,
           });
           toast('Player saved.');
           openAdmin();
@@ -550,7 +414,7 @@ function renderLevels() {
   grid.innerHTML = '';
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
-  $('level-board-note').textContent = `Play is free. Simulated in-game $BLUST requires an X handle and a connected Base wallet. No on-chain token or payouts are active. Kills and the final boss earn it.`;
+  $('level-board-note').textContent = `Play is free. $BLUST is simulated and in-game only. No on-chain token or payouts are active. Kills and the final boss earn it.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
   const next = Math.min(100, save.highestCleared + 1);
   let current = null;
@@ -596,12 +460,11 @@ function renderLevels() {
 
 async function claimFromServer(id) {
   if (!save.sessionToken) {
-    toast('Rewards need the online server. Save your username again.');
+    toast('Rewards need the online server. Please sign in again.');
     return false;
   }
   try {
     await queued(async () => {
-      await sendProfile();
       await sendSpending();
       const result = await claimReward(save.sessionToken, id);
       adoptServer(result.player);
@@ -619,7 +482,7 @@ function renderTasks() {
   const list = $('task-list');
   list.innerHTML = '';
   const week = weekState(save);
-  const open = rewardEligible() && !campaignOver();
+  const open = !campaignOver();
   WEEKLY_TASKS.forEach((task) => {
     const claimed = week.claimed.includes(task.id);
     const progress = Math.min(task.goal, week[task.stat]);
@@ -640,9 +503,7 @@ function renderTasks() {
   });
   $('task-note').textContent = campaignOver()
     ? 'The campaign has ended.'
-    : !rewardEligible()
-      ? 'Add your X handle and connect a Base wallet in Profile to claim tasks.'
-      : `Week ${week.n} of ${CAMPAIGN_WEEKS}. Tasks reset Monday 00:00 UTC. Daily check-in adds ${CHECK_IN_REWARD} $BLUST.`;
+    : `Week ${week.n} of ${CAMPAIGN_WEEKS}. Tasks reset Monday 00:00 UTC. Daily check-in adds ${CHECK_IN_REWARD} $BLUST.`;
 }
 
 function drawHangarPreview() {
@@ -897,42 +758,10 @@ function askStart(level) {
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
-  $('confirm-body').textContent = rewardEligible()
-    ? `Starting this level is free. Kills and the final boss can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`
-    : 'Starting this level is free. You can play without reward eligibility. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST. No on-chain token or payouts are active.';
-  const gate = needsLevelCheckIn(save, level);
-  if (gate) $('confirm-body').textContent = `Level ${level} needs a check-in on Base: a 0 ETH transaction from your wallet. You pay only the network gas fee. Replaying cleared levels needs none.`;
-  $('btn-confirm-yes').textContent = gate ? 'Check in & start' : 'Start';
+  $('confirm-body').textContent = `Starting this level is free. Kills and the final boss can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`;
+  $('btn-confirm-yes').textContent = 'Start';
   $('btn-confirm-yes').disabled = false;
   ui.confirm.classList.remove('hidden');
-}
-
-// A transaction that is still confirming is reused, so a retry never charges gas twice.
-const pendingCheckIns = new Map();
-
-async function checkInThenStart(level) {
-  const button = $('btn-confirm-yes');
-  button.disabled = true;
-  button.textContent = 'Confirm in wallet…';
-  try {
-    if (!pendingCheckIns.has(level)) {
-      await connectBaseWallet();
-      pendingCheckIns.set(level, sendLevelCheckIn(injectedWallet(), cleanWalletAddress(save.wallet), level));
-    }
-    const hash = await pendingCheckIns.get(level);
-    save.chainCheckins = { ...save.chainCheckins, [level]: hash };
-    persist();
-    pendingCheckIns.delete(level);
-    // Only start if the player is still waiting on this dialog.
-    if (ui.confirm.classList.contains('hidden') || pendingLevel !== level) return;
-    ui.confirm.classList.add('hidden');
-    startLevel(level);
-  } catch (err) {
-    pendingCheckIns.delete(level);
-    button.disabled = false;
-    button.textContent = 'Check in & start';
-    $('confirm-body').textContent = readableError(err && err.message, 'Check-in was not completed.');
-  }
 }
 
 let currentRun = Promise.resolve('');
@@ -941,7 +770,6 @@ function startLevel(level) {
   lastLevel = level;
   currentRun = save.sessionToken
     ? queued(async () => {
-      await sendProfile();
       await sendSpending();
       const start = () => startRunOnServer(save.sessionToken, level);
       // One more try if the connection dropped (no status means the server never answered).
@@ -988,27 +816,92 @@ function unlockAudio() {
   if (save.music) music.start(ui.hud.classList.contains('hidden') ? 'menu' : 'combat');
 }
 
-// The login is put away on this device, so the same name can sign back in here.
-async function signOut() {
-  await sendSpending().catch(() => {}); // anything unsent stays stored with the account
-  switchAccount(save, '', !adminSession);
-  adminSession = false;
-  walletConnected = false;
+const AUTH_TITLES = { login: 'Sign in', signup: 'Create account', reset: 'Reset password' };
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const show_ = (id, on) => $(id).classList.toggle('hidden', !on);
+  $('auth-title').textContent = AUTH_TITLES[mode];
+  show_('f-username', mode !== 'reset');
+  $('username-label').textContent = mode === 'login' ? 'Username or Gmail' : 'Username';
+  $('username-input').maxLength = mode === 'login' ? 80 : 16;
+  show_('f-email', mode !== 'login');
+  show_('f-code', mode !== 'login' && emailCodes);
+  show_('f-country', mode === 'signup');
+  $('password-label').textContent = mode === 'login' ? 'Password' : 'New password (8+ characters)';
+  $('password-input').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+  $('btn-username-save').textContent = mode === 'reset' ? 'Save new password' : AUTH_TITLES[mode];
+  $('btn-auth-switch').textContent = mode === 'login' ? 'Create an account' : 'I already have an account';
+  show_('btn-auth-forgot', mode === 'login' && emailCodes);
+  $('username-error').textContent = '';
+}
+
+function openGate(mode = 'login') {
+  ['username-input', 'email-input', 'code-input', 'password-input'].forEach((id) => { $(id).value = ''; });
+  setAuthMode(mode);
+  show('username');
+}
+
+// Brings the signed-in account onto this device.
+function enterAccount(result) {
+  const player = result.player;
+  if (String(save.username || '').toLowerCase() !== player.username.toLowerCase()) switchAccount(save, player.username, false);
+  save.username = player.username;
+  save.country = cleanCountry(player.country);
+  save.xHandle = cleanXHandle(player.xHandle);
+  save.sessionToken = result.token;
+  save.serverBalance = null;
+  adminSession = Boolean(result.admin) && isAdminUsername(save.username);
+  adoptServer(player);
+  mergeLoadout(save, player.loadout);
+  sanitizeLoadout(save);
   persist();
   refreshStats();
-  $('username-input').value = '';
-  $('username-country').value = '';
-  $('admin-password').value = '';
-  $('admin-password-field').classList.add('hidden');
-  $('username-error').textContent = '';
-  show('username');
+}
+
+async function submitAuth() {
+  const name = $('username-input').value.trim();
+  const email = $('email-input').value.trim();
+  const code = $('code-input').value.trim();
+  const password = $('password-input').value;
+  const country = cleanCountry($('username-country').value);
+  if (authMode !== 'reset' && !(authMode === 'login' ? name : cleanUsername(name))) throw new Error(authMode === 'login' ? 'Enter your username or Gmail.' : USERNAME_RULE);
+  if (authMode === 'signup' && !country) throw new Error(COUNTRY_REQUIRED);
+  if (!password) throw new Error('Enter your password.');
+  const body = authMode === 'login' ? { login: name, password, country: save.country }
+    : authMode === 'signup' ? { username: name, email, code, password, country }
+      : { email, code, password };
+  enterAccount(await authCall(authMode, body));
+  await sendSpending().catch(() => {});
+}
+
+async function sendEmailCode() {
+  const button = $('btn-send-code');
+  button.disabled = true;
+  $('username-error').textContent = 'Sending…';
+  try {
+    await authCall('code', { email: $('email-input').value, purpose: authMode === 'reset' ? 'reset' : 'signup' });
+    $('username-error').textContent = 'Code sent. Check your Gmail, including spam.';
+  } catch (err) {
+    $('username-error').textContent = readableError(err && err.message, 'Could not send the code.');
+  }
+  button.disabled = false;
+}
+
+async function signOut() {
+  await sendSpending().catch(() => {}); // anything unsent stays stored with the account
+  switchAccount(save, '', false);
+  adminSession = false;
+  persist();
+  refreshStats();
+  openGate();
   toast('Signed out.');
 }
 
 function signedOut() {
   save.sessionToken = '';
   persist();
-  toast('You are signed out. Tap your pilot name to sign in again.');
+  toast('You are signed out. Please sign in again.');
 }
 
 async function restoreSession() {
@@ -1018,80 +911,29 @@ async function restoreSession() {
     if (cleanUsername(me.player && me.player.username)) save.username = me.player.username;
     save.country = cleanCountry(me.player && me.player.country) || save.country;
     save.xHandle = cleanXHandle(me.player && me.player.xHandle);
-    save.wallet = cleanWalletAddress(me.player && me.player.wallet);
-    save.walletChainId = me.player && me.player.walletChainId != null
-      ? Number(me.player.walletChainId)
-      : null;
-    walletConnected = false;
     adminSession = Boolean(me.admin) && isAdminUsername(save.username);
     adoptServer(me.player);
+    mergeLoadout(save, me.player && me.player.loadout, false);
     sanitizeLoadout(save);
     persist();
     refreshStats();
     if (canPlay()) show('menu');
-    else show('username');
+    else openGate();
   } catch (err) {
     // Only the server saying the login is invalid signs you out. A weak signal keeps it.
     adminSession = false;
     if (err && err.status === 401) signedOut();
     persist();
     refreshStats();
-    if (!canPlay()) show('username');
+    if (!canPlay()) openGate();
   }
-}
-
-async function chooseUsername(raw, rawCountry, password) {
-  const username = cleanUsername(raw);
-  if (!username) {
-    throw new Error(USERNAME_RULE);
-  }
-  const country = cleanCountry(rawCountry);
-  if (!country) {
-    throw new Error(COUNTRY_REQUIRED);
-  }
-  const name = username.toLowerCase();
-  const stored = save.accounts?.[name];
-  // Changing pilots: each name has its own levels, $BLUST and purchases.
-  const changing = save.username ? save.username.toLowerCase() !== name : Boolean(stored);
-  const token = changing ? stored?.sessionToken || '' : save.sessionToken;
-  try {
-    const result = await saveUsername(username, country, token, password);
-    if (changing) {
-      switchAccount(save, username, !adminSession);
-      walletConnected = false;
-    }
-    save.username = result.player.username;
-    save.country = cleanCountry(result.player.country) || country;
-    if (result.token) {
-      if (result.token !== save.sessionToken) save.serverBalance = null;
-      save.sessionToken = result.token;
-    }
-    if (Number.isFinite(Number(result.player.points))) save.points = Number(result.player.points);
-    adminSession = Boolean(result.admin) && isAdminUsername(save.username);
-    adoptServer(result.player);
-  } catch (err) {
-    // The admin name never falls back to an offline profile.
-    if (changing || isAdminUsername(username) || (err && [400, 401, 409, 429].includes(err.status))) throw err;
-    save.username = username;
-    save.country = country;
-    adminSession = false;
-    if (err && err.status === 503) {
-      toast(readableError(err && err.message, 'Shared player storage is unavailable until Upstash Redis or Vercel KV is connected.'));
-    }
-  }
-  sanitizeLoadout(save);
-  persist();
-  refreshStats();
 }
 
 function bind() {
   document.body.addEventListener('pointerdown', unlockAudio, { once: false });
   $('btn-checkin').addEventListener('click', async () => {
     unlockAudio();
-    if (!rewardEligible()) {
-      show('profile');
-      return;
-    }
+    if (!requirePlay()) return;
     if (save.lastCheckIn === todayKey() || campaignOver()) return;
     if (await claimFromServer('checkin')) {
       save.lastCheckIn = todayKey();
@@ -1124,27 +966,30 @@ function bind() {
   $('btn-admin-back').addEventListener('click', () => show('menu'));
   $('btn-username').addEventListener('click', () => {
     sfx.ui();
-    $('username-input').value = save.username || '';
-    $('username-country').value = cleanCountry(save.country);
-    $('username-error').textContent = '';
-    show('username');
+    if (canPlay()) {
+      $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
+      $('profile-error').textContent = '';
+      updateProfileStatus();
+      show('profile');
+    } else openGate();
   });
-  $('btn-username-save').addEventListener('click', async () => {
+  $('auth-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
     $('username-error').textContent = '';
+    $('btn-username-save').disabled = true;
     try {
-      await queued(() => chooseUsername($('username-input').value, $('username-country').value, $('admin-password').value));
-      $('admin-password').value = '';
-      $('admin-password-field').classList.add('hidden');
+      await queued(() => submitAuth());
+      $('password-input').value = '';
       show('menu');
-      toast(`Username saved: ${save.username}`);
+      toast(`Signed in as ${save.username}`);
     } catch (err) {
-      if (err && err.data && err.data.needPassword) {
-        $('admin-password-field').classList.remove('hidden');
-        $('admin-password').focus();
-      }
-      $('username-error').textContent = readableError(err && err.message, 'Could not save username.');
+      $('username-error').textContent = readableError(err && err.message, 'Could not sign in.');
     }
+    $('btn-username-save').disabled = false;
   });
+  $('btn-auth-switch').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'signup' : 'login'));
+  $('btn-auth-forgot').addEventListener('click', () => setAuthMode('reset'));
+  $('btn-send-code').addEventListener('click', () => sendEmailCode());
   $('btn-profile').addEventListener('click', () => {
     sfx.ui();
     $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
@@ -1154,34 +999,6 @@ function bind() {
   });
   $('btn-profile-back').addEventListener('click', () => show('menu'));
   $('btn-signout').addEventListener('click', () => queued(() => signOut()));
-  $('btn-wallet-connect').addEventListener('click', async () => {
-    $('profile-error').textContent = '';
-    try {
-      await connectBaseWallet();
-      await queued(sendProfile);
-    } catch (err) {
-      $('profile-error').textContent = readableError(err && err.message, 'Could not connect the wallet.');
-    }
-  });
-  $('btn-wallet-remove').addEventListener('click', async () => {
-    $('profile-error').textContent = '';
-    try {
-      if (save.sessionToken) {
-        await saveProfile(save.sessionToken, {
-          xHandle: cleanXHandle(save.xHandle),
-          wallet: '',
-          walletChainId: null,
-        });
-      }
-      save.wallet = '';
-      save.walletChainId = null;
-      walletConnected = false;
-      persist();
-      refreshStats();
-    } catch (err) {
-      $('profile-error').textContent = readableError(err && err.message, 'Could not remove the wallet.');
-    }
-  });
   $('btn-profile-save').addEventListener('click', async () => {
     $('profile-error').textContent = '';
     try {
@@ -1226,10 +1043,6 @@ function bind() {
   $('btn-confirm-yes').addEventListener('click', () => {
     if (!requirePlay()) {
       ui.confirm.classList.add('hidden');
-      return;
-    }
-    if (needsLevelCheckIn(save, pendingLevel)) {
-      void checkInThenStart(pendingLevel);
       return;
     }
     ui.confirm.classList.add('hidden');
@@ -1346,7 +1159,6 @@ game = new Game($('view'), {
     if (typeof sfx[name] === 'function') sfx[name](detail);
   },
   onEnd(report) {
-    const eligible = rewardEligible();
     const score = Math.max(0, Math.floor(Number(report.score) || 0));
     if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
     save.points = Math.max(0, Math.floor(Number(save.points) || 0)) + score; // the server's total replaces this
@@ -1357,9 +1169,7 @@ game = new Game($('view'), {
     $('result-score').textContent = String(score);
     $('result-tokens').textContent = formatTokens(save.testBalance);
     $('result-best').textContent = `Level ${report.level}`;
-    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} ${eligible
-      ? 'Kills and the final boss earn simulated in-game $BLUST; no on-chain token or payouts are active.'
-      : 'You can keep playing. Add an X handle and connect a Base wallet in Profile to earn simulated in-game $BLUST.'}`;
+    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} Kills and the final boss earn simulated in-game $BLUST; no on-chain token or payouts are active.`;
     const run = currentRun;
     currentRun = Promise.resolve('');
     queued(async () => {
@@ -1399,12 +1209,12 @@ game = new Game($('view'), {
 ['gesturestart', 'gesturechange'].forEach((name) => document.addEventListener(name, (event) => event.preventDefault(), { passive: false }));
 populateCountrySelect();
 bind();
-bindWalletEvents();
 applyTheme();
 applySettings();
 show('menu');
-if (!canPlay()) show('username');
-restoreSession().then(refreshWalletConnection);
+if (!canPlay()) openGate();
+restoreSession();
+authConfig().then((config) => { emailCodes = Boolean(config.emailCodes); setAuthMode(authMode); }).catch(() => {});
 setInterval(() => {
   if (!$('hangar').classList.contains('hidden')) {
     previewTick += 0.12;
