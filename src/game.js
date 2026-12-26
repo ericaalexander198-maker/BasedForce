@@ -1,3 +1,4 @@
+import { clearedLevels } from './campaign.js';
 import { runReward } from './rewards.js';
 import { BULLET_STYLES, drawBullet, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
 import { clearSprites, drawGlow, enemySprite, fighterSprite, setSpriteResolution } from './sprites.js';
@@ -271,7 +272,7 @@ export class Game {
     this.kills = 0;
     this.collected = 0;
     // A level already cleared is for fun and score only.
-    this.replay = this.cfg.level <= (save.highestCleared || 0);
+    this.replay = clearedLevels(save).includes(this.cfg.level);
     const giftCount = this.cfg.level < 40 ? 5 : 4;
     const giftValues = splitGiftBudget(this.cfg.giftBudget, giftCount);
     const dropPlan = planGiftDrops(giftCount, this.cfg.waves);

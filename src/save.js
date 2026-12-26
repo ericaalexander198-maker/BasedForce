@@ -60,6 +60,7 @@ function defaults() {
     testBalance: 250,
     points: 0,
     highestCleared: 0,
+    cleared: null,
     username: '',
     country: '',
     xHandle: '',
@@ -125,6 +126,7 @@ function migrate(raw) {
     testBalance: Number(testBalance.toFixed(2)),
     points: Math.max(0, Math.floor(Number(raw.leaderboardPoints ?? raw.runPoints) || 0)),
     highestCleared: progressReset ? Math.max(0, Math.floor(Number(raw.highestCleared) || 0)) : 0,
+    cleared: progressReset && Array.isArray(raw.cleared) ? raw.cleared.filter((n) => Number.isInteger(n) && n >= 1 && n <= 100) : null,
     progressResetV1: true,
     username: typeof raw.username === 'string' ? raw.username : '',
     country: cleanCountry(raw.country),
@@ -189,7 +191,7 @@ export function mergeLoadout(save, loadout, useSelection = true) {
 }
 
 // Everything that belongs to one pilot. Sound, graphics and other settings stay with the device.
-const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'username', 'country', 'xHandle', 'sessionToken',
+const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'cleared', 'username', 'country', 'xHandle', 'sessionToken',
   'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
   'wingmen', 'quantum', 'allies', 'airdropEarned', 'week', 'serverBalance', 'season'];
 
@@ -212,7 +214,7 @@ export function switchAccount(save, username, keepLogin = true) {
 // Clears this browser's progress and purchases when the server starts a new season.
 export function resetProgress(save, season) {
   const fresh = defaults();
-  ['testBalance', 'points', 'highestCleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
+  ['testBalance', 'points', 'highestCleared', 'cleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
     'fireModes', 'equippedFire', 'wingmen', 'quantum', 'allies', 'airdropEarned', 'week'].forEach((key) => { save[key] = fresh[key]; });
   save.serverBalance = null;
   save.season = season;
