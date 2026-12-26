@@ -1,4 +1,4 @@
-// One looping ground tile per sector, painted once and scrolled. A new sector every 10 levels.
+// One looping ground tile per map, painted once and scrolled. Every run gets a random map.
 const TILE = 768;
 
 export const BIOMES = [
@@ -14,8 +14,24 @@ export const BIOMES = [
   { name: 'Low Orbit', ground: '#0b0d22', patches: ['#1c1545', '#0d2440', '#2a1440'], road: '#2c3560', water: '#23507e', props: 'stars' },
 ];
 
-export function biomeIndex(level = 1) {
-  return Math.min(BIOMES.length - 1, Math.floor((Math.max(1, level) - 1) / 10));
+// Picks the scenery and where the road and river run. Never the same scenery twice in a row.
+// Positions and swings are fractions of the screen width.
+export function randomMap(previous) {
+  let biome = Math.floor(Math.random() * BIOMES.length);
+  if (biome === previous) biome = (biome + 1 + Math.floor(Math.random() * (BIOMES.length - 1))) % BIOMES.length;
+  const between = (low, high) => low + Math.random() * (high - low);
+  const sides = [between(0.16, 0.36), between(0.64, 0.84)];
+  if (Math.random() < 0.5) sides.reverse();
+  return {
+    biome,
+    seed: 1 + Math.floor(Math.random() * 100000),
+    road: sides[0],
+    river: sides[1],
+    roadSwing: between(0.04, 0.12),
+    riverSwing: between(0.04, 0.12),
+    bend: between(0.6, 2.2),
+    phase: between(0, Math.PI * 2),
+  };
 }
 
 function seeded(seed) {
@@ -150,7 +166,7 @@ const PROPS = {
   },
 };
 
-export function buildGround(index, width, resolution, dark) {
+export function buildGround(index, width, resolution, dark, seed = 0) {
   const biome = BIOMES[index];
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * resolution));
@@ -170,9 +186,9 @@ export function buildGround(index, width, resolution, dark) {
   };
   const density = Math.max(1, width / 390);
   ctx.globalAlpha = 0.55;
-  scatter(Math.round(26 * density), index + 3, (x, y, rand) => blob(ctx, x, y, 40 + rand() * 80, biome.patches[(rand() * biome.patches.length) | 0], rand));
+  scatter(Math.round(26 * density), seed + index + 3, (x, y, rand) => blob(ctx, x, y, 40 + rand() * 80, biome.patches[(rand() * biome.patches.length) | 0], rand));
   ctx.globalAlpha = 1;
-  scatter(Math.round(15 * density), index + 41, (x, y, rand) => PROPS[biome.props](ctx, x, y, rand));
+  scatter(Math.round(15 * density), seed + index + 41, (x, y, rand) => PROPS[biome.props](ctx, x, y, rand));
   if (dark) {
     ctx.fillStyle = 'rgba(4,8,20,0.34)';
     ctx.fillRect(0, 0, width, TILE);

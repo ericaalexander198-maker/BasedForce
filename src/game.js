@@ -2,7 +2,7 @@ import { clearedLevels } from './campaign.js';
 import { runReward } from './rewards.js';
 import { BULLET_STYLES, drawBullet, drawGift, drawMissile, drawPowerup, ENEMY_ART } from './art.js';
 import { clearSprites, drawGlow, enemySprite, fighterSprite, setSpriteResolution } from './sprites.js';
-import { BIOMES, biomeIndex, buildGround, drawClouds, drawGround } from './scenery.js';
+import { BIOMES, randomMap, buildGround, drawClouds, drawGround } from './scenery.js';
 import { Effects } from './fx.js';
 
 const SAM_COLORS = {
@@ -70,7 +70,7 @@ const ENEMY_SHOTS = {
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
   tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
-import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, layoutForLevel, waveProgress, waveSizeFor } from './levels.js';
+import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, waveProgress, waveSizeFor } from './levels.js';
 
 const ENEMY_LIFE = 0.6; // one dial for every enemy and boss
 const QUAKE_TIME = 1.2;
@@ -184,6 +184,7 @@ export class Game {
     this.pointer = { active: false, x: 0, y: 0 };
     this.keys = new Set();
     this.fx = new Effects();
+    this.map = randomMap();
     this.floaters = [];
     this.enemies = [];
     this.pBullets = [];
@@ -281,6 +282,7 @@ export class Game {
     this.cfg = levelConfig(level);
     this.diff = DIFFICULTY[save.settings?.difficulty] || DIFFICULTY.standard;
     this.level = this.cfg.level;
+    this.map = randomMap(this.map.biome);
     this.waveIndex = 0;
     this.waveTimer = 1.1;
     this.waveHeat = 1.5;
@@ -372,7 +374,7 @@ export class Game {
     this.bossChoices = bossesForLevel(this.level).map((boss) => boss.id);
     this.playing = true;
     this.hooks.onHud(this.hud());
-    this.hooks.onWave(`LEVEL ${this.level} · ${BIOMES[biomeIndex(this.level)].name.toUpperCase()}`);
+    this.hooks.onWave(`LEVEL ${this.level} · ${BIOMES[this.map.biome].name.toUpperCase()}`);
   }
 
   bossHud() {
@@ -776,11 +778,11 @@ export class Game {
   }
 
   groundRouteXAt(type, worldY) {
-    const layout = layoutForLevel(this.level);
+    const layout = this.map;
     const river = type === 'gunboat';
     const base = river ? layout.river : layout.road;
     const swing = river ? layout.riverSwing : layout.roadSwing;
-    const phase = (this.level || 1) * 0.9 + (river ? 0 : 1.4);
+    const phase = layout.phase + (river ? 0 : 1.4);
     return clamp(
       this.w * base + Math.sin(worldY * 0.0026 * layout.bend + phase) * this.w * swing + Math.sin(worldY * 0.0062) * this.w * 0.025,
       40,
@@ -1650,11 +1652,11 @@ export class Game {
 
   drawBattlefield(ctx) {
     const dark = this.settings.theme === 'dark';
-    const index = biomeIndex(this.level);
+    const index = this.map.biome;
     const biome = BIOMES[index];
-    const key = `${index}:${this.w}:${dark}`;
+    const key = `${index}:${this.map.seed}:${this.w}:${dark}`;
     if (!this.ground || this.groundKey !== key) {
-      this.ground = buildGround(index, this.w, Math.min(this.canvas.width / this.w, 1.5), dark);
+      this.ground = buildGround(index, this.w, Math.min(this.canvas.width / this.w, 1.5), dark, this.map.seed);
       this.groundKey = key;
     }
     const scroll = this.groundScroll || 0;
@@ -1713,7 +1715,7 @@ export class Game {
       jitter() - (this.canvas.height * (zoom - 1)) / 2);
     const dark = this.settings.theme === 'dark';
     this.drawBattlefield(ctx);
-    if (this.settings.graphics !== 'low') drawClouds(ctx, biomeIndex(this.level), this.w, this.h, this.groundScroll || 0);
+    if (this.settings.graphics !== 'low') drawClouds(ctx, this.map.biome, this.w, this.h, this.groundScroll || 0);
     const pulse = 1 + Math.sin((this.levelTime || 0) * 6) * 0.12;
     this.gifts.forEach((gift) => {
       drawGlow(ctx, '#ffd36a', gift.x, gift.y, 28 * pulse, 0.8);
@@ -1726,7 +1728,7 @@ export class Game {
     this.enemies.forEach((enemy) => {
       if (enemy.type === 'gunboat' || enemy.type === 'skiff') this.drawWake(ctx, enemy);
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
-      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, biomeIndex(this.level), enemy.heading || 0);
+      enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, this.map.biome, enemy.heading || 0);
       if (enemy.type === 'tank' || enemy.type === 'tower') drawTurret(ctx, enemy);
       if (enemy.type === 'chopper') drawRotor(ctx, enemy, this.levelTime || 0);
       if (enemy.type === 'commander') drawHealth(ctx, enemy);

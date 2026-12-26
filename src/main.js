@@ -1,7 +1,6 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
-import { BIOMES } from './scenery.js';
 import { CAMPAIGN_WEEKS, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
@@ -429,7 +428,7 @@ function renderLevels() {
     const done = [...done_].filter((n) => n >= from && n < from + 10).length;
     const head = document.createElement('div');
     head.className = 'sortie-label';
-    head.innerHTML = `<span>Sector ${String(sector + 1).padStart(2, '0')}</span><strong>${BIOMES[sector].name}</strong><em>${done}/10</em><i style="--done:${done * 10}%"></i>`;
+    head.innerHTML = `<span>Sector ${String(sector + 1).padStart(2, '0')}</span><strong>Levels ${from}–${from + 9}</strong><em>${done}/10</em><i style="--done:${done * 10}%"></i>`;
     const row = document.createElement('div');
     row.className = 'sortie-row';
     for (let i = from; i <= to; i += 1) {
