@@ -205,17 +205,3 @@ export function splitGiftBudget(budget, count) {
   parts[parts.length - 1] = Number((parts[parts.length - 1] + (budget - sum)).toFixed(2));
   return parts;
 }
-
-// Where the road and river run. Each level uses the next layout, so no two in a row look alike.
-// Positions and swings are fractions of the screen width.
-const LAYOUTS = [
-  [0.30, 0.73, 0.09, 0.09, 1], [0.72, 0.28, 0.09, 0.09, 1], [0.20, 0.60, 0.06, 0.14, 1.5],
-  [0.80, 0.42, 0.06, 0.14, 1.5], [0.16, 0.84, 0.05, 0.05, 0.6], [0.52, 0.85, 0.10, 0.04, 1.8],
-  [0.48, 0.15, 0.10, 0.04, 1.8], [0.34, 0.70, 0.12, 0.06, 2.2], [0.82, 0.18, 0.07, 0.07, 1.2],
-  [0.62, 0.24, 0.14, 0.05, 0.8],
-];
-
-export function layoutForLevel(level) {
-  const [road, river, roadSwing, riverSwing, bend] = LAYOUTS[(Math.max(1, level | 0) - 1) % LAYOUTS.length];
-  return { road, river, roadSwing, riverSwing, bend };
-}
