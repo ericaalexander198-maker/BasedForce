@@ -5,6 +5,14 @@ export const CAMPAIGN_WEEKS = 40;
 // Marks the testing phase: $BLUST is in-game only.
 // Set to false before a real token.
 export const TEST_MODE = true;
+// Testing only: every level is open and every account gets this much $BLUST once.
+export const TEST_BLUST = 1_000_000;
+
+// The levels a pilot has really won. Older records only kept the highest one.
+export function clearedLevels(pilot) {
+  if (Array.isArray(pilot.cleared)) return pilot.cleared;
+  return Array.from({ length: Number(pilot.highestCleared) || 0 }, (_, i) => i + 1);
+}
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function campaignWeek(now = Date.now()) {

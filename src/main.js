@@ -2,7 +2,7 @@ import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
 import { BIOMES } from './scenery.js';
-import { CAMPAIGN_WEEKS, WEEKLY_TASKS, campaignOver, weekState } from './campaign.js';
+import { CAMPAIGN_WEEKS, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
@@ -174,7 +174,7 @@ function updateProfileStats() {
   $('pf-balance').textContent = number(save.testBalance);
   $('pf-earned').textContent = number(save.airdropEarned);
   $('pf-points').textContent = number(save.points);
-  $('pf-levels').textContent = `${save.highestCleared} / 100`;
+  $('pf-levels').textContent = `${clearedLevels(save).length} / 100`;
   $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
 }
 
@@ -265,6 +265,7 @@ function adoptServer(player) {
   save.points = Number(player.points) || 0;
   save.airdropEarned = Number(player.airdropEarned) || 0;
   save.highestCleared = Number(player.highestCleared) || 0; // the server decides what is unlocked
+  save.cleared = player.cleared || null;
   if (player.week) save.week = player.week;
   persist();
   refreshStats();
@@ -416,6 +417,7 @@ function renderLevels() {
   $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
   $('level-board-note').textContent = `Play is free. $BLUST is simulated and in-game only. No on-chain token or payouts are active. Kills and the final boss earn it.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
+  const done_ = new Set(clearedLevels(save));
   const next = Math.min(100, save.highestCleared + 1);
   let current = null;
   for (let sector = 0; sector < 10; sector += 1) {
@@ -424,7 +426,7 @@ function renderLevels() {
     band.style.setProperty('--sector', accents[sector]);
     const from = sector * 10 + 1;
     const to = from + 9;
-    const done = Math.max(0, Math.min(10, save.highestCleared - from + 1));
+    const done = [...done_].filter((n) => n >= from && n < from + 10).length;
     const head = document.createElement('div');
     head.className = 'sortie-label';
     head.innerHTML = `<span>Sector ${String(sector + 1).padStart(2, '0')}</span><strong>${BIOMES[sector].name}</strong><em>${done}/10</em><i style="--done:${done * 10}%"></i>`;
@@ -432,17 +434,17 @@ function renderLevels() {
     row.className = 'sortie-row';
     for (let i = from; i <= to; i += 1) {
       const btn = document.createElement('button');
-      const unlocked = adminSession || i === 1 || i <= save.highestCleared + 1;
+      const unlocked = TEST_MODE || adminSession || i === 1 || i <= save.highestCleared + 1;
       const cfg = levelConfig(i);
-      const state = i <= save.highestCleared ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
+      const state = done_.has(i) ? 'Cleared' : unlocked ? 'Ready' : 'Locked';
       const mark = state === 'Cleared' ? '✓ clear' : state === 'Ready' ? '▶ play' : '🔒';
       btn.type = 'button';
       btn.disabled = !unlocked;
       btn.setAttribute('aria-label', `Level ${i}, ${state}, ${cfg.giftBudget.toFixed(2)} $BLUST`);
       btn.title = `${cfg.giftBudget.toFixed(2)} $BLUST`;
-      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-state">${mark}</span><span class="level-reward">${i <= save.highestCleared ? 'Done' : `${Math.round(cfg.giftBudget)} $B`}</span>`;
-      if (i <= save.highestCleared) btn.classList.add('cleared');
-      if (unlocked && i > save.highestCleared) btn.classList.add('ready');
+      btn.innerHTML = `<span class="level-index">${String(i).padStart(2, '0')}</span><span class="level-state">${mark}</span><span class="level-reward">${done_.has(i) ? 'Done' : `${Math.round(cfg.giftBudget)} $B`}</span>`;
+      if (done_.has(i)) btn.classList.add('cleared');
+      if (unlocked && !done_.has(i)) btn.classList.add('ready');
       if (!unlocked) btn.classList.add('locked');
       if (i === next) {
         btn.classList.add('current');
@@ -553,7 +555,7 @@ function abilityNumbers(id, level, max) {
 }
 
 function canBuy(cost, gate) {
-  return save.highestCleared >= gate && save.testBalance >= cost;
+  return (TEST_MODE || save.highestCleared >= gate) && save.testBalance >= cost;
 }
 
 function buyLabel(cost, gate, maxed) {
@@ -754,7 +756,7 @@ function renderHangar() {
 }
 
 function askStart(level) {
-  if (!adminSession && level !== 1 && level > save.highestCleared + 1) return;
+  if (!TEST_MODE && !adminSession && level !== 1 && level > save.highestCleared + 1) return;
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
@@ -1106,8 +1108,9 @@ function bind() {
     game.stop();
     renderLevels();
     show('levels');
-    const next = Math.min(MAX_LEVEL, lastLevel + (save.highestCleared >= lastLevel ? 1 : 0));
-    askStart(save.highestCleared >= lastLevel ? next : lastLevel);
+    const won = clearedLevels(save).includes(lastLevel);
+    const next = Math.min(MAX_LEVEL, lastLevel + (won ? 1 : 0));
+    askStart(next);
   });
 }
 
@@ -1160,7 +1163,10 @@ game = new Game($('view'), {
   },
   onEnd(report) {
     const score = Math.max(0, Math.floor(Number(report.score) || 0));
-    if (report.won) save.highestCleared = Math.max(save.highestCleared, report.level);
+    if (report.won) {
+      save.cleared = [...new Set([...clearedLevels(save), report.level])];
+      save.highestCleared = Math.max(save.highestCleared, report.level);
+    }
     save.points = Math.max(0, Math.floor(Number(save.points) || 0)) + score; // the server's total replaces this
     persist();
     refreshStats();
