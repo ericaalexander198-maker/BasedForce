@@ -1248,3 +1248,8 @@ html[data-theme="dark"] .test-banner { color: #c8e4f0; }
   .quantum-btn span:last-child { font-size: 8px; }
   #hud-hp { font-size: 11px; }
 }
+
+/* Sign in / create account */
+#auth-form input, #auth-form select { min-height: 44px; width: 100%; font-size: 16px; }
+.code-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.code-row.hidden { display: none; }

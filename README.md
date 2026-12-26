@@ -4,7 +4,7 @@ BasedForce is a 2D vertical shooter that runs in the browser. Drag or swipe to f
 
 ## Testing phase
 
-`TEST_MODE` in `src/campaign.js` lets anyone with a username earn test $BLUST without a wallet or X handle. Set it to `false` before a real token.
+Players sign in with a username (or Gmail) and password. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` in Vercel to require an emailed code at sign-up and to allow password reset.
 
 ## Admin login
 
@@ -29,7 +29,7 @@ npm start
 
 ## Run with the player server
 
-The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/username` and `/api/admin/players`. Those functions need Upstash Redis or Vercel KV already connected to the Vercel project. The API reads `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. If those Redis credentials are missing, the shared leaderboard returns 503. Username play and the local save still work. Local development still uses `data/players.json` unless the Redis environment variables are set.
+The Vercel deploy serves the same `/api` routes as serverless functions, including nested paths such as `/api/auth/login` and `/api/admin/players`. Those functions need Upstash Redis or Vercel KV already connected to the Vercel project. The API reads `KV_REST_API_URL` and `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. If those Redis credentials are missing, the shared leaderboard returns 503. Signing in needs this storage on Vercel. Local development still uses `data/players.json` unless the Redis environment variables are set.
 
 ```bash
 npm install

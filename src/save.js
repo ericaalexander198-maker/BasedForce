@@ -1,6 +1,6 @@
 import { isAdminUsername } from './weekly.js';
 import { cleanCountry } from './countries.js';
-import { cleanWalletAddress, cleanXHandle } from './profile.js';
+import { cleanXHandle } from './profile.js';
 
 const KEY = 'basedforce.save.v2';
 const LEGACY = 'basedforce.save.v1';
@@ -75,13 +75,10 @@ function defaults() {
     pointsConverted: true,
     sound: true,
     music: true,
-    wallet: '',
-    walletChainId: null,
     wingmen: false,
     quantum: false,
     allies: false,
     airdropEarned: 0,
-    chainCheckins: {},
     week: null,
     settings: {
       graphics: 'medium',
@@ -148,24 +145,53 @@ function migrate(raw) {
     },
     sound: raw.sound !== false,
     music: raw.music !== false,
-    wallet: cleanWalletAddress(raw.wallet),
-    walletChainId: raw.walletChainId == null
-      ? null
-      : Number.isInteger(Number(raw.walletChainId)) ? Number(raw.walletChainId) : null,
     wingmen: raw.wingmen === true,
     quantum: raw.quantum === true,
     allies: raw.allies === true,
-    chainCheckins: raw.chainCheckins && typeof raw.chainCheckins === 'object' ? raw.chainCheckins : {},
     serverBalance: Number.isFinite(raw.serverBalance) ? raw.serverBalance : null,
     week: raw.week && Array.isArray(raw.week.claimed) ? raw.week : null,
     airdropEarned: Math.max(0, Number(raw.airdropEarned) || 0),
   };
 }
 
+// Accounts now need a password. Anything saved by the old name-only accounts is dropped once.
+const ACCOUNTS_VERSION = 2;
+
+function dropOldAccounts(save) {
+  if (save.accountsVersion === ACCOUNTS_VERSION) return save;
+  const fresh = defaults();
+  ACCOUNT_KEYS.forEach((key) => { save[key] = fresh[key]; });
+  save.accounts = {};
+  save.serverBalance = null;
+  save.accountsVersion = ACCOUNTS_VERSION;
+  return save;
+}
+
+// What the account owns, sent to the server so it follows the player to another device.
+export function pickLoadout(save) {
+  const { unlockedSkins, abilities, fireModes, selectedSkin, equippedFire, wingmen, quantum, allies } = save;
+  return { unlockedSkins, abilities, fireModes, selectedSkin, equippedFire, wingmen, quantum, allies };
+}
+
+// Adds what the account owns to this device. Nothing already owned here is taken away.
+export function mergeLoadout(save, loadout, useSelection = true) {
+  if (!loadout) return;
+  save.unlockedSkins = [...new Set([...(save.unlockedSkins || []), ...(loadout.unlockedSkins || [])])];
+  ['abilities', 'fireModes'].forEach((group) => {
+    Object.entries(loadout[group] || {}).forEach(([id, level]) => {
+      save[group] = { ...save[group], [id]: Math.max(Number(save[group]?.[id]) || 0, level) };
+    });
+  });
+  ['wingmen', 'quantum', 'allies'].forEach((key) => { save[key] = Boolean(save[key] || loadout[key]); });
+  if (!useSelection) return;
+  if (loadout.selectedSkin) save.selectedSkin = loadout.selectedSkin;
+  if (loadout.equippedFire) save.equippedFire = loadout.equippedFire;
+}
+
 // Everything that belongs to one pilot. Sound, graphics and other settings stay with the device.
-const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'username', 'country', 'xHandle', 'sessionToken', 'wallet',
-  'walletChainId', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
-  'wingmen', 'quantum', 'allies', 'airdropEarned', 'chainCheckins', 'week', 'serverBalance', 'season'];
+const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'username', 'country', 'xHandle', 'sessionToken',
+  'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
+  'wingmen', 'quantum', 'allies', 'airdropEarned', 'week', 'serverBalance', 'season'];
 
 // Puts the current pilot away on this device and brings out another one (or a brand new one).
 // The kept login is what lets a pilot sign back in without a password.
@@ -187,12 +213,18 @@ export function switchAccount(save, username, keepLogin = true) {
 export function resetProgress(save, season) {
   const fresh = defaults();
   ['testBalance', 'points', 'highestCleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
-    'fireModes', 'equippedFire', 'wingmen', 'quantum', 'allies', 'airdropEarned', 'chainCheckins', 'week'].forEach((key) => { save[key] = fresh[key]; });
+    'fireModes', 'equippedFire', 'wingmen', 'quantum', 'allies', 'airdropEarned', 'week'].forEach((key) => { save[key] = fresh[key]; });
   save.serverBalance = null;
   save.season = season;
 }
 
 export function loadSave() {
+  const save = dropOldAccounts(readSave());
+  try { writeSave(save); } catch { /* private mode */ }
+  return save;
+}
+
+function readSave() {
   try {
     const current = localStorage.getItem(KEY);
     if (current) {

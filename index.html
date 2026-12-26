@@ -31,10 +31,10 @@
           <div class="login-card" id="login-card">
             <div class="login-copy">
               <p class="eyebrow">Pilot name</p>
-              <p id="username-status" class="login-status">Choose a username before playing.</p>
+              <p id="username-status" class="login-status">Sign in to play.</p>
             </div>
             <div class="login-actions">
-              <button id="btn-username" class="login-btn">Set username</button>
+              <button id="btn-username" class="login-btn">Sign in</button>
             </div>
           </div>
 
@@ -44,7 +44,7 @@
             <p class="tagline">Fly. Fight. <b>Earn $BLUST.</b></p>
             <p class="hero-rule" aria-hidden="true"></p>
             <ul class="hero-chips"><li><b>100</b><span>Levels</span></li><li><b>15</b><span>Bosses</span></li><li><b>40</b><span>Week campaign</span></li></ul>
-            <p class="test-banner">Testing phase: free to play, no wallet needed. $BLUST is in-game only. No token is deployed.</p>
+            <p class="test-banner">Testing phase: free to play. $BLUST is in-game only. No token is deployed.</p>
           </div>
           <div class="menu-tools">
             <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
@@ -239,20 +239,29 @@
 
       <section id="username-gate" class="screen hidden">
         <div class="panel">
-          <p class="eyebrow">Pilot name</p>
-          <h2>Choose a username</h2>
-          <p>A username and country are required before play. Your country flag appears beside your username on the public leaderboard.</p>
-          <p class="muted">Each username is a separate pilot with its own levels and $BLUST. A new name starts at level 1.</p>
-          <label class="opt">Username <input id="username-input" maxlength="16" autocomplete="username" /></label>
-          <label class="opt">Country
-            <select id="username-country" required>
-              <option value="">Select a country</option>
-            </select>
-          </label>
-          <label class="opt hidden" id="admin-password-field">Admin password <input id="admin-password" type="password" maxlength="128" autocomplete="current-password" /></label>
-          <p id="username-error" class="muted"></p>
+          <p class="eyebrow">Pilot account</p>
+          <h2 id="auth-title">Sign in</h2>
+          <form id="auth-form" novalidate>
+            <label class="opt" id="f-username"><span id="username-label">Username or Gmail</span> <input id="username-input" autocomplete="username" autocapitalize="off" autocorrect="off" /></label>
+            <label class="opt hidden" id="f-email">Gmail <input id="email-input" type="email" maxlength="80" autocomplete="email" autocapitalize="off" placeholder="you@gmail.com" /></label>
+            <div class="code-row hidden" id="f-code">
+              <label class="opt">Email code <input id="code-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></label>
+              <button type="button" id="btn-send-code" class="ghost">Send code</button>
+            </div>
+            <label class="opt"><span id="password-label">Password</span> <input id="password-input" type="password" maxlength="128" autocomplete="current-password" /></label>
+            <label class="opt hidden" id="f-country">Country
+              <select id="username-country">
+                <option value="">Select a country</option>
+              </select>
+            </label>
+            <p id="username-error" class="muted" role="status"></p>
+            <div class="row">
+              <button type="submit" id="btn-username-save" class="primary">Sign in</button>
+            </div>
+          </form>
           <div class="row">
-            <button id="btn-username-save" class="primary">Save username</button>
+            <button type="button" id="btn-auth-switch" class="ghost">Create an account</button>
+            <button type="button" id="btn-auth-forgot" class="ghost hidden">Forgot password</button>
           </div>
         </div>
       </section>
@@ -274,30 +283,18 @@
               <div><span>Points</span><strong id="pf-points">0</strong></div>
               <div><span>Levels cleared</span><strong id="pf-levels">0 / 100</strong></div>
               <div><span>X handle</span><strong id="pf-x">Not added</strong></div>
-              <div class="pf-wide"><span>Base wallet</span><strong id="pf-wallet">Not connected</strong></div>
             </div>
           </div>
-          <p class="muted">Add your X handle and connect a Base wallet to qualify for simulated in-game $BLUST rewards. X handles are format-checked, not verified through X. Everyone can play. No on-chain token or payouts are active.</p>
+          <p class="muted">Your X handle is optional. It is format-checked, not verified through X. No on-chain token or payouts are active.</p>
           <label class="opt profile-field">X handle
             <input id="profile-x-handle" maxlength="16" placeholder="@yourhandle" autocomplete="off" autocapitalize="off" />
           </label>
-          <section class="profile-wallet" aria-labelledby="profile-wallet-title">
-            <div>
-              <p class="eyebrow" id="profile-wallet-title">Base wallet</p>
-              <p id="profile-wallet-status" class="profile-wallet-status">Not connected</p>
-            </div>
-            <div class="profile-actions">
-              <button id="btn-wallet-connect" class="primary">Connect wallet</button>
-              <button id="btn-wallet-remove" class="ghost hidden">Remove wallet</button>
-            </div>
-          </section>
-          <p id="profile-reward-status" class="profile-reward-status" aria-live="polite"></p>
           <p id="profile-error" class="muted" role="status"></p>
           <div class="row">
             <button id="btn-profile-save" class="primary">Save profile</button>
           </div>
           <button id="btn-signout" class="ghost">Sign out</button>
-          <p class="muted">You can sign back in with the same name on this device. There is no password, so anyone using this device can too.</p>
+          <p class="muted">Sign in with your username and password on any device.</p>
         </div>
       </section>
 
