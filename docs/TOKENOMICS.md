@@ -1,6 +1,6 @@
 # $BLUST community pool (Base Sepolia test phase)
 
-`$BLUST` is the BasedForce game currency. The ERC-20 is prepared for Base Sepolia (chain id 84532) with name BLUST, symbol BLUST, and total supply 1,000,000,000. Game balances and shop prices use `$BLUST`. This is testnet only.
+`$BLUST` is the BasedForce game currency. The ERC-20 is live on Base Sepolia (chain id 84532) at `0x14504f44F2cEb9A67038E3FDBe19399071a59871`, with name BLUST, symbol BLUST, and total supply 1,000,000,000. Game balances and shop prices use `$BLUST`. This is testnet only.
 
 Total supply 1,000,000,000. Community pool 30% = 300,000,000, planned for 2,000 to 3,000 players.
 

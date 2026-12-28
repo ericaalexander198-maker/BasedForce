@@ -5,8 +5,8 @@
   "symbol": "BLUST",
   "decimals": 18,
   "totalSupply": "1000000000",
-  "address": "",
-  "deployer": "",
-  "txHash": "",
-  "deployed": false
+  "address": "0x14504f44F2cEb9A67038E3FDBe19399071a59871",
+  "deployer": "0xf785015F9fC70b6B25e0AEbeB31dDDeEB02E8b4b",
+  "txHash": "0x9f71150ef226d8d8b9296185b52fa5fb2cd6eb75943fc23b56ccc404a014b251",
+  "deployed": true
 }

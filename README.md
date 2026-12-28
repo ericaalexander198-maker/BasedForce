@@ -55,6 +55,8 @@ The ERC-20 is `contracts/BLUST.sol`:
 - Symbol: BLUST
 - Total supply: 1,000,000,000
 - Network: Base Sepolia (chain id 84532)
+- Contract: `0x14504f44F2cEb9A67038E3FDBe19399071a59871`
+- Basescan: https://sepolia.basescan.org/token/0x14504f44F2cEb9A67038E3FDBe19399071a59871
 
 Compile and deploy:
 
@@ -63,7 +65,7 @@ npm run compile:blust
 npm run deploy:blust
 ```
 
-`npm run deploy:blust` deploys only when a funded deployer key is already present as an environment secret (`BASE_SEPOLIA_DEPLOYER_KEY`, `DEPLOYER_PRIVATE_KEY`, `BASE_SEPOLIA_PRIVATE_KEY`, or `PRIVATE_KEY`). The script refuses any chain other than Base Sepolia. If no key is available, it does not create one. The live deploy then waits on a Base Sepolia wallet with test ETH.
+`npm run deploy:blust` deploys only when a funded deployer key is already present as an environment secret (`BASE_SEPOLIA_DEPLOYER_KEY`, `DEPLOYER_PRIVATE_KEY`, `BASE_SEPOLIA_PRIVATE_KEY`, or `PRIVATE_KEY`). The script refuses any chain other than Base Sepolia. If no key is available, it does not create one.
 
 Never commit a private key.
 
