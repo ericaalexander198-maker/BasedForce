@@ -42,6 +42,8 @@ import {
   startRunOnServer,
   finishRunOnServer,
   claimReward,
+  claimBlust,
+  spendBlust,
   saveProfile,
   saveProgress,
   saveWallet,
@@ -56,6 +58,7 @@ import {
   loadDeviceWallet,
   readBlustBalance,
   readEthBalance,
+  sendBlust,
 } from './wallet.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { ADMIN_UNAVAILABLE, cleanUsername, COUNTRY_REQUIRED, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
@@ -85,6 +88,7 @@ const ui = {
 };
 
 let walletView = { address: '', hasKey: false };
+let claimNote = '';
 
 let adminSession = false;
 let pendingLevel = 1;
@@ -184,12 +188,18 @@ function populateCountrySelect() {
 function updateProfileStats() {
   const number = (value) => Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
   $('pf-name').textContent = save.username || 'Pilot';
-  $('pf-balance').textContent = number(save.testBalance);
+  $('pf-balance').textContent = number(save.claimableBlust);
+  $('pf-chain').textContent = number(save.chainBalance);
   $('pf-earned').textContent = number(save.airdropEarned);
   $('pf-points').textContent = number(save.points);
   $('pf-levels').textContent = `${clearedLevels(save).length} / 100`;
   $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
   $('pf-wallet').textContent = walletView.address || (canPlay() ? 'Creating wallet…' : 'Sign in to create a wallet.');
+  const claimable = Number(save.claimableBlust) || 0;
+  $('pf-claim-status').textContent = claimable > 0
+    ? `${formatTokens(claimable)} is ready to claim.`
+    : (claimNote || 'Nothing to claim.');
+  $('btn-profile-claim').disabled = !(claimable > 0);
 }
 
 function updateProfileStatus() {
@@ -197,7 +207,7 @@ function updateProfileStatus() {
 }
 
 function refreshStats() {
-  $('stat-tokens').textContent = formatTokens(save.testBalance);
+  $('stat-tokens').textContent = formatTokens(save.chainBalance);
   $('stat-best').textContent = `Level ${save.highestCleared}`;
   $('btn-sound').textContent = save.sound ? 'Sound on' : 'Sound off';
   $('btn-sound-options').textContent = save.sound ? 'On' : 'Off';
@@ -214,7 +224,7 @@ function refreshStats() {
   const ended = campaignOver();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} $BLUST.`;
+    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} claimable $BLUST.`;
   if (ended) $('checkin-status').textContent = 'The campaign has ended.';
   $('btn-checkin').disabled = checked || ended;
   $('btn-checkin').textContent = checked || ended ? 'Done' : 'Check-in';
@@ -267,15 +277,34 @@ function queued(task) {
   return next;
 }
 
+async function refreshChainBalance() {
+  const address = walletView.address || checksumAddress(save.walletAddress);
+  if (!address) {
+    save.chainBalance = 0;
+    save.testBalance = 0;
+    persist();
+    refreshStats();
+    return 0;
+  }
+  try {
+    const blust = await readBlustBalance(address);
+    save.chainBalance = Number(Number(blust || 0).toFixed(2));
+    save.testBalance = save.chainBalance;
+    persist();
+    refreshStats();
+  } catch {
+    /* keep the last known wallet balance */
+  }
+  return save.chainBalance;
+}
+
 // The server's numbers are the real ones.
 function adoptServer(player) {
   if (!player) return;
   if (player.season && save.season !== player.season) resetProgress(save, player.season);
-  // Purchases not yet reported stay deducted.
-  const pending = save.serverBalance == null ? 0 : Math.max(0, save.serverBalance - save.testBalance);
-  const balance = Number(player.blustBalance) || 0;
-  save.testBalance = Number(Math.max(0, balance - pending).toFixed(2));
-  save.serverBalance = balance;
+  const claimable = Number(player.claimableBlust ?? player.blustBalance) || 0;
+  save.claimableBlust = Number(claimable.toFixed(2));
+  save.serverBalance = save.claimableBlust;
   save.points = Number(player.points) || 0;
   save.airdropEarned = Number(player.airdropEarned) || 0;
   save.highestCleared = Number(player.highestCleared) || 0; // the server decides what is unlocked
@@ -286,12 +315,9 @@ function adoptServer(player) {
   refreshStats();
 }
 
-// Purchases made since the last sync are reported as spending.
 async function sendSpending() {
   if (!save.sessionToken || !cleanUsername(save.username)) return;
-  const spend = save.serverBalance == null ? 0 : Math.max(0, Number((save.serverBalance - save.testBalance).toFixed(2)));
-  const result = await saveProgress(save.sessionToken, { spend, loadout: pickLoadout(save) });
-  if (spend) save.serverBalance = Number((save.serverBalance - spend).toFixed(2));
+  const result = await saveProgress(save.sessionToken, { loadout: pickLoadout(save) });
   adoptServer(result.player);
 }
 
@@ -486,7 +512,7 @@ async function claimFromServer(id) {
       await sendSpending();
       const result = await claimReward(save.sessionToken, id);
       adoptServer(result.player);
-      toast(`+${result.reward} $BLUST`);
+      toast(`+${result.reward} claimable $BLUST`);
     });
     sfx.checkin();
     return true;
@@ -571,7 +597,23 @@ function abilityNumbers(id, level, max) {
 }
 
 function canBuy(cost, gate) {
-  return (TEST_MODE || save.highestCleared >= gate) && save.testBalance >= cost;
+  return (TEST_MODE || save.highestCleared >= gate) && save.chainBalance >= cost;
+}
+
+async function spendTokens(cost) {
+  if (!save.sessionToken) throw new Error('Sign in before spending $BLUST.');
+  await ensurePlayerWallet();
+  const info = deploymentInfo();
+  if (!info.deployer) throw new Error('The game treasury address is missing.');
+  toast('Sending $BLUST to the hangar…');
+  const txHash = await sendBlust(save.username, info.deployer, cost);
+  const result = await spendBlust(save.sessionToken, { txHash, amount: cost, loadout: pickLoadout(save) });
+  if (result.chainBalance != null) {
+    save.chainBalance = Number(Number(result.chainBalance).toFixed(2));
+    save.testBalance = save.chainBalance;
+  }
+  adoptServer(result.player);
+  await refreshChainBalance();
 }
 
 function buyLabel(cost, gate, maxed) {
@@ -603,17 +645,22 @@ function renderHangar() {
     if (!owned) {
       btn.textContent = buyLabel(skin.cost, skin.unlockLevel, false);
       btn.disabled = !canBuy(skin.cost, skin.unlockLevel);
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         if (!canBuy(skin.cost, skin.unlockLevel)) return;
-        save.testBalance = Number((save.testBalance - skin.cost).toFixed(2));
-        queueMicrotask(syncProgress);
-        save.unlockedSkins.push(skin.id);
-        save.selectedSkin = skin.id;
-        persist();
-        sfx.ui();
-        renderHangar();
-        refreshStats();
-        toast(`${skin.name} unlocked`);
+        btn.disabled = true;
+        try {
+          await spendTokens(skin.cost);
+          save.unlockedSkins.push(skin.id);
+          save.selectedSkin = skin.id;
+          persist();
+          sfx.ui();
+          renderHangar();
+          refreshStats();
+          toast(`${skin.name} unlocked`);
+        } catch (err) {
+          toast(readableError(err && err.message, 'The hangar purchase failed.'));
+          renderHangar();
+        }
       });
     } else {
       btn.textContent = save.selectedSkin === skin.id ? 'Equipped' : 'Equip';
@@ -647,17 +694,22 @@ function renderHangar() {
       const buy = document.createElement('button');
       buy.textContent = buyLabel(cost, gate, false);
       buy.disabled = !canBuy(cost, gate);
-      buy.addEventListener('click', () => {
+      buy.addEventListener('click', async () => {
         if (!canBuy(cost, gate)) return;
-        save.testBalance = Number((save.testBalance - cost).toFixed(2));
-        queueMicrotask(syncProgress);
-        save.fireModes[mode.id] = level + 1;
-        save.equippedFire = mode.id;
-        persist();
-        sfx.ui();
-        renderHangar();
-        refreshStats();
-        toast(`${mode.name} upgraded`);
+        buy.disabled = true;
+        try {
+          await spendTokens(cost);
+          save.fireModes[mode.id] = level + 1;
+          save.equippedFire = mode.id;
+          persist();
+          sfx.ui();
+          renderHangar();
+          refreshStats();
+          toast(`${mode.name} upgraded`);
+        } catch (err) {
+          toast(readableError(err && err.message, 'The hangar purchase failed.'));
+          renderHangar();
+        }
       });
       actions.appendChild(buy);
     }
@@ -690,16 +742,21 @@ function renderHangar() {
     const btn = document.createElement('button');
     btn.textContent = buyLabel(cost, gate, level >= ab.max);
     btn.disabled = level >= ab.max || !canBuy(cost, gate);
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       if ((save.abilities[ab.id] || 0) >= ab.max || !canBuy(cost, gate)) return;
-      save.testBalance = Number((save.testBalance - cost).toFixed(2));
-      queueMicrotask(syncProgress);
-      save.abilities[ab.id] = level + 1;
-      persist();
-      sfx.ui();
-      renderHangar();
-      refreshStats();
-      toast(`${ab.name} upgraded`);
+      btn.disabled = true;
+      try {
+        await spendTokens(cost);
+        save.abilities[ab.id] = level + 1;
+        persist();
+        sfx.ui();
+        renderHangar();
+        refreshStats();
+        toast(`${ab.name} upgraded`);
+      } catch (err) {
+        toast(readableError(err && err.message, 'The hangar purchase failed.'));
+        renderHangar();
+      }
     });
     card.appendChild(btn);
     abilities.appendChild(card);
@@ -713,17 +770,22 @@ function renderHangar() {
   wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two escort fighters fly beside your jet: ${WINGMAN_DAMAGE} damage each, ${one((2 * WINGMAN_DAMAGE) / WINGMAN_INTERVAL)} damage/s. One-time unlock · ${WINGMEN_COST.toFixed(2)} $BLUST.</small>`;
   const wingmanButton = document.createElement('button');
   wingmanButton.textContent = save.wingmen ? 'Owned' : `Buy ${WINGMEN_COST.toFixed(2)}`;
-  wingmanButton.disabled = save.wingmen || save.testBalance < WINGMEN_COST;
-  wingmanButton.addEventListener('click', () => {
-    if (save.wingmen || save.testBalance < WINGMEN_COST) return;
-    save.testBalance = Number((save.testBalance - WINGMEN_COST).toFixed(2));
-    queueMicrotask(syncProgress);
-    save.wingmen = true;
-    persist();
-    sfx.ui();
-    renderHangar();
-    refreshStats();
-    toast('Wingman pair unlocked with $BLUST.');
+  wingmanButton.disabled = save.wingmen || save.chainBalance < WINGMEN_COST;
+  wingmanButton.addEventListener('click', async () => {
+    if (save.wingmen || save.chainBalance < WINGMEN_COST) return;
+    wingmanButton.disabled = true;
+    try {
+      await spendTokens(WINGMEN_COST);
+      save.wingmen = true;
+      persist();
+      sfx.ui();
+      renderHangar();
+      refreshStats();
+      toast('Wingman pair unlocked with $BLUST.');
+    } catch (err) {
+      toast(readableError(err && err.message, 'The hangar purchase failed.'));
+      renderHangar();
+    }
   });
   wingmanCard.append(wingmanInfo, wingmanButton);
   wingmen.appendChild(wingmanCard);
@@ -734,17 +796,22 @@ function renderHangar() {
   quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then 3× damage and 2.5× fire rate for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} $BLUST.</small>`;
   const quantumBuy = document.createElement('button');
   quantumBuy.textContent = save.quantum ? 'Owned' : `Buy ${QUANTUM_COST.toFixed(2)}`;
-  quantumBuy.disabled = save.quantum || save.testBalance < QUANTUM_COST;
-  quantumBuy.addEventListener('click', () => {
-    if (save.quantum || save.testBalance < QUANTUM_COST) return;
-    save.testBalance = Number((save.testBalance - QUANTUM_COST).toFixed(2));
-    queueMicrotask(syncProgress);
-    save.quantum = true;
-    persist();
-    sfx.ui();
-    renderHangar();
-    refreshStats();
-    toast('Quantum fire unlocked with $BLUST.');
+  quantumBuy.disabled = save.quantum || save.chainBalance < QUANTUM_COST;
+  quantumBuy.addEventListener('click', async () => {
+    if (save.quantum || save.chainBalance < QUANTUM_COST) return;
+    quantumBuy.disabled = true;
+    try {
+      await spendTokens(QUANTUM_COST);
+      save.quantum = true;
+      persist();
+      sfx.ui();
+      renderHangar();
+      refreshStats();
+      toast('Quantum fire unlocked with $BLUST.');
+    } catch (err) {
+      toast(readableError(err && err.message, 'The hangar purchase failed.'));
+      renderHangar();
+    }
   });
   quantumCard.append(quantumInfo, quantumBuy);
   wingmen.appendChild(quantumCard);
@@ -755,17 +822,22 @@ function renderHangar() {
   allyInfo.innerHTML = `<strong>Ally reinforcement ${save.allies ? '· Owned' : ''}</strong><small>3 planes fire SAM missiles for 3 seconds, ${ALLY_DAMAGE} damage each (${Math.round((3 * ALLY_DAMAGE) / ALLY_INTERVAL)} damage/s). 15 second cooldown. One-time unlock · ${ALLY_COST.toFixed(2)} $BLUST.</small>`;
   const allyBuy = document.createElement('button');
   allyBuy.textContent = save.allies ? 'Owned' : `Buy ${ALLY_COST.toFixed(2)}`;
-  allyBuy.disabled = save.allies || save.testBalance < ALLY_COST;
-  allyBuy.addEventListener('click', () => {
-    if (save.allies || save.testBalance < ALLY_COST) return;
-    save.testBalance = Number((save.testBalance - ALLY_COST).toFixed(2));
-    queueMicrotask(syncProgress);
-    save.allies = true;
-    persist();
-    sfx.ui();
-    renderHangar();
-    refreshStats();
-    toast('Ally reinforcement unlocked with $BLUST.');
+  allyBuy.disabled = save.allies || save.chainBalance < ALLY_COST;
+  allyBuy.addEventListener('click', async () => {
+    if (save.allies || save.chainBalance < ALLY_COST) return;
+    allyBuy.disabled = true;
+    try {
+      await spendTokens(ALLY_COST);
+      save.allies = true;
+      persist();
+      sfx.ui();
+      renderHangar();
+      refreshStats();
+      toast('Ally reinforcement unlocked with $BLUST.');
+    } catch (err) {
+      toast(readableError(err && err.message, 'The hangar purchase failed.'));
+      renderHangar();
+    }
   });
   allyCard.append(allyInfo, allyBuy);
   wingmen.appendChild(allyCard);
@@ -875,7 +947,7 @@ function enterAccount(result) {
   sanitizeLoadout(save);
   persist();
   refreshStats();
-  queued(() => ensurePlayerWallet()).catch(() => {});
+  queued(() => ensurePlayerWallet().then(() => refreshChainBalance())).catch(() => {});
 }
 
 async function ensurePlayerWallet() {
@@ -906,7 +978,7 @@ async function ensurePlayerWallet() {
 }
 
 async function renderWallet() {
-  $('wallet-game-balance').textContent = formatTokens(save.testBalance);
+  $('wallet-game-balance').textContent = formatTokens(save.claimableBlust);
   $('wallet-chain-balance').textContent = '—';
   $('wallet-eth-balance').textContent = '—';
   const info = deploymentInfo();
@@ -949,6 +1021,12 @@ async function renderWallet() {
       info.deployed ? readBlustBalance(address) : Promise.resolve(null),
     ]);
     if (eth != null) $('wallet-eth-balance').textContent = `${Number(eth).toFixed(6)} ETH`;
+    if (info.deployed && blust != null) {
+      save.chainBalance = Number(Number(blust).toFixed(2));
+      save.testBalance = save.chainBalance;
+      persist();
+      refreshStats();
+    }
     $('wallet-chain-balance').textContent = info.deployed && blust != null
       ? `${Number(blust).toLocaleString('en-US', { maximumFractionDigits: 4 })} $BLUST`
       : 'Waiting for deploy';
@@ -962,6 +1040,84 @@ async function openWallet() {
   if (!requirePlay()) return;
   show('wallet');
   await renderWallet();
+}
+
+async function openProfile() {
+  $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
+  $('profile-error').textContent = '';
+  updateProfileStatus();
+  show('profile');
+  try {
+    await ensurePlayerWallet();
+    await refreshChainBalance();
+  } catch (err) {
+    $('profile-error').textContent = readableError(err && err.message, 'Wallet balances could not be refreshed.');
+  }
+  updateProfileStatus();
+}
+
+async function claimProfileBlust() {
+  $('profile-error').textContent = '';
+  if (!requirePlay()) return;
+  const button = $('btn-profile-claim');
+  button.disabled = true;
+  try {
+    await ensurePlayerWallet();
+    const result = await claimBlust(save.sessionToken);
+    adoptServer(result.player);
+    await refreshChainBalance();
+    claimNote = `Claimed ${formatTokens(result.amount)}. Transaction ${result.txHash}.`;
+    toast(`Claimed ${formatTokens(result.amount)}.`);
+  } catch (err) {
+    const message = readableError(err && err.message, 'The $BLUST claim failed.');
+    $('profile-error').textContent = message;
+    toast(message);
+  }
+  updateProfileStatus();
+}
+
+async function receiveProfileBlust() {
+  $('profile-error').textContent = '';
+  try {
+    await ensurePlayerWallet();
+    const address = walletView.address;
+    if (!address) throw new Error('Create a wallet before receiving $BLUST.');
+    try {
+      await navigator.clipboard.writeText(address);
+      toast('Receive address copied.');
+    } catch {
+      toast(address);
+    }
+    $('pf-wallet').textContent = address;
+  } catch (err) {
+    $('profile-error').textContent = readableError(err && err.message, 'The receive address is unavailable.');
+  }
+}
+
+async function sendProfileBlust() {
+  $('profile-error').textContent = '';
+  if (!requirePlay()) return;
+  const button = $('btn-profile-send');
+  button.disabled = true;
+  try {
+    await ensurePlayerWallet();
+    const to = checksumAddress($('profile-send-to').value);
+    const amount = Number($('profile-send-amount').value);
+    if (!to) throw new Error('Enter a valid Base Sepolia address.');
+    if (!(amount > 0)) throw new Error('Enter a $BLUST amount greater than zero.');
+    toast('Sending $BLUST…');
+    const txHash = await sendBlust(save.username, to, amount);
+    await refreshChainBalance();
+    $('profile-send-amount').value = '';
+    toast(`Sent ${formatTokens(amount)}.`);
+    $('profile-error').textContent = `Sent ${formatTokens(amount)}. Transaction ${txHash}.`;
+  } catch (err) {
+    const message = readableError(err && err.message, 'The $BLUST transfer failed.');
+    $('profile-error').textContent = message;
+    toast(message);
+  }
+  button.disabled = false;
+  updateProfileStatus();
 }
 
 async function submitAuth() {
@@ -1024,7 +1180,7 @@ async function restoreSession() {
     persist();
     refreshStats();
     if (canPlay()) {
-      queued(() => ensurePlayerWallet()).catch(() => {});
+      queued(() => ensurePlayerWallet().then(() => refreshChainBalance())).catch(() => {});
       show('menu');
     } else openGate();
   } catch (err) {
@@ -1055,9 +1211,10 @@ function bind() {
     renderLevels();
     show('levels');
   });
-  $('btn-hangar').addEventListener('click', () => {
+  $('btn-hangar').addEventListener('click', async () => {
     sfx.ui();
     if (!requirePlay()) return;
+    await refreshChainBalance();
     renderHangar();
     show('hangar');
   });
@@ -1087,12 +1244,8 @@ function bind() {
   $('btn-admin-back').addEventListener('click', () => show('menu'));
   $('btn-username').addEventListener('click', () => {
     sfx.ui();
-    if (canPlay()) {
-      $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
-      $('profile-error').textContent = '';
-      updateProfileStatus();
-      show('profile');
-    } else openGate();
+    if (canPlay()) openProfile();
+    else openGate();
   });
   $('auth-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -1103,7 +1256,7 @@ function bind() {
       $('password-input').value = '';
       show('menu');
       toast(`Signed in as ${save.username}`);
-      queued(() => ensurePlayerWallet()).catch(() => {});
+      queued(() => ensurePlayerWallet().then(() => refreshChainBalance())).catch(() => {});
     } catch (err) {
       $('username-error').textContent = readableError(err && err.message, 'Could not sign in.');
     }
@@ -1114,12 +1267,13 @@ function bind() {
   $('btn-send-code').addEventListener('click', () => sendEmailCode());
   $('btn-profile').addEventListener('click', () => {
     sfx.ui();
-    $('profile-x-handle').value = save.xHandle ? `@${save.xHandle}` : '';
-    $('profile-error').textContent = '';
-    updateProfileStatus();
-    show('profile');
+    if (!requirePlay()) return;
+    openProfile();
   });
   $('btn-profile-back').addEventListener('click', () => show('menu'));
+  $('btn-profile-claim').addEventListener('click', () => queued(() => claimProfileBlust()));
+  $('btn-profile-receive').addEventListener('click', () => receiveProfileBlust());
+  $('btn-profile-send').addEventListener('click', () => queued(() => sendProfileBlust()));
   $('btn-signout').addEventListener('click', () => queued(() => signOut()));
   $('btn-profile-save').addEventListener('click', async () => {
     $('profile-error').textContent = '';
@@ -1293,7 +1447,7 @@ game = new Game($('view'), {
     $('result-title').textContent = report.won ? 'Victory' : 'Game over';
     $('result-kicker').textContent = report.won ? 'Level clear' : 'Fighter down';
     $('result-score').textContent = String(score);
-    $('result-tokens').textContent = formatTokens(save.testBalance);
+    $('result-tokens').textContent = formatTokens(save.claimableBlust);
     $('result-best').textContent = `Level ${report.level}`;
     $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} Kills and the final boss earn $BLUST.`;
     const run = currentRun;
@@ -1308,7 +1462,7 @@ game = new Game($('view'), {
         runId, won: report.won, kills: report.kills, score, automated: navigator.webdriver === true,
       });
       adoptServer(result.player);
-      $('result-tokens').textContent = formatTokens(save.testBalance);
+      $('result-tokens').textContent = formatTokens(save.claimableBlust);
       $('result-earned').textContent = result.rejected
         ? `Not counted: ${result.rejected}.`
         : `$BLUST earned: ${formatTokens(result.reward)}${result.note ? ` (${result.note})` : ''}`;

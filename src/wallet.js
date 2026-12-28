@@ -1,5 +1,5 @@
 // Personal Ethereum wallets live only in this browser. The private key is never sent to the server.
-import { Wallet, formatUnits, getAddress } from 'ethers';
+import { Contract, JsonRpcProvider, Wallet, formatUnits, getAddress, parseUnits } from 'ethers';
 import {
   BASE_SEPOLIA_CHAIN_ID,
   BASE_SEPOLIA_RPC,
@@ -7,6 +7,7 @@ import {
   isAddress,
 } from './chain.js';
 import blust from './blust.json';
+import abi from './blust-abi.json';
 
 const PREFIX = 'basedforce.wallet.v1.';
 const BALANCE_OF = '0x70a08231';
@@ -64,15 +65,36 @@ export function tokenAddress() {
   return tokenDeployed() ? checksumAddress(blust.address) : '';
 }
 
+const RPCS = [BASE_SEPOLIA_RPC, 'https://base-sepolia-rpc.publicnode.com'];
+
 async function rpc(method, params) {
-  const response = await fetch(BASE_SEPOLIA_RPC, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  const data = await response.json();
-  if (data.error) throw new Error(data.error.message || 'Base Sepolia request failed.');
-  return data.result;
+  let lastError = null;
+  for (const url of RPCS) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message || 'Base Sepolia request failed.');
+      return data.result;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError || new Error('Base Sepolia request failed.');
+}
+
+function sepoliaProvider() {
+  return new JsonRpcProvider(RPCS[1], BASE_SEPOLIA_CHAIN_ID, { staticNetwork: true });
+}
+
+async function assertClientSepolia(provider) {
+  const network = await provider.getNetwork();
+  if (Number(network.chainId) !== BASE_SEPOLIA_CHAIN_ID) {
+    throw new Error('BLUST transfers run on Base Sepolia only.');
+  }
 }
 
 export async function readBaseSepoliaChainId() {
@@ -103,4 +125,37 @@ export function deploymentInfo() {
     deployer: isAddress(blust.deployer) ? checksumAddress(blust.deployer) : '',
     txHash: typeof blust.txHash === 'string' ? blust.txHash : '',
   };
+}
+
+export async function sendBlust(username, to, amount) {
+  const record = loadDeviceWallet(username);
+  if (!record) throw new Error('This device does not hold the wallet key. Sign in on the device that created this wallet.');
+  const dest = checksumAddress(to);
+  if (!dest) throw new Error('Enter a valid Base Sepolia address.');
+  const value = Number(amount);
+  if (!(value > 0)) throw new Error('Enter a $BLUST amount greater than zero.');
+  const token = tokenAddress();
+  if (!token) throw new Error('BLUST is not available on Base Sepolia.');
+  const provider = sepoliaProvider();
+  await assertClientSepolia(provider);
+  const wallet = new Wallet(record.privateKey, provider);
+  const contract = new Contract(token, abi, wallet);
+  const needed = parseUnits(value.toFixed(2), BLUST_DECIMALS);
+  const [tokenBalance, ethBalance] = await Promise.all([
+    contract.balanceOf(wallet.address),
+    provider.getBalance(wallet.address),
+  ]);
+  if (tokenBalance < needed) throw new Error('Your wallet does not have enough $BLUST.');
+  if (ethBalance === 0n) throw new Error('Your wallet does not have enough Base Sepolia ETH to pay the transfer fee.');
+  let tx;
+  try {
+    tx = await contract.transfer(dest, needed);
+  } catch (err) {
+    const message = String(err && err.shortMessage ? err.shortMessage : err && err.message ? err.message : '');
+    if (/insufficient funds/i.test(message)) throw new Error('Your wallet does not have enough Base Sepolia ETH to pay the transfer fee.');
+    throw new Error('The $BLUST transfer failed.');
+  }
+  const receipt = await tx.wait();
+  if (!receipt || receipt.status !== 1) throw new Error('The $BLUST transfer failed.');
+  return receipt.hash;
 }

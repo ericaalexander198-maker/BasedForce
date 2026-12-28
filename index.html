@@ -278,20 +278,42 @@
           </div>
           <div class="pf-card">
             <p class="pf-name" id="pf-name">Pilot</p>
-            <div class="pf-hero"><span>$BLUST balance</span><strong id="pf-balance">0</strong></div>
+            <div class="pf-hero"><span>Claimable $BLUST</span><strong id="pf-balance">0</strong></div>
             <div class="pf-grid">
+              <div><span>Wallet $BLUST</span><strong id="pf-chain">0</strong></div>
               <div><span>Total earned</span><strong id="pf-earned">0</strong></div>
               <div><span>Points</span><strong id="pf-points">0</strong></div>
               <div><span>Levels cleared</span><strong id="pf-levels">0 / 100</strong></div>
               <div><span>X handle</span><strong id="pf-x">Not added</strong></div>
             </div>
           </div>
+          <div class="profile-token">
+            <p class="eyebrow">Claim $BLUST</p>
+            <p class="muted">Earned $BLUST stays claimable until you claim it. Claim sends that amount from the game deployer to your Base Sepolia wallet. The deployer pays the gas.</p>
+            <p id="pf-claim-status" class="profile-wallet-status">Nothing to claim.</p>
+            <button type="button" id="btn-profile-claim" class="primary">Claim</button>
+          </div>
           <div class="profile-wallet">
             <div>
-              <p class="eyebrow">Base Sepolia wallet</p>
+              <p class="eyebrow">Receive $BLUST</p>
+              <p class="muted">Share this Base Sepolia address to receive $BLUST.</p>
               <p class="profile-wallet-status" id="pf-wallet">Sign in to create a wallet.</p>
             </div>
-            <button type="button" id="btn-profile-wallet" class="ghost">Open wallet</button>
+            <div class="profile-actions">
+              <button type="button" id="btn-profile-receive" class="primary">Receive</button>
+              <button type="button" id="btn-profile-wallet" class="ghost">Open wallet</button>
+            </div>
+          </div>
+          <div class="profile-token">
+            <p class="eyebrow">Send $BLUST</p>
+            <p class="muted">Send $BLUST from your wallet to another Base Sepolia address. Your wallet pays the gas.</p>
+            <label class="opt profile-field">Recipient address
+              <input id="profile-send-to" maxlength="42" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            </label>
+            <label class="opt profile-field">Amount
+              <input id="profile-send-amount" type="number" min="0.01" step="0.01" placeholder="0.00" />
+            </label>
+            <button type="button" id="btn-profile-send" class="primary">Send</button>
           </div>
           <p class="muted">Your X handle is optional. It is format-checked, not verified through X. The private key stays on this device and is never sent to the server.</p>
           <label class="opt profile-field">X handle
@@ -326,8 +348,8 @@
             </div>
           </div>
           <div class="wallet-grid">
-            <div><span>Game balance</span><strong id="wallet-game-balance">0.00 $BLUST</strong></div>
-            <div><span>On-chain $BLUST</span><strong id="wallet-chain-balance">—</strong></div>
+            <div><span>Claimable $BLUST</span><strong id="wallet-game-balance">0.00 $BLUST</strong></div>
+            <div><span>Wallet $BLUST</span><strong id="wallet-chain-balance">—</strong></div>
             <div><span>Test ETH</span><strong id="wallet-eth-balance">—</strong></div>
             <div><span>Network</span><strong>Base Sepolia</strong></div>
           </div>

@@ -57,7 +57,9 @@ function emptyFireModes() {
 function defaults() {
   return {
     version: 4,
-    testBalance: 250,
+    testBalance: 0,
+    claimableBlust: 0,
+    chainBalance: 0,
     points: 0,
     highestCleared: 0,
     cleared: null,
@@ -108,12 +110,10 @@ function migrateFire(raw) {
 function migrate(raw) {
   const base = defaults();
   const fire = migrateFire(raw || {});
-  let testBalance = Number(raw.testBalance);
-  if (!Number.isFinite(testBalance)) testBalance = base.testBalance;
-  const leftoverPoints = Math.max(0, Number(raw.points) || 0);
-  if (leftoverPoints > 0 && raw.pointsConverted !== true) {
-    testBalance = Number((testBalance + leftoverPoints / POINTS_PER_TOKEN).toFixed(2));
-  }
+  // Old in-game credits were not the BLUST token. They are retired and are not claimable.
+  const claimableBlust = Math.max(0, Number(raw.claimableBlust) || 0);
+  const chainBalance = Math.max(0, Number(raw.chainBalance) || 0);
+  const testBalance = chainBalance;
   const abilities = { ...base.abilities };
   ABILITIES.forEach((ability) => {
     abilities[ability.id] = Math.max(0, Math.min(ability.max, Number(raw.abilities?.[ability.id]) || 0));
@@ -124,6 +124,9 @@ function migrate(raw) {
     ...raw,
     version: 4,
     testBalance: Number(testBalance.toFixed(2)),
+    claimableBlust: Number(claimableBlust.toFixed(2)),
+    chainBalance: Number(chainBalance.toFixed(2)),
+    tokenLedgerV1: true,
     points: Math.max(0, Math.floor(Number(raw.leaderboardPoints ?? raw.runPoints) || 0)),
     highestCleared: progressReset ? Math.max(0, Math.floor(Number(raw.highestCleared) || 0)) : 0,
     cleared: progressReset && Array.isArray(raw.cleared) ? raw.cleared.filter((n) => Number.isInteger(n) && n >= 1 && n <= 100) : null,
@@ -191,7 +194,7 @@ export function mergeLoadout(save, loadout, useSelection = true) {
 }
 
 // Everything that belongs to one pilot. Sound, graphics and other settings stay with the device.
-const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'cleared', 'username', 'country', 'xHandle', 'sessionToken',
+const ACCOUNT_KEYS = ['testBalance', 'claimableBlust', 'chainBalance', 'points', 'highestCleared', 'cleared', 'username', 'country', 'xHandle', 'sessionToken',
   'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
   'wingmen', 'quantum', 'allies', 'airdropEarned', 'week', 'serverBalance', 'season', 'walletAddress'];
 
@@ -214,7 +217,7 @@ export function switchAccount(save, username, keepLogin = true) {
 // Clears this browser's progress and purchases when the server starts a new season.
 export function resetProgress(save, season) {
   const fresh = defaults();
-  ['testBalance', 'points', 'highestCleared', 'cleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
+  ['testBalance', 'claimableBlust', 'chainBalance', 'points', 'highestCleared', 'cleared', 'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities',
     'fireModes', 'equippedFire', 'wingmen', 'quantum', 'allies', 'airdropEarned', 'week'].forEach((key) => { save[key] = fresh[key]; });
   save.serverBalance = null;
   save.season = season;
