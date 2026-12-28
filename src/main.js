@@ -44,9 +44,19 @@ import {
   claimReward,
   saveProfile,
   saveProgress,
+  saveWallet,
   authCall,
   authConfig,
 } from './api.js';
+import { basescanAddressUrl, basescanTokenUrl } from './chain.js';
+import {
+  checksumAddress,
+  deploymentInfo,
+  ensureDeviceWallet,
+  loadDeviceWallet,
+  readBlustBalance,
+  readEthBalance,
+} from './wallet.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { ADMIN_UNAVAILABLE, cleanUsername, COUNTRY_REQUIRED, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
 
@@ -68,10 +78,13 @@ const ui = {
   confirm: $('confirm'),
   username: $('username-gate'),
   profile: $('profile'),
+  wallet: $('wallet'),
   leaderboard: $('leaderboard'),
   tasks: $('tasks'),
   admin: $('admin'),
 };
+
+let walletView = { address: '', hasKey: false };
 
 let adminSession = false;
 let pendingLevel = 1;
@@ -88,7 +101,7 @@ function playSave() {
 }
 
 function visiblePanel() {
-  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'username-gate', 'profile'];
+  const ids = ['hangar', 'options', 'levels', 'result', 'confirm', 'username-gate', 'profile', 'wallet'];
   for (const id of ids) {
     const screen = $(id);
     if (screen && !screen.classList.contains('hidden')) {
@@ -141,6 +154,7 @@ function show(name) {
     ui.confirm.classList.add('hidden');
     ui.username.classList.add('hidden');
     ui.profile.classList.add('hidden');
+    ui.wallet.classList.add('hidden');
     ui.leaderboard.classList.add('hidden');
     ui.tasks.classList.add('hidden');
     ui.admin.classList.add('hidden');
@@ -175,6 +189,7 @@ function updateProfileStats() {
   $('pf-points').textContent = number(save.points);
   $('pf-levels').textContent = `${clearedLevels(save).length} / 100`;
   $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
+  $('pf-wallet').textContent = walletView.address || (canPlay() ? 'Creating wallet…' : 'Sign in to create a wallet.');
 }
 
 function updateProfileStatus() {
@@ -199,7 +214,7 @@ function refreshStats() {
   const ended = campaignOver();
   $('checkin-status').textContent = checked
     ? `Checked in today. Streak ${save.checkInStreak} day${save.checkInStreak === 1 ? '' : 's'}.`
-    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} simulated $BLUST.`;
+    : `Optional daily check-in adds ${CHECK_IN_REWARD.toFixed(2)} $BLUST.`;
   if (ended) $('checkin-status').textContent = 'The campaign has ended.';
   $('btn-checkin').disabled = checked || ended;
   $('btn-checkin').textContent = checked || ended ? 'Done' : 'Check-in';
@@ -266,6 +281,7 @@ function adoptServer(player) {
   save.highestCleared = Number(player.highestCleared) || 0; // the server decides what is unlocked
   save.cleared = player.cleared || null;
   if (player.week) save.week = player.week;
+  if (player.walletAddress) save.walletAddress = checksumAddress(player.walletAddress) || player.walletAddress;
   persist();
   refreshStats();
 }
@@ -350,6 +366,7 @@ async function openAdmin() {
         <label>Level progress <input name="highestCleared" type="number" min="0" max="100" value="${player.highestCleared || 0}" /></label>
         <label>Gmail <input value="${player.email || 'none'}" readonly /></label>
         <label>New password <input name="newPassword" type="text" minlength="8" autocomplete="off" placeholder="leave empty to keep" /></label>
+        <label>Wallet <input value="${player.walletAddress || 'none'}" readonly /></label>
         <label>Last login <input name="lastLogin" value="${player.lastLogin || ''}" /></label>
         <p class="muted">Planned weekly share: ${Number(player.plannedWeekly || 0).toFixed(2)} $BLUST. Not paid.</p>
         ${player.flags ? `<p class="muted">Flagged ${player.flags} times: ${player.lastFlag}</p>` : ''}
@@ -414,7 +431,7 @@ function renderLevels() {
   grid.innerHTML = '';
   $('airdrop-pool').textContent = AIRDROP_POOL.toLocaleString('en-US');
   $('airdrop-earned').textContent = weekState(save).levels.toFixed(2);
-  $('level-board-note').textContent = `Play is free. $BLUST is simulated and in-game only. No on-chain token or payouts are active. Kills and the final boss earn it.`;
+  $('level-board-note').textContent = `Play is free. Game balances use $BLUST on Base Sepolia. Kills and the final boss earn it.`;
   const accents = ['#4dffa6', '#ffc14d', '#3fd8ff', '#bfe9ff', '#7dff5c', '#a9b8ff', '#ff8a5c', '#ff5f4d', '#ff4fd8', '#a98bff'];
   const done_ = new Set(clearedLevels(save));
   const next = Math.min(100, save.highestCleared + 1);
@@ -469,7 +486,7 @@ async function claimFromServer(id) {
       await sendSpending();
       const result = await claimReward(save.sessionToken, id);
       adoptServer(result.player);
-      toast(`+${result.reward} simulated $BLUST`);
+      toast(`+${result.reward} $BLUST`);
     });
     sfx.checkin();
     return true;
@@ -693,7 +710,7 @@ function renderHangar() {
   const wingmanCard = document.createElement('div');
   wingmanCard.className = 'card';
   const wingmanInfo = document.createElement('div');
-  wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two escort fighters fly beside your jet: ${WINGMAN_DAMAGE} damage each, ${one((2 * WINGMAN_DAMAGE) / WINGMAN_INTERVAL)} damage/s. One-time unlock · ${WINGMEN_COST.toFixed(2)} simulated $BLUST.</small>`;
+  wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two escort fighters fly beside your jet: ${WINGMAN_DAMAGE} damage each, ${one((2 * WINGMAN_DAMAGE) / WINGMAN_INTERVAL)} damage/s. One-time unlock · ${WINGMEN_COST.toFixed(2)} $BLUST.</small>`;
   const wingmanButton = document.createElement('button');
   wingmanButton.textContent = save.wingmen ? 'Owned' : `Buy ${WINGMEN_COST.toFixed(2)}`;
   wingmanButton.disabled = save.wingmen || save.testBalance < WINGMEN_COST;
@@ -706,7 +723,7 @@ function renderHangar() {
     sfx.ui();
     renderHangar();
     refreshStats();
-    toast('Wingman pair unlocked with simulated credits.');
+    toast('Wingman pair unlocked with $BLUST.');
   });
   wingmanCard.append(wingmanInfo, wingmanButton);
   wingmen.appendChild(wingmanCard);
@@ -714,7 +731,7 @@ function renderHangar() {
   const quantumCard = document.createElement('div');
   quantumCard.className = 'card';
   const quantumInfo = document.createElement('div');
-  quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then 3× damage and 2.5× fire rate for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} simulated $BLUST.</small>`;
+  quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then 3× damage and 2.5× fire rate for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} $BLUST.</small>`;
   const quantumBuy = document.createElement('button');
   quantumBuy.textContent = save.quantum ? 'Owned' : `Buy ${QUANTUM_COST.toFixed(2)}`;
   quantumBuy.disabled = save.quantum || save.testBalance < QUANTUM_COST;
@@ -727,7 +744,7 @@ function renderHangar() {
     sfx.ui();
     renderHangar();
     refreshStats();
-    toast('Quantum fire unlocked with simulated credits.');
+    toast('Quantum fire unlocked with $BLUST.');
   });
   quantumCard.append(quantumInfo, quantumBuy);
   wingmen.appendChild(quantumCard);
@@ -735,7 +752,7 @@ function renderHangar() {
   const allyCard = document.createElement('div');
   allyCard.className = 'card';
   const allyInfo = document.createElement('div');
-  allyInfo.innerHTML = `<strong>Ally reinforcement ${save.allies ? '· Owned' : ''}</strong><small>3 planes fire SAM missiles for 3 seconds, ${ALLY_DAMAGE} damage each (${Math.round((3 * ALLY_DAMAGE) / ALLY_INTERVAL)} damage/s). 15 second cooldown. One-time unlock · ${ALLY_COST.toFixed(2)} simulated $BLUST.</small>`;
+  allyInfo.innerHTML = `<strong>Ally reinforcement ${save.allies ? '· Owned' : ''}</strong><small>3 planes fire SAM missiles for 3 seconds, ${ALLY_DAMAGE} damage each (${Math.round((3 * ALLY_DAMAGE) / ALLY_INTERVAL)} damage/s). 15 second cooldown. One-time unlock · ${ALLY_COST.toFixed(2)} $BLUST.</small>`;
   const allyBuy = document.createElement('button');
   allyBuy.textContent = save.allies ? 'Owned' : `Buy ${ALLY_COST.toFixed(2)}`;
   allyBuy.disabled = save.allies || save.testBalance < ALLY_COST;
@@ -748,7 +765,7 @@ function renderHangar() {
     sfx.ui();
     renderHangar();
     refreshStats();
-    toast('Ally reinforcement unlocked with simulated credits.');
+    toast('Ally reinforcement unlocked with $BLUST.');
   });
   allyCard.append(allyInfo, allyBuy);
   wingmen.appendChild(allyCard);
@@ -759,7 +776,7 @@ function askStart(level) {
   pendingLevel = level;
   const cfg = levelConfig(level);
   $('confirm-title').textContent = `Launch level ${level}`;
-  $('confirm-body').textContent = `Starting this level is free. Kills and the final boss can earn simulated in-game $BLUST, up to ${formatTokens(cfg.giftBudget)}. No on-chain token or payouts are active.`;
+  $('confirm-body').textContent = `Starting this level is free. Kills and the final boss can earn $BLUST, up to ${formatTokens(cfg.giftBudget)}. Base Sepolia testnet only.`;
   $('btn-confirm-yes').textContent = 'Start';
   $('btn-confirm-yes').disabled = false;
   ui.confirm.classList.remove('hidden');
@@ -858,6 +875,93 @@ function enterAccount(result) {
   sanitizeLoadout(save);
   persist();
   refreshStats();
+  queued(() => ensurePlayerWallet()).catch(() => {});
+}
+
+async function ensurePlayerWallet() {
+  if (!canPlay()) {
+    walletView = { address: '', hasKey: false };
+    return walletView;
+  }
+  const registered = checksumAddress(save.walletAddress);
+  const local = loadDeviceWallet(save.username);
+  if (registered) {
+    const match = Boolean(local && local.address.toLowerCase() === registered.toLowerCase());
+    walletView = { address: registered, hasKey: match };
+    refreshStats();
+    return walletView;
+  }
+  const created = local || ensureDeviceWallet(save.username);
+  walletView = { address: created.address, hasKey: true };
+  refreshStats();
+  if (!save.sessionToken) return walletView;
+  const result = await saveWallet(save.sessionToken, created.address);
+  const next = checksumAddress(result.walletAddress || result.player?.walletAddress) || created.address;
+  save.walletAddress = next;
+  const match = next.toLowerCase() === created.address.toLowerCase();
+  walletView = { address: next, hasKey: match };
+  persist();
+  refreshStats();
+  return walletView;
+}
+
+async function renderWallet() {
+  $('wallet-game-balance').textContent = formatTokens(save.testBalance);
+  $('wallet-chain-balance').textContent = '—';
+  $('wallet-eth-balance').textContent = '—';
+  const info = deploymentInfo();
+  if (info.deployed) {
+    $('wallet-token-status').textContent = 'BLUST is live on Base Sepolia. Total supply 1,000,000,000.';
+    $('wallet-token-address').textContent = info.address;
+    $('wallet-token-link').href = basescanTokenUrl(info.address);
+    $('wallet-token-link').classList.remove('hidden');
+  } else {
+    $('wallet-token-status').textContent = 'BLUST is the Base Sepolia game currency. Total supply 1,000,000,000. The live contract deploy is waiting on a Base Sepolia wallet with test ETH.';
+    $('wallet-token-address').textContent = 'Contract ready. Not deployed yet.';
+    $('wallet-token-link').classList.add('hidden');
+  }
+  if (!canPlay()) {
+    $('wallet-address').textContent = 'Sign in to create a wallet.';
+    $('wallet-key-status').textContent = 'The private key is stored only on this device.';
+    $('wallet-explorer').classList.add('hidden');
+    return;
+  }
+  try {
+    await ensurePlayerWallet();
+  } catch (err) {
+    toast(readableError(err && err.message, 'Wallet address was not saved.'));
+  }
+  const address = walletView.address;
+  $('wallet-address').textContent = address || 'Wallet unavailable.';
+  $('wallet-key-status').textContent = walletView.hasKey
+    ? 'The private key is stored only on this device and is never sent to the server.'
+    : 'This device does not hold the private key. Sign in on the device that created this wallet.';
+  if (address) {
+    $('wallet-explorer').href = basescanAddressUrl(address);
+    $('wallet-explorer').classList.remove('hidden');
+  } else {
+    $('wallet-explorer').classList.add('hidden');
+  }
+  if (!address) return;
+  try {
+    const [eth, blust] = await Promise.all([
+      readEthBalance(address),
+      info.deployed ? readBlustBalance(address) : Promise.resolve(null),
+    ]);
+    if (eth != null) $('wallet-eth-balance').textContent = `${Number(eth).toFixed(6)} ETH`;
+    $('wallet-chain-balance').textContent = info.deployed && blust != null
+      ? `${Number(blust).toLocaleString('en-US', { maximumFractionDigits: 4 })} $BLUST`
+      : 'Waiting for deploy';
+  } catch {
+    $('wallet-eth-balance').textContent = 'Unavailable';
+    $('wallet-chain-balance').textContent = info.deployed ? 'Unavailable' : 'Waiting for deploy';
+  }
+}
+
+async function openWallet() {
+  if (!requirePlay()) return;
+  show('wallet');
+  await renderWallet();
 }
 
 async function submitAuth() {
@@ -894,6 +998,7 @@ async function signOut() {
   switchAccount(save, '', false);
   adminSession = false;
   persist();
+  walletView = { address: '', hasKey: false };
   refreshStats();
   openGate();
   toast('Signed out.');
@@ -918,8 +1023,10 @@ async function restoreSession() {
     sanitizeLoadout(save);
     persist();
     refreshStats();
-    if (canPlay()) show('menu');
-    else openGate();
+    if (canPlay()) {
+      queued(() => ensurePlayerWallet()).catch(() => {});
+      show('menu');
+    } else openGate();
   } catch (err) {
     // Only the server saying the login is invalid signs you out. A weak signal keeps it.
     adminSession = false;
@@ -963,6 +1070,19 @@ function bind() {
   $('btn-tasks-back').addEventListener('click', () => show('menu'));
   $('btn-leaderboard').addEventListener('click', () => { sfx.ui(); openLeaderboard(); });
   $('btn-leaderboard-back').addEventListener('click', () => show('menu'));
+  $('btn-wallet').addEventListener('click', () => { sfx.ui(); openWallet(); });
+  $('btn-wallet-back').addEventListener('click', () => show('menu'));
+  $('btn-profile-wallet').addEventListener('click', () => { sfx.ui(); openWallet(); });
+  $('btn-wallet-copy').addEventListener('click', async () => {
+    const address = walletView.address;
+    if (!address) return;
+    try {
+      await navigator.clipboard.writeText(address);
+      toast('Address copied.');
+    } catch {
+      toast(address);
+    }
+  });
   $('btn-admin').addEventListener('click', () => { sfx.ui(); openAdmin(); });
   $('btn-admin-back').addEventListener('click', () => show('menu'));
   $('btn-username').addEventListener('click', () => {
@@ -983,6 +1103,7 @@ function bind() {
       $('password-input').value = '';
       show('menu');
       toast(`Signed in as ${save.username}`);
+      queued(() => ensurePlayerWallet()).catch(() => {});
     } catch (err) {
       $('username-error').textContent = readableError(err && err.message, 'Could not sign in.');
     }
@@ -1174,7 +1295,7 @@ game = new Game($('view'), {
     $('result-score').textContent = String(score);
     $('result-tokens').textContent = formatTokens(save.testBalance);
     $('result-best').textContent = `Level ${report.level}`;
-    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} Kills and the final boss earn simulated in-game $BLUST; no on-chain token or payouts are active.`;
+    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} Kills and the final boss earn $BLUST.`;
     const run = currentRun;
     currentRun = Promise.resolve('');
     queued(async () => {
@@ -1190,7 +1311,7 @@ game = new Game($('view'), {
       $('result-tokens').textContent = formatTokens(save.testBalance);
       $('result-earned').textContent = result.rejected
         ? `Not counted: ${result.rejected}.`
-        : `Simulated $BLUST earned: ${formatTokens(result.reward)}${result.note ? ` (${result.note})` : ''}`;
+        : `$BLUST earned: ${formatTokens(result.reward)}${result.note ? ` (${result.note})` : ''}`;
     }).catch((err) => {
       const line = $('result-earned');
       if (line) line.textContent = `No $BLUST for this run: ${readableError(err && err.message, 'not saved.')}`;

@@ -3,3 +3,7 @@ dist
 .DS_Store
 *.local
 data/
+.env
+.env.*
+*.pem
+cache/

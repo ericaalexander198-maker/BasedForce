@@ -53,7 +53,7 @@ html[data-theme] .hero-rule { background: linear-gradient(90deg, transparent, va
 html[data-theme] .screen:not(.menu-screen) { background: rgba(4, 5, 16, 0.72); }
 html[data-theme] .menu-screen { background: transparent; }
 
-html[data-theme] :is(.panel, .login-card, .trophy, .menu-readouts, .card, .board-row, .admin-card, .airdrop-board div, .profile-wallet, .hangar-preview-wrap, .test-banner, .toast) {
+html[data-theme] :is(.panel, .login-card, .trophy, .menu-readouts, .card, .board-row, .admin-card, .airdrop-board div, .profile-wallet, .wallet-card, .wallet-grid > div, .hangar-preview-wrap, .test-banner, .toast) {
   border: 1px solid var(--line);
   border-radius: 0;
   clip-path: var(--cut);
@@ -285,3 +285,5 @@ html[data-theme] #hangar-preview { height: clamp(220px, 40vh, 420px); }
 .hangar-stats b { color: #ffe66b; }
 html[data-theme] .card small.num { color: #7df3ff; }
 html[data-theme="light"] .card small.num, html[data-theme="light"] .hangar-stats b { color: inherit; font-weight: 700; }
+html[data-theme] .wallet-address { color: #ffe66b; font-family: Orbitron, Rajdhani, sans-serif; }
+html[data-theme] .wallet-link { color: var(--neon); }

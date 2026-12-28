@@ -54,6 +54,10 @@ export function saveProfile(token, payload) {
   return request('/api/profile', { method: 'POST', token, body: payload });
 }
 
+export function saveWallet(token, address) {
+  return request('/api/wallet', { method: 'POST', token, body: { address } });
+}
+
 export function startRunOnServer(token, level) {
   return request('/api/run/start', { method: 'POST', token, body: { level } });
 }

@@ -2,8 +2,8 @@
 // Change CAMPAIGN_START to the Monday you launch. Weeks roll over Monday 00:00 UTC.
 export const CAMPAIGN_START = Date.UTC(2026, 11, 21);
 export const CAMPAIGN_WEEKS = 40;
-// Marks the testing phase: $BLUST is in-game only.
-// Set to false before a real token.
+// Marks the testing phase on Base Sepolia. $BLUST is the game currency.
+// No real payments and no Base mainnet.
 export const TEST_MODE = true;
 // Testing only: every level is open and every account gets this much $BLUST once.
 export const TEST_BLUST = 1_000_000;

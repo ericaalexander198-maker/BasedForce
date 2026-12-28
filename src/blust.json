@@ -1,0 +1,12 @@
+{
+  "chainId": 84532,
+  "network": "Base Sepolia",
+  "name": "BLUST",
+  "symbol": "BLUST",
+  "decimals": 18,
+  "totalSupply": "1000000000",
+  "address": "",
+  "deployer": "",
+  "txHash": "",
+  "deployed": false
+}

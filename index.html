@@ -44,7 +44,7 @@
             <p class="tagline">Fly. Fight. <b>Earn $BLUST.</b></p>
             <p class="hero-rule" aria-hidden="true"></p>
             <ul class="hero-chips"><li><b>100</b><span>Levels</span></li><li><b>15</b><span>Bosses</span></li><li><b>40</b><span>Week campaign</span></li></ul>
-            <p class="test-banner">Testing phase: free to play. $BLUST is in-game only. No token is deployed.</p>
+            <p class="test-banner">Testing phase on Base Sepolia. $BLUST is the game currency. No real payments.</p>
           </div>
           <div class="menu-tools">
             <button id="btn-sound" class="icon-btn" aria-label="Sound">Sound</button>
@@ -54,6 +54,7 @@
             <button id="btn-checkin" class="icon-btn" aria-label="Daily check-in">Check-in</button>
             <button id="btn-tasks" class="icon-btn" aria-label="Tasks">Tasks</button>
             <button id="btn-leaderboard" class="icon-btn" aria-label="Leaderboard">Leaderboard</button>
+            <button id="btn-wallet" class="icon-btn" aria-label="Wallet">Wallet</button>
             <button id="btn-profile" class="icon-btn" aria-label="Player profile">Profile</button>
             <button id="btn-admin" class="icon-btn hidden" aria-label="Admin" hidden>Admin</button>
           </div>
@@ -88,7 +89,7 @@
               <strong id="airdrop-earned">0.00</strong>
             </div>
           </div>
-          <p class="muted" id="level-board-note">Starting a level is free. Destroying enemies earns $BLUST, and most of it comes from the final boss. There is no weekly earning limit. The 300,000,000 community pool is released over 40 weeks. $BLUST is in-game accounting only.</p>
+          <p class="muted" id="level-board-note">Starting a level is free. Destroying enemies earns $BLUST, and most of it comes from the final boss. There is no weekly earning limit. The 300,000,000 community pool is released over 40 weeks. Game balances use $BLUST on Base Sepolia.</p>
           <div id="level-grid" class="level-grid sortie-ladder"></div>
         </div>
       </section>
@@ -102,7 +103,7 @@
             </div>
             <button id="btn-hangar-back" class="ghost">Back</button>
           </div>
-          <p class="muted">Spend simulated $BLUST credits on fighter skins, fire modes, abilities, SAM upgrades, and escort fighters. Credits are in-game only; no token is deployed and no funds are sent.</p>
+          <p class="muted">Spend $BLUST on fighter skins, fire modes, abilities, SAM upgrades, and escort fighters. Shop prices are in $BLUST. This is Base Sepolia testnet play. No real funds are sent.</p>
           <div class="hangar-preview-wrap">
             <canvas id="hangar-preview"></canvas>
             <p id="hangar-skin-name" class="muted">Equipped: Scout</p>
@@ -285,7 +286,14 @@
               <div><span>X handle</span><strong id="pf-x">Not added</strong></div>
             </div>
           </div>
-          <p class="muted">Your X handle is optional. It is format-checked, not verified through X. No on-chain token or payouts are active.</p>
+          <div class="profile-wallet">
+            <div>
+              <p class="eyebrow">Base Sepolia wallet</p>
+              <p class="profile-wallet-status" id="pf-wallet">Sign in to create a wallet.</p>
+            </div>
+            <button type="button" id="btn-profile-wallet" class="ghost">Open wallet</button>
+          </div>
+          <p class="muted">Your X handle is optional. It is format-checked, not verified through X. The private key stays on this device and is never sent to the server.</p>
           <label class="opt profile-field">X handle
             <input id="profile-x-handle" maxlength="16" placeholder="@yourhandle" autocomplete="off" autocapitalize="off" />
           </label>
@@ -295,6 +303,41 @@
           </div>
           <button id="btn-signout" class="ghost">Sign out</button>
           <p class="muted">Sign in with your username and password on any device.</p>
+        </div>
+      </section>
+
+      <section id="wallet" class="screen hidden">
+        <div class="panel wallet-panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Base Sepolia · chain 84532</p>
+              <h2>Wallet</h2>
+            </div>
+            <button id="btn-wallet-back" class="ghost">Back</button>
+          </div>
+          <p class="muted">Each username gets a personal Ethereum wallet in the game. The address is shown below. The private key stays on this device and is never sent to the server.</p>
+          <div class="wallet-card">
+            <p class="eyebrow">Your address</p>
+            <p id="wallet-address" class="wallet-address">Sign in to create a wallet.</p>
+            <p id="wallet-key-status" class="muted">The private key is stored only on this device.</p>
+            <div class="row">
+              <button type="button" id="btn-wallet-copy" class="primary">Copy address</button>
+              <a id="wallet-explorer" class="wallet-link hidden" target="_blank" rel="noopener noreferrer">View on Basescan</a>
+            </div>
+          </div>
+          <div class="wallet-grid">
+            <div><span>Game balance</span><strong id="wallet-game-balance">0.00 $BLUST</strong></div>
+            <div><span>On-chain $BLUST</span><strong id="wallet-chain-balance">—</strong></div>
+            <div><span>Test ETH</span><strong id="wallet-eth-balance">—</strong></div>
+            <div><span>Network</span><strong>Base Sepolia</strong></div>
+          </div>
+          <div class="wallet-card">
+            <p class="eyebrow">$BLUST token</p>
+            <p id="wallet-token-status" class="muted">BLUST is the Base Sepolia game currency. Total supply 1,000,000,000.</p>
+            <p id="wallet-token-address" class="wallet-address"></p>
+            <a id="wallet-token-link" class="wallet-link hidden" target="_blank" rel="noopener noreferrer">Token on Basescan</a>
+          </div>
+          <p class="muted">Base Sepolia testnet only. No real payments and no Base mainnet.</p>
         </div>
       </section>
 
