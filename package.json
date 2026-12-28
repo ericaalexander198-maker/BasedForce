@@ -2,16 +2,22 @@
   "name": "basedforce",
   "version": "2.0.0",
   "private": true,
-  "description": "BasedForce — a 2D vertical shooter browser game with in-game $BLUST accounting.",
+  "description": "BasedForce — a 2D vertical shooter browser game with $BLUST on Base Sepolia.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "api": "node server.mjs",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "BASEDFORCE_SERVE_DIST=1 node server.mjs"
+    "start": "BASEDFORCE_SERVE_DIST=1 node server.mjs",
+    "compile:blust": "node scripts/compile-blust.mjs",
+    "deploy:blust": "node scripts/compile-blust.mjs && node scripts/deploy-blust.mjs"
   },
   "devDependencies": {
+    "solc": "0.8.28",
     "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "ethers": "^6.18.0"
   }
 }

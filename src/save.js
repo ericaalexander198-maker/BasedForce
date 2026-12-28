@@ -193,7 +193,7 @@ export function mergeLoadout(save, loadout, useSelection = true) {
 // Everything that belongs to one pilot. Sound, graphics and other settings stay with the device.
 const ACCOUNT_KEYS = ['testBalance', 'points', 'highestCleared', 'cleared', 'username', 'country', 'xHandle', 'sessionToken',
   'lastCheckIn', 'checkInStreak', 'selectedSkin', 'unlockedSkins', 'abilities', 'fireModes', 'equippedFire',
-  'wingmen', 'quantum', 'allies', 'airdropEarned', 'week', 'serverBalance', 'season'];
+  'wingmen', 'quantum', 'allies', 'airdropEarned', 'week', 'serverBalance', 'season', 'walletAddress'];
 
 // Puts the current pilot away on this device and brings out another one (or a brand new one).
 // The kept login is what lets a pilot sign back in without a password.

@@ -6,6 +6,8 @@ BasedForce is a 2D vertical shooter that runs in the browser. Drag or swipe to f
 
 Players sign in with a username (or Gmail) and password. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` in Vercel to require an emailed code at sign-up and to allow password reset.
 
+This game uses **Base Sepolia testnet only** (chain id 84532). It never uses Base mainnet, real payments, or real funds.
+
 ## Admin login
 
 Set `ADMIN_PASSWORD` in the Vercel project environment variables and redeploy. Without it the admin name cannot log in. Never commit the password.
@@ -39,9 +41,37 @@ npm run dev
 
 Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 
+## Personal wallets
+
+Each username gets a personal Ethereum wallet created in the game on first sign-in. The **Wallet** screen shows the address. The private key is stored only on that player's device and is never sent to the server. The server stores the public address only.
+
+## $BLUST on Base Sepolia
+
+`$BLUST` is the game currency. Game balances and Hangar shop prices use `$BLUST`.
+
+The ERC-20 is `contracts/BLUST.sol`:
+
+- Name: BLUST
+- Symbol: BLUST
+- Total supply: 1,000,000,000
+- Network: Base Sepolia (chain id 84532)
+- Contract: `0x14504f44F2cEb9A67038E3FDBe19399071a59871`
+- Basescan: https://sepolia.basescan.org/token/0x14504f44F2cEb9A67038E3FDBe19399071a59871
+
+Compile and deploy:
+
+```bash
+npm run compile:blust
+npm run deploy:blust
+```
+
+`npm run deploy:blust` deploys only when a funded deployer key is already present as an environment secret (`BASE_SEPOLIA_DEPLOYER_KEY`, `DEPLOYER_PRIVATE_KEY`, `BASE_SEPOLIA_PRIVATE_KEY`, or `PRIVATE_KEY`). The script refuses any chain other than Base Sepolia. If no key is available, it does not create one.
+
+Never commit a private key.
+
 ## How to play
 
-1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free. An optional per-level Base check-in is off until `CHECK_IN_CONTRACT` in `src/checkin.js` is set: deploy `contracts/BasedForceCheckIn.sol` on Base, verify it on Basescan, then paste its address. When on, each new level from 2 up asks for a 0 ETH transaction (gas only). The check is client-side.
+1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
 2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST. See `docs/TOKENOMICS.md`.
 3. Drag with mouse or touch to move. Destroying enemies earns $BLUST; most of it comes from the final boss.
 4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
@@ -53,15 +83,15 @@ Open the Vite URL. The dev server proxies `/api` to `http://127.0.0.1:8787`.
 10. About 1 in 5 enemy shots aims at your jet. Aimed shots show as gold darts.
 11. Use **Options** for sound, music, light or dark theme, graphics quality, difficulty, screen shake, and an FPS readout. Music and gun sounds are original audio generated in the browser. Each fighter jet type has its own shooting sound, with a different pitch, length, and tone.
 
-Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). A one-time migration resets cleared levels so every player starts again from level 1. Shared leaderboard scores are written and read through the API. On Vercel that store is the connected Upstash Redis or Vercel KV database. Local `npm run api` uses `data/players.json`, or Redis when the Redis environment variables are set. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
+Local progress, skins, fire modes, settings, username, and the $BLUST balance are stored in the browser (`localStorage`). Wallet private keys are stored separately on the device. Shared leaderboard scores are written and read through the API. On Vercel that store is the connected Upstash Redis or Vercel KV database. Local `npm run api` uses `data/players.json`, or Redis when the Redis environment variables are set. If shared storage is missing, play and the local save still work, and the leaderboard says it is unavailable.
 
 ## Test economy only
 
-This is a **testing phase**.
+This is a **testing phase** on Base Sepolia.
 
 - Starting a level charges nothing.
 - Hangar upgrades cost $BLUST. Early levels stay playable with the starter Scout and forward shot.
-- Planned token supply is 1,000,000,000. 30% (300,000,000) is the community pool, tracked only as $BLUST accounting. See `docs/TOKENOMICS.md`.
+- Token supply is 1,000,000,000. 30% (300,000,000) is the community pool. See `docs/TOKENOMICS.md`.
 - Kills earn 30% of a level reward and the final boss 70%. Level 1 pays 300.00 and level 100 pays 700.00 in full. There is no weekly earning limit.
 - The pool runs as a 40-week campaign with weekly tasks. The shop is open from the start and priced in $BLUST.
 - Daily check-in adds 25.00 $BLUST.
@@ -69,7 +99,6 @@ This is a **testing phase**.
 - The public leaderboard shows username and score only.
 - The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API. If shared storage is missing, the admin panel and leaderboard say they are unavailable.
 - The admin username `basedforce1971` can start every level and use every hangar skin, fire mode, and upgrade. Other players keep the normal level and hangar locks.
-- A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid and no tokens are sent.
-- $BLUST is still in-game accounting. No token contract is deployed.
+- A planned weekly distribution of 5,000,000 $BLUST to the top 500 players is shown on the leaderboard. Nothing is paid from that plan until a later distribution step.
 - Play requires a username. No real money is charged.
-- No token is deployed, and no live payment processor is integrated.
+- No live payment processor is integrated. Base mainnet is not used.
