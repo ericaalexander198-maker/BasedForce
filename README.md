@@ -47,7 +47,7 @@ Each username gets a personal Ethereum wallet created in the game on first sign-
 
 ## $BLUST on Base Sepolia
 
-`$BLUST` is the game currency. Game balances and Hangar shop prices use `$BLUST`.
+`$BLUST` is the game currency. Earnings become claimable `$BLUST`. Hangar shop prices are paid with the live token.
 
 The ERC-20 is `contracts/BLUST.sol`:
 
@@ -69,12 +69,20 @@ npm run deploy:blust
 
 Never commit a private key.
 
+## Claim, send, and receive
+
+The profile shows the claimable `$BLUST` amount. **Claim** asks the game server to send that amount from the deployer `0xf785015F9fC70b6B25e0AEbeB31dDDeEB02E8b4b` to the player's wallet on Base Sepolia. The deployer pays the gas. The claim uses the BLUST already held by the deployer. It does not mint a new supply. If the deployer has no BLUST, not enough BLUST, or not enough Base Sepolia ETH, the claim fails with a clear message.
+
+The server reads the deployer key from `BASE_SEPOLIA_DEPLOYER_KEY` (or `DEPLOYER_PRIVATE_KEY` / `BASE_SEPOLIA_PRIVATE_KEY`). The key is not stored in the repo. Production claims cannot be signed until that variable is set on Vercel.
+
+**Receive** shows the player's Base Sepolia address. **Send** transfers `$BLUST` from the player's wallet to another Base Sepolia address. The player's wallet pays that gas.
+
 ## How to play
 
 1. Open **Launch**, pick an unlocked level (1–100), and confirm. Starting a level is free.
-2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 $BLUST. See `docs/TOKENOMICS.md`.
+2. Choose a username before playing. A username is 3 to 16 letters, numbers, or underscores. Daily check-in is optional and adds 25.00 claimable $BLUST. Claim it from the profile to receive the token. See `docs/TOKENOMICS.md`.
 3. Drag with mouse or touch to move. Destroying enemies earns $BLUST; most of it comes from the final boss.
-4. Clear every wave and the level boss to win. Spend $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
+4. Clear every wave and the level boss to win. Claim earned $BLUST, then spend wallet $BLUST in the **Hangar** on fighter skins, fire modes, abilities, and SAM drone levels. Hangar payments send the token to the game treasury. Each later tier stays locked until you clear the listed level. After a run, the leaderboard ranks players by points and shows username and score only.
 5. The starter shot is a simple forward shot. Hangar fire modes are triple lane fire, burst lane fire, cluster fire, laser fire, missile fire, and sonic wave fire. The equipped fire mode is shown in the Hangar and in combat.
 6. Two SAM drones always fly beside your fighter for free. Their shots deal less damage and home toward enemies. Upgrade them in the Hangar for faster fire, twin missiles, and heavier hits.
 7. Enemy waves arrive as named patterns: Gate, Pincer, Sweep, Dive, and Crossfire. Spawns are spread across the playfield instead of bunching in one spot. Clear the pattern before the next wave starts. The starter forward shot deals 2 damage at level 1. Fighter damage rises steadily to 3x by level 100 while enemy HP rises to 2.5x. Waves grow from 2-3 to 4-5 enemies, hull gains 1 point every 20 levels, and gunboats patrol the river. Boss HP follows the named boss and rises more on later levels.
@@ -94,7 +102,7 @@ This is a **testing phase** on Base Sepolia.
 - Token supply is 1,000,000,000. 30% (300,000,000) is the community pool. See `docs/TOKENOMICS.md`.
 - Kills earn 30% of a level reward and the final boss 70%. Level 1 pays 300.00 and level 100 pays 700.00 in full. There is no weekly earning limit.
 - The pool runs as a 40-week campaign with weekly tasks. The shop is open from the start and priced in $BLUST.
-- Daily check-in adds 25.00 $BLUST.
+- Daily check-in adds 25.00 claimable $BLUST. Claim sends the live token to the player's wallet.
 - Play starts after the player chooses a username.
 - The public leaderboard shows username and score only.
 - The admin panel opens only for the username `basedforce1971`. Every other username is denied, including the admin API. If shared storage is missing, the admin panel and leaderboard say they are unavailable.

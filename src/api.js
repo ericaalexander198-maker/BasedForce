@@ -70,6 +70,14 @@ export function claimReward(token, id) {
   return request('/api/claim', { method: 'POST', token, body: { id } });
 }
 
+export function claimBlust(token) {
+  return request('/api/blust/claim', { method: 'POST', token, body: {} });
+}
+
+export function spendBlust(token, payload) {
+  return request('/api/blust/spend', { method: 'POST', token, body: payload });
+}
+
 export function fetchLeaderboard() {
   return request('/api/leaderboard');
 }
