@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #63. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #64 and PR #65. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -20,25 +20,24 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #61 merged: claim errors no longer show the deployer key name; the result screen shows the run score; check-in streak counts UTC days; moving tasks say In progress.
 - PR #62 merged: `/api/progress` may save the current loadout selection and cannot grant unpaid hangar gear. `/api/blust/spend` stays the path that grants paid gear after a verified transfer.
 - PR #63 merged: claim completion subtracts only the paid amount, so credit earned during payout stays.
+- PR #64 merged: a verified spend grants only the purchase that amount pays for.
+- PR #65 merged: anti-cheat lines hidden, 30/70 split explained, crates labeled as score, hangar buys say why they are disabled.
 
 ## In flight
 
-1. **Player-facing bug batch.** Hide anti-cheat lines from the result screen, explain the 30/70 kill/boss split, label crates as score, and say why hangar buys are disabled. Copy and HUD only. Do not change claim amounts, the split, spend, or loadout grants.
+1. **Level 1 and shot readability.** Ease Level 1 Standard for the starter ship and make player shots easier to see. Do not pad squads, and do not change claim amounts, wallets, payout destination, reward rates, the 30/70 split, weekly caps, claim gates, `TEST_MODE`, failed-run pay, or hangar prices.
 
 ## After that, still before new features
 
 Stability:
 
 - HTTP tests for auth, finish, and the claim lock.
-- `/api/blust/spend` must not grant unpaid hangar gear after a verified transfer. Separate PR. This player-facing batch does not change spend or loadout grant logic.
 
-Balance (one playtest-driven PR):
+Balance:
 
-- Level 1 on Standard is harsh for the starter ship. Human drag often dies in 25 to 50 seconds. Relaxed is winnable. Ease Level 1 Standard without undoing the squad-size fix.
-- Player shots are thin and easy to lose against the ground. Make shots readable.
-- Phone playtest of levels 1–5 after the squad fix. If early waves feel empty, raise `waveStart` by 1. Do not pad squads again.
+- Phone playtest of levels 1–5 after the Level 1 Standard ease. If early waves feel empty, raise `waveStart` by 1. Do not pad squads again.
 
-UX polish (batch with the balance PR only if the diff stays small; otherwise its own PR):
+UX polish:
 
 - Light theme barely changes. Make a real light theme, or drop the toggle.
 - Profile sits alone on the last menu row. Use a 3x3 grid with readable labels.

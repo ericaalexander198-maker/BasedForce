@@ -82,6 +82,7 @@ import {
   QUANTUM_TIME,
   QUANTUM_WAIT,
   SQUAD_MIN_AIR,
+  combatPace,
   approach,
   bossHp as bossHitPoints,
   clamp,
@@ -205,6 +206,8 @@ export class Game {
     this.fpsClock = 0;
     this.settings = { graphics: 'medium', difficulty: 'standard', shake: true, showFps: false, theme: 'light' };
     this.shotStats = { total: 0, aimed: 0 };
+    this.pace = combatPace({ level: 1, difficulty: 'standard' });
+    this.aimedShare = this.pace.aimedShare;
 
     canvas.addEventListener('pointerdown', (e) => this.onPointer(e));
     canvas.addEventListener('pointermove', (e) => this.onPointer(e));
@@ -285,7 +288,15 @@ export class Game {
   startLevel(level, save, run = {}) {
     this.save = save;
     this.cfg = levelConfig(level);
-    this.diff = DIFFICULTY[save.settings?.difficulty] || DIFFICULTY.standard;
+    const difficultyId = save.settings?.difficulty || 'standard';
+    const baseDiff = DIFFICULTY[difficultyId] || DIFFICULTY.standard;
+    this.pace = combatPace({ level: this.cfg.level, difficulty: difficultyId });
+    this.diff = {
+      ...baseDiff,
+      fire: baseDiff.fire * this.pace.fireMul,
+      speed: baseDiff.speed * this.pace.speedMul,
+    };
+    this.aimedShare = this.pace.aimedShare ?? this.cfg.aimedShare;
     this.level = this.cfg.level;
     this.map = randomMap(this.map.biome);
     this.waveIndex = 0;
@@ -684,8 +695,9 @@ export class Game {
       const allAir = pool.filter((type) => !isGroundEnemyType(type));
       const airPool = allAir.slice(0, Math.max(2, Math.ceil(allAir.length * (0.3 + 0.7 * progress))));
       const groundType = this.waveIndex % 2 ? 'tank' : 'bunker';
+      const plantGround = this.waveIndex > 1 && !this.pace?.skipGround;
       this.spawnQueue = formationSlots(count, this.waveIndex + this.level - 1, this.w, this.h, this.hudSafeTop()).map((slot, i) => ({
-        type: i === 0 && this.waveIndex > 1 ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
+        type: i === 0 && plantGround ? groundType : airPool[(this.waveIndex - 1 + i) % airPool.length],
         x: slot.x,
         y: slot.y,
         holdY: slot.y,
@@ -1041,7 +1053,7 @@ export class Game {
     }
 
     planned.forEach((shot) => {
-      if (Math.random() < (this.cfg.aimedShare || 0.2)) {
+      if (Math.random() < (this.aimedShare ?? this.cfg.aimedShare ?? 0.2)) {
         const aimed = this.aimShot(enemy, spd);
         this.pushEnemyShot(enemy, aimed.vx, aimed.vy, true);
       } else {
@@ -1355,12 +1367,12 @@ export class Game {
 
     this.waveClock = (this.waveClock || 0) + dt;
     this.boatTimer -= dt;
-    if (this.boatTimer <= 0 && !this.bossSpawned) {
+    if (this.boatTimer <= 0 && !this.bossSpawned && !this.pace?.skipGround) {
       this.boatTimer = Math.max(5, 9 - this.level * 0.04);
       this.spawnBoat();
     }
     this.patrolTimer = (this.patrolTimer ?? 3) - dt;
-    if (this.patrolTimer <= 0 && !this.bossSpawned) {
+    if (this.patrolTimer <= 0 && !this.bossSpawned && !this.pace?.skipGround) {
       this.patrolTimer = Math.max(3.5, 6 - this.level * 0.03);
       this.patrolIndex = (this.patrolIndex || 0) + 1;
       this.spawnPatrol(['tower', 'rover', 'skiff'][this.patrolIndex % 3]);

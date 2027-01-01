@@ -1,4 +1,5 @@
 import { isGroundEnemyType } from './levels.js';
+import { PLAYER_SHOT_LOOK } from './combat-config.js';
 
 export const SKIN_ART = {
   scout: { body: '#3de0ff', wing: '#d7fbff', engine: '#9af6ff', accent: '#147a96', glow: '#7af0ff' },
@@ -1400,26 +1401,11 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
     ctx.fill();
     ctx.restore();
   } else if (kind === 'triple') {
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 1.6, y - 10, 3.2, 18);
-    ctx.fillStyle = '#f4ffff';
-    ctx.fillRect(x - 0.6, y - 8, 1.2, 12);
+    drawPlayerBolt(ctx, x, y, color, PLAYER_SHOT_LOOK.width * 0.82, PLAYER_SHOT_LOOK.length);
   } else if (kind === 'burst') {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(x, y - 9);
-    ctx.lineTo(x + 3.4, y + 5);
-    ctx.lineTo(x - 3.4, y + 5);
-    ctx.closePath();
-    ctx.fill();
+    drawPlayerBolt(ctx, x, y, color, PLAYER_SHOT_LOOK.width * 0.9, PLAYER_SHOT_LOOK.length * 0.92);
   } else if (kind === 'cluster') {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(x, y, 3.4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fff0fa';
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    drawPlayerOrb(ctx, x, y, color, 5.2);
   } else if (kind === 'sonic') {
     const r = radius || 14;
     ctx.save();
@@ -1435,11 +1421,49 @@ export function drawBullet(ctx, x, y, color, enemy, aimed = false, angle = Math.
     ctx.stroke();
     ctx.restore();
   } else {
-    ctx.fillStyle = color;
-    ctx.fillRect(x - 2.2, y - 9, 4.4, 16);
-    ctx.fillStyle = '#f4ffff';
-    ctx.fillRect(x - 0.8, y - 7, 1.6, 12);
+    drawPlayerBolt(ctx, x, y, color, PLAYER_SHOT_LOOK.width, PLAYER_SHOT_LOOK.length);
   }
+}
+
+function drawPlayerBolt(ctx, x, y, color, width, length) {
+  const look = PLAYER_SHOT_LOOK;
+  const pad = look.outlinePad;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.shadowColor = color || '#b8ffff';
+  ctx.shadowBlur = look.glow;
+  ctx.fillStyle = look.outline;
+  ctx.fillRect(-width / 2 - pad, -length / 2 - pad, width + pad * 2, length + pad * 2);
+  ctx.globalAlpha = 0.45;
+  ctx.fillRect(-width / 2, length / 2 - 2, width, look.trail);
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color || '#b8ffff';
+  ctx.fillRect(-width / 2, -length / 2, width, length);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-look.coreWidth / 2, -length / 2 + 3, look.coreWidth, length - 6);
+  ctx.restore();
+}
+
+function drawPlayerOrb(ctx, x, y, color, radius) {
+  const look = PLAYER_SHOT_LOOK;
+  ctx.save();
+  ctx.shadowColor = color || '#ff9ad2';
+  ctx.shadowBlur = look.glow;
+  ctx.fillStyle = look.outline;
+  ctx.beginPath();
+  ctx.arc(x, y, radius + look.outlinePad, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = color || '#ff9ad2';
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(1.6, radius * 0.38), 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export function drawMissile(ctx, x, y, angle, trail = [], color = '#e8fbff') {

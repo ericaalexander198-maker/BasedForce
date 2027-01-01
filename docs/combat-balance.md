@@ -39,10 +39,12 @@ Gear is supposed to matter: enemy HP scales with `power^0.78` while player DPS s
 3. **Follow and homing depended on frame rate.** Movement used `lerp * min(1, dt * rate)`. At 30 FPS vs 60 FPS the fighter, drones, tanks, and missiles did not travel the same path.
 4. **Combat numbers lived in several files.** Shot speeds, fire intervals, life dial, and HP formulas were easy to drift apart. Hangar DPS already came from `stats.js`; the live guns did not share a single config.
 5. **README drift.** Copy still said fighter damage rises to 3x by level 100. Live damage is gear-based; level mainly raises enemy HP, shot speed, fire rate, and wave count.
+6. **Level 1 Standard was harsh for the starter ship.** Playtest: human drag often died in 25 to 50 seconds. Relaxed was winnable. Level 1 still planted tanks and bunkers from wave 2, plus boats and patrols, even though the air pool does not unlock ground craft until level 6. Aimed shots stayed at 20%.
+7. **Player shots were thin against the ground.** Forward bolts were 4.4×16 px pale cyan with no outline, so they disappeared on valley, desert, frost, and jungle maps.
 
-Hitboxes, starter 2-damage shot, SAM chip damage, aimed-shot share, and the 0.6 life dial were left as they are. Those are the current feel after several owner HP cuts.
+Hitboxes, starter 2-damage shot, SAM chip damage, and the 0.6 life dial were left as they are. Those are the current feel after several owner HP cuts.
 
-## Changes in this pass
+## Changes in the first gunplay pass
 
 | Item | Before | After | Why |
 |---|---|---|---|
@@ -55,6 +57,21 @@ Hitboxes, starter 2-damage shot, SAM chip damage, aimed-shot share, and the 0.6 
 
 Unchanged on purpose: fire-mode DPS ladder (forward 12.5 → sonic 76 at tier 1), boss per-second damage guard, difficulty multipliers, enemy shot patterns, player hit radius.
 
+## Level 1 Standard and shot readability
+
+Playtest after the squad fix: Level 1 on Standard was still harsh for a starter Scout. This pass eases **Level 1 Standard only**. Level 2+ and Relaxed/Fierce keep the previous pace. Squads still keep wave size. Enemy HP, starter DPS, hull, hitboxes, and payout math stay the same.
+
+| Item | Before | After | Why |
+|---|---|---|---|
+| Level 1 Standard enemy fire interval | 1.78 s | 2.3496 s (`× 1.32`) | Gives a careful starter-ship run more time between volleys |
+| Level 1 Standard enemy shot speed | 184 | 150.88 (`× 0.82`) | Incoming fire is easier to read and dodge |
+| Level 1 Standard aimed-shot share | 20% | 10% | Fewer shots track the ship during the opening |
+| Level 1 Standard ground fire | Tanks/bunkers from wave 2, plus boats and patrols | Air waves only; wave size unchanged | Ground aimed fire was extra pressure the level 1 pool did not intend |
+| Player shot look | 4.4×16 px, no outline | 7.4×22 px, dark outline, white core, short trail | Bolts stay readable on light and dark ground |
+| Player shot hit reach | 4 | 4 | Readability only; gunplay does not get a larger hitbox |
+
+Level 1 Relaxed and Fierce still use the old ground spawns and the old 1.78 s / 184 / 20% numbers, then apply their own difficulty multipliers.
+
 ## After values to hold
 
 - Level 1 small enemy: **7 HP**
@@ -63,12 +80,17 @@ Unchanged on purpose: fire-mode DPS ladder (forward 12.5 → sonic 76 at tier 1)
 - Squad: **no extra spawns**
 - Crate drops: **on**, score only
 - Movement: **frame-rate independent**
+- Level 1 Standard fire interval: **2.3496 s**
+- Level 1 Standard shot speed: **150.88**
+- Level 1 Standard aimed share: **0.10**
+- Level 1 Standard ground fire: **off**
+- Player shot look: **7.4 × 22**, hit reach **4**
 
 `npm test` locks these numbers.
 
 ## Suggested later tuning (not in this PR)
 
-- Playtest level 1–5 on a phone after the squad fix; if early waves now feel empty, raise `waveStart` by 1 instead of padding squads.
+- Phone playtest of levels 1–5 after this Level 1 ease. If later early waves feel empty, raise `waveStart` by 1 instead of padding squads.
 - Consider a slightly larger player hurtbox on touch devices if deaths feel cheap; do not change it without a recorded hit-rate sample.
 - README combat paragraph should be rewritten to match gear-based damage.
 - If 30 FPS phones still feel late on missiles, raise homing `turn` in one config constant rather than special-casing mobile.
