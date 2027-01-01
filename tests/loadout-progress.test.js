@@ -147,7 +147,7 @@ test('a selection the player already owns still saves', async () => {
   assert.equal(result.payload.player.loadout.equippedFire, 'triple');
 });
 
-test('/api/blust/spend still grants paid gear after a verified transfer', async () => {
+function installSpendVerify() {
   setPayoutApiForTests({
     payoutReady: () => true,
     payoutClaim: async () => {
@@ -156,6 +156,10 @@ test('/api/blust/spend still grants paid gear after a verified transfer', async 
     readTokenBalance: async () => 0,
     verifySpendTransfer: async () => ({}),
   });
+}
+
+test('/api/blust/spend still grants paid gear after a verified transfer', async () => {
+  installSpendVerify();
   const backend = createMemoryBackend(seedStore(seedPlayer()));
   setTestBackend(backend);
 
@@ -174,4 +178,83 @@ test('/api/blust/spend still grants paid gear after a verified transfer', async 
   const live = backend.snapshot().players[PLAYER_KEY].loadout;
   assert.ok(live.unlockedSkins.includes('vanguard'));
   assert.equal(live.selectedSkin, 'vanguard');
+});
+
+test('verified spend of 1 does not grant max unpaid gear', async () => {
+  installSpendVerify();
+  const backend = createMemoryBackend(seedStore(seedPlayer()));
+  setTestBackend(backend);
+
+  const result = await apiCall('POST', '/api/blust/spend', {
+    amount: 1,
+    txHash: '0xspendcheap',
+    loadout: maxUnpaidLoadout(),
+  });
+  assert.equal(result.status, 200, result.payload.error);
+
+  const live = backend.snapshot().players[PLAYER_KEY].loadout;
+  assert.deepEqual(live.unlockedSkins, ['scout']);
+  assert.equal(live.abilities.rapid || 0, 0);
+  assert.equal(live.fireModes.sonic || 0, 0);
+  assert.equal(live.wingmen, false);
+  assert.equal(live.quantum, false);
+  assert.equal(live.allies, false);
+  assert.equal(live.selectedSkin, 'scout');
+  assert.equal(live.equippedFire, 'forward');
+  assert.equal(result.payload.player.loadout.wingmen, false);
+});
+
+test('a verified spend keeps gear the player already owned', async () => {
+  installSpendVerify();
+  const owned = {
+    ...starterLoadout(),
+    unlockedSkins: ['scout', 'vanguard'],
+    fireModes: { triple: 1, burst: 0, cluster: 0, laser: 0, missile: 0, sonic: 0 },
+    selectedSkin: 'vanguard',
+    equippedFire: 'triple',
+    wingmen: true,
+  };
+  const backend = createMemoryBackend(seedStore(seedPlayer({ loadout: owned })));
+  setTestBackend(backend);
+
+  const result = await apiCall('POST', '/api/blust/spend', {
+    amount: 1,
+    txHash: '0xspendkeep',
+    loadout: maxUnpaidLoadout(),
+  });
+  assert.equal(result.status, 200, result.payload.error);
+
+  const live = backend.snapshot().players[PLAYER_KEY].loadout;
+  assert.deepEqual(live.unlockedSkins, ['scout', 'vanguard']);
+  assert.equal(live.fireModes.triple, 1);
+  assert.equal(live.fireModes.sonic || 0, 0);
+  assert.equal(live.wingmen, true);
+  assert.equal(live.quantum, false);
+  assert.equal(live.allies, false);
+  assert.equal(live.selectedSkin, 'vanguard');
+  assert.equal(live.equippedFire, 'triple');
+});
+
+test('a real fire-mode purchase still grants that tier', async () => {
+  installSpendVerify();
+  const backend = createMemoryBackend(seedStore(seedPlayer()));
+  setTestBackend(backend);
+
+  const bought = {
+    ...starterLoadout(),
+    fireModes: { triple: 1, burst: 0, cluster: 0, laser: 0, missile: 0, sonic: 0 },
+    equippedFire: 'triple',
+  };
+  const result = await apiCall('POST', '/api/blust/spend', {
+    amount: 175,
+    txHash: '0xspendfire',
+    loadout: bought,
+  });
+  assert.equal(result.status, 200, result.payload.error);
+
+  const live = backend.snapshot().players[PLAYER_KEY].loadout;
+  assert.equal(live.fireModes.triple, 1);
+  assert.equal(live.equippedFire, 'triple');
+  assert.deepEqual(live.unlockedSkins, ['scout']);
+  assert.equal(live.wingmen, false);
 });
