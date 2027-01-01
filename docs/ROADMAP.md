@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #62. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #63. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -19,35 +19,33 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #60 merged: store compare-and-swap and a claim lock so overlapping claims cannot pay twice. Honest claim amounts stayed the same.
 - PR #61 merged: claim errors no longer show the deployer key name; the result screen shows the run score; check-in streak counts UTC days; moving tasks say In progress.
 - PR #62 merged: `/api/progress` may save the current loadout selection and cannot grant unpaid hangar gear. `/api/blust/spend` stays the path that grants paid gear after a verified transfer.
+- PR #63 merged: claim completion subtracts only the paid amount, so credit earned during payout stays.
 
 ## In flight
 
-1. **PR #63: claim completion credit wipe.** Owner approved subtracting only the paid amount. Credit earned during payout stays. Keep stale-run expiry, finish rate limit, and the double-pay claim lock. Do not loosen payout caps or wallet logic. This is the remaining open PR.
+1. **Player-facing bug batch.** Hide anti-cheat lines from the result screen, explain the 30/70 kill/boss split, label crates as score, and say why hangar buys are disabled. Copy and HUD only. Do not change claim amounts, the split, spend, or loadout grants.
 
 ## After that, still before new features
 
 Stability:
 
 - HTTP tests for auth, finish, and the claim lock.
+- `/api/blust/spend` must not grant unpaid hangar gear after a verified transfer. Separate PR. This player-facing batch does not change spend or loadout grant logic.
 
 Balance (one playtest-driven PR):
 
 - Level 1 on Standard is harsh for the starter ship. Human drag often dies in 25 to 50 seconds. Relaxed is winnable. Ease Level 1 Standard without undoing the squad-size fix.
 - Player shots are thin and easy to lose against the ground. Make shots readable.
 - Phone playtest of levels 1–5 after the squad fix. If early waves feel empty, raise `waveStart` by 1. Do not pad squads again.
-- HUD `$B` stalls at 90 then jumps at the boss. That is the 30/70 kill/boss split. Explain it on the HUD or result screen. Do not change the split unless the owner asks.
-- HUD crate line still reads like `$B` even though crates are score pickups.
 
 UX polish (batch with the balance PR only if the diff stays small; otherwise its own PR):
 
-- Result screen shows anti-cheat lines to every player. Hide them from normal play.
 - Light theme barely changes. Make a real light theme, or drop the toggle.
 - Profile sits alone on the last menu row. Use a 3x3 grid with readable labels.
 - Toasts shove the menu down. Overlay them.
 - Wallet address wraps. Keep it on one line or truncate with a copy control.
 - Pause overlay is thin, and `PAUSED` shows through. Make the overlay opaque enough.
 - Orbitron's slashed zero makes scores look like `19Ø5`. Use a font or feature that keeps a plain zero in scores.
-- Hangar disabled buttons say why (`Claim first`, `Need wallet $BLUST`).
 - Mobile HUD wrap so loadout, boss bar, and gifts stay on screen at about 390px.
 - Stronger hit and pickup feedback.
 

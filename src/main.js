@@ -62,6 +62,7 @@ import {
 } from './wallet.js';
 import { isAdminUsername, weeklyPlanNote } from './weekly.js';
 import { ADMIN_UNAVAILABLE, cleanUsername, COUNTRY_REQUIRED, LEADERBOARD_UNAVAILABLE, readableError, USERNAME_RULE } from './errors.js';
+import { hangarBuyLabel, hangarBuyReason, hudBlustLine, hudCrateLine, resultCrateLine, resultSplitNote } from './play-copy.js';
 
 const $ = (id) => document.getElementById(id);
 const save = sanitizeLoadout(loadSave());
@@ -605,6 +606,15 @@ function canBuy(cost, gate) {
   return (TEST_MODE || save.highestCleared >= gate) && save.chainBalance >= cost;
 }
 
+function paintHangarBuy(btn, cost, gate, { owned = false, maxed = false } = {}) {
+  btn.textContent = hangarBuyLabel(save, cost, gate, { owned, maxed });
+  btn.disabled = owned || maxed || !canBuy(cost, gate);
+  const reason = owned || maxed ? '' : hangarBuyReason(save, cost, gate);
+  btn.title = reason;
+  if (reason) btn.setAttribute('aria-label', reason);
+  else btn.removeAttribute('aria-label');
+}
+
 function loadoutWith(update) {
   const next = pickLoadout(save);
   update(next);
@@ -625,11 +635,6 @@ async function spendTokens(cost, loadout) {
   }
   adoptServer(result.player);
   await refreshChainBalance();
-}
-
-function buyLabel(cost, gate, maxed) {
-  if (maxed) return 'Maxed';
-  return `Buy ${Number(cost).toFixed(2)}`;
 }
 
 function renderHangar() {
@@ -654,8 +659,7 @@ function renderHangar() {
     info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small><small class="num">${skinNumbers(skin)}</small>`;
     const btn = document.createElement('button');
     if (!owned) {
-      btn.textContent = buyLabel(skin.cost, skin.unlockLevel, false);
-      btn.disabled = !canBuy(skin.cost, skin.unlockLevel);
+      paintHangarBuy(btn, skin.cost, skin.unlockLevel);
       btn.addEventListener('click', async () => {
         if (!canBuy(skin.cost, skin.unlockLevel)) return;
         btn.disabled = true;
@@ -706,8 +710,7 @@ function renderHangar() {
     actions.className = 'card-actions';
     if (mode.id !== 'forward' && level < mode.max) {
       const buy = document.createElement('button');
-      buy.textContent = buyLabel(cost, gate, false);
-      buy.disabled = !canBuy(cost, gate);
+      paintHangarBuy(buy, cost, gate);
       buy.addEventListener('click', async () => {
         if (!canBuy(cost, gate)) return;
         buy.disabled = true;
@@ -757,8 +760,7 @@ function renderHangar() {
     const gateNote = cost != null ? `<small class="gate">${Number(cost).toFixed(2)} $BLUST</small>` : '';
     card.innerHTML = `<div><strong>${ab.name} ${level}/${ab.max}</strong><small>${ab.blurb}</small><small class="num">${abilityNumbers(ab.id, level, ab.max)}</small>${gateNote}</div>`;
     const btn = document.createElement('button');
-    btn.textContent = buyLabel(cost, gate, level >= ab.max);
-    btn.disabled = level >= ab.max || !canBuy(cost, gate);
+    paintHangarBuy(btn, cost, gate, { maxed: level >= ab.max });
     btn.addEventListener('click', async () => {
       if ((save.abilities[ab.id] || 0) >= ab.max || !canBuy(cost, gate)) return;
       btn.disabled = true;
@@ -788,8 +790,7 @@ function renderHangar() {
   const wingmanInfo = document.createElement('div');
   wingmanInfo.innerHTML = `<strong>Wingman pair ${save.wingmen ? '· Owned' : ''}</strong><small>Two escort fighters fly beside your jet: ${WINGMAN_DAMAGE} damage each, ${one((2 * WINGMAN_DAMAGE) / WINGMAN_INTERVAL)} damage/s. One-time unlock · ${WINGMEN_COST.toFixed(2)} $BLUST.</small>`;
   const wingmanButton = document.createElement('button');
-  wingmanButton.textContent = save.wingmen ? 'Owned' : `Buy ${WINGMEN_COST.toFixed(2)}`;
-  wingmanButton.disabled = save.wingmen || save.chainBalance < WINGMEN_COST;
+  paintHangarBuy(wingmanButton, WINGMEN_COST, 0, { owned: save.wingmen });
   wingmanButton.addEventListener('click', async () => {
     if (save.wingmen || save.chainBalance < WINGMEN_COST) return;
     wingmanButton.disabled = true;
@@ -814,8 +815,7 @@ function renderHangar() {
   const quantumInfo = document.createElement('div');
   quantumInfo.innerHTML = `<strong>Quantum fire ${save.quantum ? '· Owned' : ''}</strong><small>Ready 10 seconds into a level, then 3× damage and 2.5× fire rate for 3 seconds. Recharges in 10 seconds. One-time unlock · ${QUANTUM_COST.toFixed(2)} $BLUST.</small>`;
   const quantumBuy = document.createElement('button');
-  quantumBuy.textContent = save.quantum ? 'Owned' : `Buy ${QUANTUM_COST.toFixed(2)}`;
-  quantumBuy.disabled = save.quantum || save.chainBalance < QUANTUM_COST;
+  paintHangarBuy(quantumBuy, QUANTUM_COST, 0, { owned: save.quantum });
   quantumBuy.addEventListener('click', async () => {
     if (save.quantum || save.chainBalance < QUANTUM_COST) return;
     quantumBuy.disabled = true;
@@ -840,8 +840,7 @@ function renderHangar() {
   const allyInfo = document.createElement('div');
   allyInfo.innerHTML = `<strong>Ally reinforcement ${save.allies ? '· Owned' : ''}</strong><small>3 planes fire SAM missiles for 3 seconds, ${ALLY_DAMAGE} damage each (${Math.round((3 * ALLY_DAMAGE) / ALLY_INTERVAL)} damage/s). 15 second cooldown. One-time unlock · ${ALLY_COST.toFixed(2)} $BLUST.</small>`;
   const allyBuy = document.createElement('button');
-  allyBuy.textContent = save.allies ? 'Owned' : `Buy ${ALLY_COST.toFixed(2)}`;
-  allyBuy.disabled = save.allies || save.chainBalance < ALLY_COST;
+  paintHangarBuy(allyBuy, ALLY_COST, 0, { owned: save.allies });
   allyBuy.addEventListener('click', async () => {
     if (save.allies || save.chainBalance < ALLY_COST) return;
     allyBuy.disabled = true;
@@ -1412,7 +1411,8 @@ game = new Game($('view'), {
   onHud(state) {
     $('hud-score').textContent = String(state.score || 0);
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
-    $('hud-gift-count').textContent = `${state.giftsTaken || 0}/${state.giftTotal || 0} · ${Math.round(state.tokens || 0)} $B`;
+    $('hud-gift-count').textContent = hudCrateLine(state.giftsTaken, state.giftTotal);
+    $('hud-blust-count').textContent = hudBlustLine(state.tokens);
     const ratio = state.maxHp ? Math.max(0, state.hp) / state.maxHp : 0;
     $('hud-hp-fill').style.width = `${Math.round(ratio * 100)}%`;
     $('hud-hp-fill').style.height = '100%';
@@ -1469,7 +1469,7 @@ game = new Game($('view'), {
     $('result-score').textContent = String(score);
     $('result-tokens').textContent = formatTokens(save.claimableBlust);
     $('result-best').textContent = `Level ${report.level}`;
-    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} Kills and the final boss earn $BLUST.`;
+    $('result-body').textContent = `${report.won ? `Level ${report.level} cleared.` : `Level ${report.level} failed.`} ${resultSplitNote()}`;
     const run = currentRun;
     currentRun = Promise.resolve('');
     queued(async () => {
@@ -1490,14 +1490,12 @@ game = new Game($('view'), {
       const line = $('result-earned');
       if (line) line.textContent = `No $BLUST for this run: ${readableError(err && err.message, 'not saved.')}`;
     });
-    const shots = report.shotStats || { total: 0, aimed: 0 };
-    const aimedPct = shots.total ? Math.round((shots.aimed / shots.total) * 100) : 0;
     const bossLine = report.bossSeen && report.bossName ? `<li>Boss: ${report.bossName}</li>` : '';
     $('result-list').innerHTML = `
       <li>Kills: ${report.kills}</li>
       ${bossLine}
+      <li>${resultCrateLine(report.giftsTaken, report.giftTotal)}</li>
       <li id="result-earned">Checking $BLUST…</li>
-      <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
       <li>Points: ${score}</li>
     `;
     $('btn-result-again').textContent = 'Continue';
