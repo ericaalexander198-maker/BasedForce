@@ -207,7 +207,10 @@ function updateProfileStatus() {
 }
 
 function refreshStats() {
-  $('stat-tokens').textContent = formatTokens(save.chainBalance);
+  const claimable = Number(save.claimableBlust) || 0;
+  $('stat-tokens').textContent = claimable > 0
+    ? `${formatTokens(save.chainBalance)} · ${claimable.toFixed(2)} claimable`
+    : formatTokens(save.chainBalance);
   $('stat-best').textContent = `Level ${save.highestCleared}`;
   $('btn-sound').textContent = save.sound ? 'Sound on' : 'Sound off';
   $('btn-sound-options').textContent = save.sound ? 'On' : 'Off';
@@ -310,6 +313,7 @@ function adoptServer(player) {
   save.highestCleared = Number(player.highestCleared) || 0; // the server decides what is unlocked
   save.cleared = player.cleared || null;
   if (player.week) save.week = player.week;
+  if (typeof player.lastCheckIn === 'string') save.lastCheckIn = player.lastCheckIn || null;
   if (player.walletAddress) save.walletAddress = checksumAddress(player.walletAddress) || player.walletAddress;
   persist();
   refreshStats();
@@ -1128,6 +1132,7 @@ async function submitAuth() {
   const country = cleanCountry($('username-country').value);
   if (authMode !== 'reset' && !(authMode === 'login' ? name : cleanUsername(name))) throw new Error(authMode === 'login' ? 'Enter your username or Gmail.' : USERNAME_RULE);
   if (authMode === 'signup' && !country) throw new Error(COUNTRY_REQUIRED);
+  if (authMode === 'signup' && !email) throw new Error('Enter a Gmail address.');
   if (!password) throw new Error('Enter your password.');
   const body = authMode === 'login' ? { login: name, password, country: save.country }
     : authMode === 'signup' ? { username: name, email, code, password, country }
@@ -1392,7 +1397,7 @@ game = new Game($('view'), {
   onHud(state) {
     $('hud-score').textContent = String(state.score || 0);
     $('hud-wave').textContent = state.shield ? `${state.wave} · Shield ${state.shield}` : state.wave;
-    $('hud-gift-count').textContent = `${Math.round(state.tokens || 0)}`;
+    $('hud-gift-count').textContent = `${state.giftsTaken || 0}/${state.giftTotal || 0} · ${Math.round(state.tokens || 0)} $B`;
     const ratio = state.maxHp ? Math.max(0, state.hp) / state.maxHp : 0;
     $('hud-hp-fill').style.width = `${Math.round(ratio * 100)}%`;
     $('hud-hp-fill').style.height = '100%';
