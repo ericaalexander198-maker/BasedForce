@@ -37,3 +37,13 @@ export const WEEKLY_TASKS = [
   { id: 'kills', name: 'Destroy 300 enemies', stat: 'kills', goal: 300, reward: 150 },
   { id: 'bosses', name: 'Defeat 5 final bosses', stat: 'bosses', goal: 5, reward: 100 },
 ];
+
+// Moving progress is In progress. Locked is only for a closed campaign.
+export function weeklyTaskButtonLabel(task, week, locked = false) {
+  const claimed = Array.isArray(week?.claimed) && week.claimed.includes(task.id);
+  if (claimed) return 'Claimed';
+  if (locked) return 'Locked';
+  const progress = Math.min(task.goal, Number(week?.[task.stat]) || 0);
+  if (progress >= task.goal) return 'Claim';
+  return 'In progress';
+}
