@@ -605,14 +605,20 @@ function canBuy(cost, gate) {
   return (TEST_MODE || save.highestCleared >= gate) && save.chainBalance >= cost;
 }
 
-async function spendTokens(cost) {
+function loadoutWith(update) {
+  const next = pickLoadout(save);
+  update(next);
+  return next;
+}
+
+async function spendTokens(cost, loadout) {
   if (!save.sessionToken) throw new Error('Sign in before spending $BLUST.');
   await ensurePlayerWallet();
   const info = deploymentInfo();
   if (!info.deployer) throw new Error('The game treasury address is missing.');
   toast('Sending $BLUST to the hangar…');
   const txHash = await sendBlust(save.username, info.deployer, cost);
-  const result = await spendBlust(save.sessionToken, { txHash, amount: cost, loadout: pickLoadout(save) });
+  const result = await spendBlust(save.sessionToken, { txHash, amount: cost, loadout: loadout || pickLoadout(save) });
   if (result.chainBalance != null) {
     save.chainBalance = Number(Number(result.chainBalance).toFixed(2));
     save.testBalance = save.chainBalance;
@@ -654,7 +660,10 @@ function renderHangar() {
         if (!canBuy(skin.cost, skin.unlockLevel)) return;
         btn.disabled = true;
         try {
-          await spendTokens(skin.cost);
+          await spendTokens(skin.cost, loadoutWith((next) => {
+            next.unlockedSkins = [...new Set([...next.unlockedSkins, skin.id])];
+            next.selectedSkin = skin.id;
+          }));
           save.unlockedSkins.push(skin.id);
           save.selectedSkin = skin.id;
           persist();
@@ -703,7 +712,10 @@ function renderHangar() {
         if (!canBuy(cost, gate)) return;
         buy.disabled = true;
         try {
-          await spendTokens(cost);
+          await spendTokens(cost, loadoutWith((next) => {
+            next.fireModes = { ...next.fireModes, [mode.id]: level + 1 };
+            next.equippedFire = mode.id;
+          }));
           save.fireModes[mode.id] = level + 1;
           save.equippedFire = mode.id;
           persist();
@@ -751,7 +763,9 @@ function renderHangar() {
       if ((save.abilities[ab.id] || 0) >= ab.max || !canBuy(cost, gate)) return;
       btn.disabled = true;
       try {
-        await spendTokens(cost);
+        await spendTokens(cost, loadoutWith((next) => {
+          next.abilities = { ...next.abilities, [ab.id]: level + 1 };
+        }));
         save.abilities[ab.id] = level + 1;
         persist();
         sfx.ui();
@@ -780,7 +794,7 @@ function renderHangar() {
     if (save.wingmen || save.chainBalance < WINGMEN_COST) return;
     wingmanButton.disabled = true;
     try {
-      await spendTokens(WINGMEN_COST);
+      await spendTokens(WINGMEN_COST, loadoutWith((next) => { next.wingmen = true; }));
       save.wingmen = true;
       persist();
       sfx.ui();
@@ -806,7 +820,7 @@ function renderHangar() {
     if (save.quantum || save.chainBalance < QUANTUM_COST) return;
     quantumBuy.disabled = true;
     try {
-      await spendTokens(QUANTUM_COST);
+      await spendTokens(QUANTUM_COST, loadoutWith((next) => { next.quantum = true; }));
       save.quantum = true;
       persist();
       sfx.ui();
@@ -832,7 +846,7 @@ function renderHangar() {
     if (save.allies || save.chainBalance < ALLY_COST) return;
     allyBuy.disabled = true;
     try {
-      await spendTokens(ALLY_COST);
+      await spendTokens(ALLY_COST, loadoutWith((next) => { next.allies = true; }));
       save.allies = true;
       persist();
       sfx.ui();

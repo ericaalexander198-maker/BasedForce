@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #59 and PR #60. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #61. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -17,27 +17,20 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - Server already computes run rewards, rejects replay pay, rate-limits run starts, and pays claims from the deployer on Base Sepolia when the key is set.
 - PR #59 merged: stale runs expire after 30 minutes, and `/api/run/finish` is rate-limited. Honest first-clear pay stayed the same.
 - PR #60 merged: store compare-and-swap and a claim lock so overlapping claims cannot pay twice. Honest claim amounts stayed the same.
+- PR #61 merged: claim errors no longer show the deployer key name; the result screen shows the run score; check-in streak counts UTC days; moving tasks say In progress.
 
 ## In flight
 
-1. **Playtest bug batch.** One PR: hide the claim secret name, show run score on the result screen, count the check-in streak, and label moving tasks In progress.
+1. **Loadout spend check.** `/api/progress` may save the current selection. It must not unlock skins, fire modes, abilities, wingmen, quantum, or allies the server has not recorded as paid. `/api/blust/spend` stays the path that grants paid gear after a verified transfer.
 
-## Next batch (one PR, after a slot opens)
+## Needs owner approval before a code change
 
-Ship these together. They are real bugs, small, and do not change payout amounts or claim logic.
-
-1. **Hide the claim secret name.** The claim error shows players `BASE_SEPOLIA_DEPLOYER_KEY`. Replace that copy with a friendly message. Copy only. Do not change claim logic.
-2. **Result screen Points.** The result screen shows lifetime points, not the run score (playtest: Score 1905 vs Points 5790). Show the run score.
-3. **Check-in streak.** Streak never increments and still says `Streak 0 days`. Count consecutive UTC check-in days, or stop showing a fake streak.
-4. **Tasks button label.** Buttons say `Locked` while progress is moving. Say `In progress` until the task is actually locked or done.
-
-Why this batch is next: the two security PRs are already merged, and these four bugs mislead players on every session. The secret-name leak is the only security item in the batch.
+- **Claim completion can wipe credit earned during payout.** After a successful claim, `lib/player-api.js` sets `claimableBlust = 0`. A check-in or finish that lands while the payout is in flight is erased. The proposed fix subtracts only the paid amount, or holds finish and check-in while a claim is pending. Honest sequential claim amounts stay the same. This touches claim completion, so it waits for the owner.
 
 ## After that, still before new features
 
 Stability:
 
-- Loadout writes require a verified spend. `/api/progress` currently saves any shaped loadout.
 - HTTP tests for auth, finish, and the claim lock.
 
 Balance (one playtest-driven PR):
