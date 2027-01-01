@@ -2,14 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ENEMY_LIFE,
+  LEVEL1_STANDARD,
   MAX_DT,
   PLAYER_FIRE_INTERVAL,
   PLAYER_SHOT,
+  PLAYER_SHOT_LOOK,
   SQUAD_MIN_AIR,
   approach,
   bossHp,
+  combatPace,
   enemyBodyBase,
   enemyHp,
+  level1StandardCombat,
 } from '../src/combat-config.js';
 import { fireStats, loadoutStats, samStats, starterDps } from '../src/stats.js';
 import { levelConfig, waveSizeFor, formationSlots } from '../src/levels.js';
@@ -99,4 +103,42 @@ test('formation slots stay inside the playfield', () => {
     assert.ok(slot.x >= 26 && slot.x <= 364);
     assert.ok(slot.y >= 90);
   });
+});
+
+test('level 1 Standard eases enemy fire, shot speed, and aimed share', () => {
+  const cfg = levelConfig(1);
+  const eased = level1StandardCombat(cfg);
+  assert.equal(LEVEL1_STANDARD.fireMul, 1.32);
+  assert.equal(LEVEL1_STANDARD.speedMul, 0.82);
+  assert.equal(LEVEL1_STANDARD.aimedShare, 0.1);
+  assert.equal(LEVEL1_STANDARD.skipGround, true);
+  assert.equal(cfg.fireInterval, 1.78);
+  assert.equal(cfg.bulletSpeed, 184);
+  assert.equal(cfg.aimedShare, 0.2);
+  assert.equal(eased.fireInterval, 2.3496);
+  assert.equal(eased.bulletSpeed, 150.88);
+  assert.equal(eased.aimedShare, 0.1);
+  assert.equal(eased.skipGround, true);
+});
+
+test('later levels and other difficulties keep the live combat pace', () => {
+  const later = combatPace({ level: 2, difficulty: 'standard' });
+  const relaxed = combatPace({ level: 1, difficulty: 'relaxed' });
+  const fierce = combatPace({ level: 1, difficulty: 'fierce' });
+  assert.deepEqual(later, { fireMul: 1, speedMul: 1, aimedShare: null, skipGround: false });
+  assert.deepEqual(relaxed, { fireMul: 1, speedMul: 1, aimedShare: null, skipGround: false });
+  assert.deepEqual(fierce, { fireMul: 1, speedMul: 1, aimedShare: null, skipGround: false });
+  const level2 = levelConfig(2);
+  assert.ok(level2.bulletSpeed > 184);
+  assert.ok(level2.fireInterval < 1.78);
+});
+
+test('player shot look is larger than the old thin bolt and keeps a dark outline', () => {
+  assert.equal(PLAYER_SHOT_LOOK.width, 7.4);
+  assert.equal(PLAYER_SHOT_LOOK.length, 22);
+  assert.ok(PLAYER_SHOT_LOOK.width > 4.4);
+  assert.ok(PLAYER_SHOT_LOOK.length > 16);
+  assert.ok(PLAYER_SHOT_LOOK.outlinePad >= 1.4);
+  assert.ok(PLAYER_SHOT_LOOK.glow >= 10);
+  assert.match(PLAYER_SHOT_LOOK.outline, /rgba\(4, 16, 28/);
 });

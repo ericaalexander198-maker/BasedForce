@@ -33,6 +33,49 @@ export const PLAYER_FIRE_INTERVAL = {
   sonic: 0.4,
 };
 
+// Level 1 Standard only. Later levels and Relaxed/Fierce keep the live curve.
+// fireMul lengthens enemy shot waits; speedMul slows incoming shots.
+export const LEVEL1_STANDARD = {
+  fireMul: 1.32,
+  speedMul: 0.82,
+  aimedShare: 0.1,
+  skipGround: true,
+};
+
+// Drawn size only. Player shot hit reach stays 4 so gunplay does not change.
+export const PLAYER_SHOT_LOOK = {
+  width: 7.4,
+  length: 22,
+  coreWidth: 2.6,
+  outline: 'rgba(4, 16, 28, 0.94)',
+  outlinePad: 1.6,
+  glow: 12,
+  trail: 16,
+};
+
+export function combatPace({ level, difficulty } = {}) {
+  const diff = difficulty || 'standard';
+  if ((level | 0) === 1 && diff === 'standard') {
+    return {
+      fireMul: LEVEL1_STANDARD.fireMul,
+      speedMul: LEVEL1_STANDARD.speedMul,
+      aimedShare: LEVEL1_STANDARD.aimedShare,
+      skipGround: LEVEL1_STANDARD.skipGround,
+    };
+  }
+  return { fireMul: 1, speedMul: 1, aimedShare: null, skipGround: false };
+}
+
+export function level1StandardCombat(cfg) {
+  const pace = combatPace({ level: 1, difficulty: 'standard' });
+  return {
+    fireInterval: Number((cfg.fireInterval * pace.fireMul).toFixed(4)),
+    bulletSpeed: Number((cfg.bulletSpeed * pace.speedMul).toFixed(4)),
+    aimedShare: pace.aimedShare,
+    skipGround: pace.skipGround,
+  };
+}
+
 export function clamp(v, a, b) {
   return Math.max(a, Math.min(b, v));
 }
