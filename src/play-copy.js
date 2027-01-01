@@ -27,15 +27,19 @@ export function resultCrateLine(giftsTaken, giftTotal) {
 export function hangarBuyReason(pilot, cost, gate, testMode = TEST_MODE) {
   const unlocked = Boolean(testMode) || (Number(pilot?.highestCleared) || 0) >= (Number(gate) || 0);
   if (!unlocked) return `Clear level ${gate}`;
-  if ((Number(pilot?.chainBalance) || 0) >= Number(cost)) return '';
-  if ((Number(pilot?.claimableBlust) || 0) > 0) return 'Claim first';
+  const wallet = Number(pilot?.chainBalance) || 0;
+  const claimable = Number(pilot?.claimableBlust) || 0;
+  const price = Number(cost) || 0;
+  if (wallet >= price) return '';
+  if (claimable > 0 && wallet + claimable >= price) return 'Claim first';
   return 'Need wallet $BLUST';
 }
 
-export function hangarBuyLabel(pilot, cost, gate, { owned = false, maxed = false, testMode = TEST_MODE } = {}) {
+export function hangarBuyLabel(pilot, cost, gate, { owned = false, maxed = false, testMode = TEST_MODE, keepPrice = false } = {}) {
   if (owned) return 'Owned';
   if (maxed) return 'Maxed';
+  const priced = `Buy ${Number(cost).toFixed(2)}`;
   const reason = hangarBuyReason(pilot, cost, gate, testMode);
-  if (reason) return reason;
-  return `Buy ${Number(cost).toFixed(2)}`;
+  if (reason) return keepPrice ? `${priced} · ${reason}` : reason;
+  return priced;
 }

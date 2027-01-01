@@ -606,12 +606,13 @@ function canBuy(cost, gate) {
   return (TEST_MODE || save.highestCleared >= gate) && save.chainBalance >= cost;
 }
 
-function paintHangarBuy(btn, cost, gate, { owned = false, maxed = false } = {}) {
-  btn.textContent = hangarBuyLabel(save, cost, gate, { owned, maxed });
+function paintHangarBuy(btn, cost, gate, { owned = false, maxed = false, keepPrice = false } = {}) {
+  btn.textContent = hangarBuyLabel(save, cost, gate, { owned, maxed, keepPrice });
   btn.disabled = owned || maxed || !canBuy(cost, gate);
   const reason = owned || maxed ? '' : hangarBuyReason(save, cost, gate);
-  btn.title = reason;
-  if (reason) btn.setAttribute('aria-label', reason);
+  const named = keepPrice && reason ? `${Number(cost).toFixed(2)} $BLUST. ${reason}` : reason;
+  btn.title = named;
+  if (named) btn.setAttribute('aria-label', named);
   else btn.removeAttribute('aria-label');
 }
 
@@ -659,7 +660,7 @@ function renderHangar() {
     info.innerHTML = `<strong>${skin.name}</strong><small>${skin.blurb}</small><small class="num">${skinNumbers(skin)}</small>`;
     const btn = document.createElement('button');
     if (!owned) {
-      paintHangarBuy(btn, skin.cost, skin.unlockLevel);
+      paintHangarBuy(btn, skin.cost, skin.unlockLevel, { keepPrice: true });
       btn.addEventListener('click', async () => {
         if (!canBuy(skin.cost, skin.unlockLevel)) return;
         btn.disabled = true;

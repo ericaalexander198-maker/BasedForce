@@ -24,15 +24,31 @@ test('HUD $B line explains the 30/70 kill and boss split', () => {
 
 test('hangar buy buttons say why they are disabled', () => {
   const broke = { chainBalance: 0, claimableBlust: 0, highestCleared: 0 };
-  const claimable = { chainBalance: 10, claimableBlust: 40, highestCleared: 0 };
+  const claimShort = { chainBalance: 10, claimableBlust: 40, highestCleared: 0 };
+  const claimCovers = { chainBalance: 10, claimableBlust: 220, highestCleared: 0 };
   const funded = { chainBalance: 300, claimableBlust: 0, highestCleared: 0 };
   assert.equal(hangarBuyReason(broke, 225, 0), 'Need wallet $BLUST');
   assert.equal(hangarBuyLabel(broke, 225, 0), 'Need wallet $BLUST');
-  assert.equal(hangarBuyReason(claimable, 225, 0), 'Claim first');
-  assert.equal(hangarBuyLabel(claimable, 225, 0), 'Claim first');
+  assert.equal(hangarBuyReason(claimShort, 225, 0), 'Need wallet $BLUST');
+  assert.equal(hangarBuyLabel(claimShort, 225, 0), 'Need wallet $BLUST');
+  assert.equal(hangarBuyReason(claimCovers, 225, 0), 'Claim first');
+  assert.equal(hangarBuyLabel(claimCovers, 225, 0), 'Claim first');
+  assert.equal(hangarBuyReason({ chainBalance: 0, claimableBlust: 225, highestCleared: 0 }, 225, 0), 'Claim first');
+  assert.equal(hangarBuyReason({ chainBalance: 0, claimableBlust: 224.99, highestCleared: 0 }, 225, 0), 'Need wallet $BLUST');
   assert.equal(hangarBuyReason(funded, 225, 0), '');
   assert.equal(hangarBuyLabel(funded, 225, 0), 'Buy 225.00');
   assert.equal(hangarBuyLabel(funded, 225, 0, { owned: true }), 'Owned');
   assert.equal(hangarBuyLabel(funded, 225, 0, { maxed: true }), 'Maxed');
   assert.equal(hangarBuyReason({ ...funded, highestCleared: 2 }, 225, 8, false), 'Clear level 8');
+});
+
+test('disabled hangar skin buttons keep the price next to the reason', () => {
+  const broke = { chainBalance: 0, claimableBlust: 0, highestCleared: 0 };
+  const claimShort = { chainBalance: 10, claimableBlust: 40, highestCleared: 0 };
+  const claimCovers = { chainBalance: 25, claimableBlust: 200, highestCleared: 0 };
+  assert.equal(hangarBuyLabel(broke, 225, 0, { keepPrice: true }), 'Buy 225.00 · Need wallet $BLUST');
+  assert.equal(hangarBuyLabel(claimShort, 225, 0, { keepPrice: true }), 'Buy 225.00 · Need wallet $BLUST');
+  assert.equal(hangarBuyLabel(claimCovers, 225, 0, { keepPrice: true }), 'Buy 225.00 · Claim first');
+  assert.equal(hangarBuyLabel(broke, 200, 0), 'Need wallet $BLUST');
+  assert.equal(hangarBuyLabel(claimCovers, 200, 0), 'Claim first');
 });
