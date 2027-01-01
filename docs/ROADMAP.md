@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #64 and PR #65. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #66. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -22,10 +22,11 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #63 merged: claim completion subtracts only the paid amount, so credit earned during payout stays.
 - PR #64 merged: a verified spend grants only the purchase that amount pays for.
 - PR #65 merged: anti-cheat lines hidden, 30/70 split explained, crates labeled as score, hangar buys say why they are disabled.
+- PR #66 merged: Level 1 Standard is eased for the starter ship, and player shots are easier to see. Hit reach stayed 4.
 
 ## In flight
 
-1. **Level 1 and shot readability.** Ease Level 1 Standard for the starter ship and make player shots easier to see. Do not pad squads, and do not change claim amounts, wallets, payout destination, reward rates, the 30/70 split, weekly caps, claim gates, `TEST_MODE`, failed-run pay, or hangar prices.
+1. **Hangar leftovers.** Disabled skin buttons should keep the price visible next to the reason. `Claim first` should show only when a claim would cover the item cost. Do not change hangar prices, spend verification, loadout grants, claim amounts, claim completion, wallets, payouts, reward rates, the 30/70 split, `TEST_MODE`, or combat balance.
 
 ## After that, still before new features
 
