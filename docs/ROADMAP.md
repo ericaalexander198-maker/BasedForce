@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #66. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #67. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -13,7 +13,6 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #58 on `main`: squad waves keep wave size; gift crates drop as +25 score; movement uses frame-rate independent `approach()`; menu shows claimable $BLUST; check-in uses UTC and follows the account.
 - Combat tunables in `src/combat-config.js`. Notes in `docs/combat-balance.md`.
 - Economy proposal in `docs/economy-tokenomics.md` (no live payout change).
-- `npm test` on main after PR #58: 21 passing. `npm run build`: OK.
 - Server already computes run rewards, rejects replay pay, rate-limits run starts, and pays claims from the deployer on Base Sepolia when the key is set.
 - PR #59 merged: stale runs expire after 30 minutes, and `/api/run/finish` is rate-limited. Honest first-clear pay stayed the same.
 - PR #60 merged: store compare-and-swap and a claim lock so overlapping claims cannot pay twice. Honest claim amounts stayed the same.
@@ -23,16 +22,13 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #64 merged: a verified spend grants only the purchase that amount pays for.
 - PR #65 merged: anti-cheat lines hidden, 30/70 split explained, crates labeled as score, hangar buys say why they are disabled.
 - PR #66 merged: Level 1 Standard is eased for the starter ship, and player shots are easier to see. Hit reach stayed 4.
+- PR #67 merged: disabled hangar skins keep the price next to the reason, and Claim first shows only when a claim would cover the cost.
 
 ## In flight
 
-1. **Hangar leftovers.** Disabled skin buttons should keep the price visible next to the reason. `Claim first` should show only when a claim would cover the item cost. Do not change hangar prices, spend verification, loadout grants, claim amounts, claim completion, wallets, payouts, reward rates, the 30/70 split, `TEST_MODE`, or combat balance.
+1. **HTTP tests.** Add tests for auth, finish, and the claim lock. Do not change claim amounts, payouts, or wallet logic.
 
 ## After that, still before new features
-
-Stability:
-
-- HTTP tests for auth, finish, and the claim lock.
 
 Balance:
 
