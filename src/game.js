@@ -71,19 +71,24 @@ const ENEMY_SHOTS = {
   tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, waveProgress, waveSizeFor } from './levels.js';
-
-const ENEMY_LIFE = 0.6; // one dial for every enemy and boss
-const QUAKE_TIME = 1.2;
-const QUANTUM_WAIT = 10;
-const QUANTUM_TIME = 3;
-const ALLY_TIME = 3;
-const ALLY_WAIT = 15;
+import {
+  ALLY_TIME,
+  ALLY_WAIT,
+  FIGHTER_SIZE_MULTIPLIER,
+  MAX_DT,
+  PLAYER_SHOT,
+  PLAYER_FIRE_INTERVAL,
+  QUAKE_TIME,
+  QUANTUM_TIME,
+  QUANTUM_WAIT,
+  SQUAD_MIN_AIR,
+  approach,
+  bossHp as bossHitPoints,
+  clamp,
+  enemyHp as enemyHitPoints,
+} from './combat-config.js';
 import { fireModeById, skinById } from './save.js';
 import { AFTERBURN_STEP, ALLY_DAMAGE, ALLY_INTERVAL, HULL_PER_LEVEL, RAPID_BONUS, SAM_DAMAGE, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, powerRatio, starterDps } from './stats.js';
-
-function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-
-const FIGHTER_SIZE_MULTIPLIER = 0.7;
 
 function planGiftDrops(count, waves) {
   const span = Math.max(1, waves + 1);
@@ -530,7 +535,7 @@ export class Game {
       const width = 7 + tier * 3 + boost * 3;
       this.laserBeam = { x: this.player.x, y: this.player.y - nose, width, tier };
       if (this.laserTick <= 0) {
-        this.laserTick = 0.14 / haste;
+        this.laserTick = PLAYER_FIRE_INTERVAL.laser / haste;
         this.enemies.forEach((enemy) => {
           if (enemy.hp <= 0) return;
           if (Math.abs(enemy.x - this.player.x) < this.enemyHitR(enemy) + width && enemy.y < this.player.y) {
@@ -549,30 +554,30 @@ export class Game {
     } else if (mode === 'missile') {
       this.fireCd = (0.52 - tier * 0.04) / haste;
     } else if (mode === 'sonic') {
-      this.fireCd = 0.4 / haste;
+      this.fireCd = PLAYER_FIRE_INTERVAL.sonic / haste;
     } else if (mode === 'cluster') {
-      this.fireCd = 0.22 / haste;
+      this.fireCd = PLAYER_FIRE_INTERVAL.cluster / haste;
     } else {
-      this.fireCd = 0.16 / haste;
+      this.fireCd = (PLAYER_FIRE_INTERVAL[mode] || PLAYER_FIRE_INTERVAL.forward) / haste;
     }
     const shot = (x, y, vx, vy, kind, color, extra = {}) => {
       this.pBullets.push({ x, y, vx, vy, dmg, pierce, hit: [], kind, color, ...extra });
     };
     if (mode === 'triple') {
       const gap = 12 + tier * 4 + boost * 6;
-      [-gap, 0, gap].forEach((dx) => shot(this.player.x + dx, this.player.y - nose, 0, -540, 'triple', '#7af0ff'));
+      [-gap, 0, gap].forEach((dx) => shot(this.player.x + dx, this.player.y - nose, 0, -PLAYER_SHOT.triple, 'triple', '#7af0ff'));
       if (tier >= 3) {
-        shot(this.player.x - gap * 1.7, this.player.y - nose + 4, 0, -520, 'triple', '#7af0ff');
-        shot(this.player.x + gap * 1.7, this.player.y - nose + 4, 0, -520, 'triple', '#7af0ff');
+        shot(this.player.x - gap * 1.7, this.player.y - nose + 4, 0, -PLAYER_SHOT.tripleOuter, 'triple', '#7af0ff');
+        shot(this.player.x + gap * 1.7, this.player.y - nose + 4, 0, -PLAYER_SHOT.tripleOuter, 'triple', '#7af0ff');
       }
     } else if (mode === 'burst') {
-      shot(this.player.x, this.player.y - nose, 0, -620, 'burst', '#ffe08a');
-      if (boost) shot(this.player.x + 10, this.player.y - nose, 0, -600, 'burst', '#ffe08a');
+      shot(this.player.x, this.player.y - nose, 0, -PLAYER_SHOT.burst, 'burst', '#ffe08a');
+      if (boost) shot(this.player.x + 10, this.player.y - nose, 0, -PLAYER_SHOT.burstBoost, 'burst', '#ffe08a');
     } else if (mode === 'cluster') {
       const n = 3 + tier;
       for (let i = 0; i < n; i += 1) {
         const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.16;
-        shot(this.player.x, this.player.y - nose, Math.cos(a) * 80, Math.sin(a) * 420, 'cluster', '#ff9ad2');
+        shot(this.player.x, this.player.y - nose, Math.cos(a) * PLAYER_SHOT.clusterX, Math.sin(a) * PLAYER_SHOT.clusterY, 'cluster', '#ff9ad2');
       }
     } else if (mode === 'missile') {
       const count = tier >= 3 ? 2 : 1;
@@ -581,7 +586,7 @@ export class Game {
           x: this.player.x + (i === 0 ? -10 : 10),
           y: this.player.y - nose,
           vx: (i === 0 ? -20 : 20),
-          vy: -180,
+          vy: -PLAYER_SHOT.missile,
           life: 2.8,
           damage: dmg,
           homing: 3.4 + tier * 0.4,
@@ -590,12 +595,12 @@ export class Game {
         });
       }
     } else if (mode === 'sonic') {
-      shot(this.player.x, this.player.y - nose, 0, -210, 'sonic', '#c9a6ff', { r: 12 + tier * 4, grow: 36 + tier * 10, pierce: 3 });
+      shot(this.player.x, this.player.y - nose, 0, -PLAYER_SHOT.sonic, 'sonic', '#c9a6ff', { r: 12 + tier * 4, grow: 36 + tier * 10, pierce: 3 });
     } else {
-      shot(this.player.x, this.player.y - nose, 0, -520, 'forward', '#b8ffff');
+      shot(this.player.x, this.player.y - nose, 0, -PLAYER_SHOT.forward, 'forward', '#b8ffff');
       if (boost) {
-        shot(this.player.x - 12, this.player.y - nose, 0, -500, 'forward', '#b8ffff');
-        shot(this.player.x + 12, this.player.y - nose, 0, -500, 'forward', '#b8ffff');
+        shot(this.player.x - 12, this.player.y - nose, 0, -PLAYER_SHOT.boostSide, 'forward', '#b8ffff');
+        shot(this.player.x + 12, this.player.y - nose, 0, -PLAYER_SHOT.boostSide, 'forward', '#b8ffff');
       }
     }
     this.hooks.onSfx('shoot', this.save.selectedSkin);
@@ -699,14 +704,8 @@ export class Game {
   formSquad() {
     const air = this.spawnQueue.filter((item) => !isGroundEnemyType(item.type));
     if (!air.length) return;
+    if (air.length < SQUAD_MIN_AIR) return;
     const [lead, ...others] = air;
-    // A squad is always a real cluster, even early in a level.
-    const types = air.map((item) => item.type);
-    while (others.length < 6) {
-      const extra = { type: types[others.length % types.length] };
-      others.push(extra);
-      this.spawnQueue.push(extra);
-    }
     const depth = Math.max(1, Math.ceil(others.length / 2));
     const spacing = Math.min(56 * this.unit, (this.w * 0.5 - 40) / depth);
     const rowGap = 34 * this.unit;
@@ -734,7 +733,7 @@ export class Game {
       enemy.holdY = enemy.y;
       return;
     }
-    enemy.x += (leader.x + enemy.offset.x - enemy.x) * Math.min(1, dt * 3);
+    enemy.x = approach(enemy.x, leader.x + enemy.offset.x, 3, dt);
     const wantY = leader.y + enemy.offset.y;
     enemy.y += clamp(wantY - enemy.y, -fall * 2 * dt, fall * 2 * dt);
   }
@@ -794,19 +793,27 @@ export class Game {
     const art = ENEMY_ART[type] || ENEMY_ART.skitter;
     const boss = isBossType(type);
     const ground = isGroundEnemyType(type);
-    const body = art.r > 22 ? 18 : art.r > 18 ? 12 : 6;
-    const base = type === 'commander' ? 12 : body; // a squad leader is about as tough as a mid-size plane
-    const progress = this.bossSpawned ? 0.5 : waveProgress(this.level, this.waveIndex);
     let hp;
     if (boss) {
-      // Sized so a boss fight lasts roughly 22 to 40 seconds of steady hits.
-      const seconds = (22 + 18 * ((this.level - 1) / 99)) * (bossById(type).hp / 100 + 0.45) ** 0.35;
-      hp = starterDps() * (this.power || 1) ** 0.85 * seconds * this.diff.hp;
+      hp = bossHitPoints({
+        level: this.level,
+        bossHpStat: bossById(type).hp,
+        starterDamagePerSecond: starterDps(),
+        difficultyHp: this.diff.hp,
+        power: this.power || 1,
+      });
     } else {
-      const toughness = (this.power || 1) ** 0.78 * (0.8 + 0.45 * progress);
-      hp = base * this.cfg.enemyHpMul * this.diff.hp * 2.4 * toughness;
+      hp = enemyHitPoints({
+        wave: this.waveIndex,
+        waves: this.cfg.waves,
+        artRadius: art.r,
+        type,
+        enemyHpMul: this.cfg.enemyHpMul,
+        difficultyHp: this.diff.hp,
+        power: this.power || 1,
+        progress: this.bossSpawned ? 0.5 : undefined,
+      });
     }
-    hp = Math.max(1, Math.round(hp * ENEMY_LIFE));
     const scale = boss ? this.bossScale() : ground ? 1.45 * this.unit : 1.28 * this.unit;
     const span = boss ? 52 : art.r;
     const minY = this.hudSafeTop() + span * scale + 8;
@@ -1075,7 +1082,22 @@ export class Game {
     });
   }
 
-  dropDueGifts() {}
+  dropDueGifts(forceLastStand = false) {
+    const dyingOnArena = this.enemies.length > 0;
+    const combat = this.arenaHasEnemies() || (forceLastStand && dyingOnArena);
+    if (!combat) return;
+    const living = this.enemies.filter((enemy) => enemy.hp > 0).length;
+    const lastStand = living > 0 && !this.spawning && living <= 2;
+    (this.giftPlan || []).forEach((gift) => {
+      if (gift.dropped) return;
+      const due = this.waveIndex > gift.wave
+        || (this.waveIndex === gift.wave && (this.waveClock || 0) >= gift.delay);
+      const flush = this.waveIndex >= gift.wave && (
+        lastStand || (forceLastStand && living === 0 && this.enemies.length > 0)
+      );
+      if (due || flush) this.dropGift(gift);
+    });
+  }
 
   dropLoot(enemy) {
     if (Math.random() < 0.14) {
@@ -1254,10 +1276,10 @@ export class Game {
       this.pointer.y = ty;
     }
     const beforeX = this.player.x;
-    this.player.x += (tx - this.player.x) * Math.min(1, dt * speed);
+    this.player.x = approach(this.player.x, tx, speed, dt);
     const lean = clamp((this.player.x - beforeX) / Math.max(0.001, dt) / 320, -1, 1);
-    this.player.bank = (this.player.bank || 0) + (lean - (this.player.bank || 0)) * Math.min(1, dt * 10);
-    this.player.y += (ty - this.player.y) * Math.min(1, dt * speed);
+    this.player.bank = approach(this.player.bank || 0, lean, 10, dt);
+    this.player.y = approach(this.player.y, ty, speed, dt);
 
     const sam = this.droneLevel || 0;
     const gap = 32 * this.fighterScale();
@@ -1265,8 +1287,8 @@ export class Game {
       const bob = Math.sin(this.levelTime * 4 + index) * 3;
       const dx = this.player.x + drone.side * gap;
       const dy = this.player.y - 8 + bob;
-      drone.x += (dx - drone.x) * Math.min(1, dt * 12);
-      drone.y += (dy - drone.y) * Math.min(1, dt * 12);
+      drone.x = approach(drone.x, dx, 12, dt);
+      drone.y = approach(drone.y, dy, 12, dt);
     });
     this.drone = this.drones?.[1] || null;
     this.droneCd -= dt;
@@ -1305,7 +1327,7 @@ export class Game {
           x: clamp(this.player.x + side * wingmanGap, 8, this.w - 8),
           y: this.player.y - 8 * this.fighterScale(),
           vx: 0,
-          vy: -500,
+          vy: -PLAYER_SHOT.wingman,
           dmg: wingmanDamage,
           pierce: 0,
           hit: [],
@@ -1360,7 +1382,7 @@ export class Game {
           const patrolWidth = Math.min(34, this.w * 0.08);
           const targetX = clamp(routeX + (enemy.laneOffset || 0) + Math.sin(enemy.lanePhase) * patrolWidth, 38, this.w - 38);
           enemy.previousX = enemy.x;
-          enemy.x += (targetX - enemy.x) * Math.min(1, dt * 1.8);
+          enemy.x = approach(enemy.x, targetX, 1.8, dt);
           enemy.heading = clamp((enemy.x - enemy.previousX) / Math.max(dt, 0.001) / 90, -1, 1);
           enemy.fire -= dt;
           if (enemy.fire <= 0 && enemy.y > 70 && enemy.y < this.h * 0.62) {
@@ -1460,8 +1482,8 @@ export class Game {
         const dy = target.y - m.y;
         const len = Math.hypot(dx, dy) || 1;
         const turn = m.homing || 4.2;
-        m.vx += ((dx / len) * 260 - m.vx) * Math.min(1, dt * turn);
-        m.vy += ((dy / len) * 260 - m.vy) * Math.min(1, dt * turn);
+        m.vx = approach(m.vx, (dx / len) * 260, turn, dt);
+        m.vy = approach(m.vy, (dy / len) * 260, turn, dt);
       }
       m.x += m.vx * dt;
       m.y += m.vy * dt;
@@ -1478,8 +1500,8 @@ export class Game {
         const dy = this.player.y - m.y;
         const len = Math.hypot(dx, dy) || 1;
         const speed = m.speed || 180;
-        m.vx += ((dx / len) * speed - m.vx) * Math.min(1, dt * turn);
-        m.vy += ((dy / len) * speed - m.vy) * Math.min(1, dt * turn);
+        m.vx = approach(m.vx, (dx / len) * speed, turn, dt);
+        m.vy = approach(m.vy, (dy / len) * speed, turn, dt);
       }
       m.x += m.vx * dt;
       m.y += m.vy * dt;
@@ -1865,7 +1887,7 @@ export class Game {
       this.nextFrame = Math.max(due, now - frameInterval) + frameInterval;
     }
     const raw = Math.max(0.001, (now - this.last) / 1000);
-    const dt = Math.min(0.033, raw);
+    const dt = Math.min(MAX_DT, raw);
     this.last = now;
     this.frames += 1;
     this.fpsClock += raw;

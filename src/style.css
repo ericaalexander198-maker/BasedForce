@@ -810,8 +810,8 @@ html[data-theme="dark"] .toast {
   color: var(--text);
 }
 html[data-theme="dark"] button:disabled {
-  opacity: 0.72;
-  color: #d8cbb8;
+  opacity: 0.42;
+  color: #9aafc0;
 }
 
 .profile-panel {

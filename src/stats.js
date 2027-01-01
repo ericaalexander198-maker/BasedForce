@@ -1,5 +1,6 @@
 // One source for equipment numbers, so the hangar shows exactly what the game does.
 // Damage is the same at every level; better gear is what makes you stronger.
+import { PLAYER_FIRE_INTERVAL } from './combat-config.js';
 import { skinById } from './save.js';
 
 // Damage per second (every projectile hitting) at tier 1. Rises with price.
@@ -17,7 +18,7 @@ export const ALLY_INTERVAL = 0.3;
 // Damage per hit, hits per volley and seconds between volleys.
 export function fireStats(mode, tier = 0, rapid = 0, skinId = 'scout') {
   const t = Math.max(1, tier);
-  let interval = { forward: 0.16, triple: 0.16, cluster: 0.22, laser: 0.14, sonic: 0.4 }[mode] || 0.16;
+  let interval = PLAYER_FIRE_INTERVAL[mode] || PLAYER_FIRE_INTERVAL.forward;
   let hits = 1;
   if (mode === 'triple') hits = tier >= 3 ? 5 : 3;
   if (mode === 'cluster') hits = 3 + t;

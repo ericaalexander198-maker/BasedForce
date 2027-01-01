@@ -16,6 +16,7 @@ Set `ADMIN_PASSWORD` in the Vercel project environment variables and redeploy. W
 
 ```bash
 npm install
+npm test
 npm run api
 npm run dev
 ```
@@ -48,6 +49,8 @@ Each username gets a personal Ethereum wallet created in the game on first sign-
 ## $BLUST on Base Sepolia
 
 `$BLUST` is the game currency. Earnings become claimable `$BLUST`. Hangar shop prices are paid with the live token.
+
+Longer sustainability notes live in `docs/economy-tokenomics.md`. Combat tunables live in `src/combat-config.js`; before/after notes are in `docs/combat-balance.md`.
 
 The ERC-20 is `contracts/BLUST.sol`:
 
