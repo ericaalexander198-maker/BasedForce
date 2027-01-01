@@ -15,13 +15,11 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - Economy proposal in `docs/economy-tokenomics.md` (no live payout change).
 - `npm test` on main after PR #58: 21 passing. `npm run build`: OK.
 - Server already computes run rewards, rejects replay pay, rate-limits run starts, and pays claims from the deployer on Base Sepolia when the key is set.
+- PR #59 merged: stale runs expire after 30 minutes, and `/api/run/finish` is rate-limited. Honest first-clear pay stayed the same.
 
 ## In flight
 
-Do not start more implementation PRs while these two are open.
-
-1. **Finish-run session hardening.** [PR #59](https://github.com/ericaalexander198-maker/BasedForce/pull/59). Expire stale runs after 30 minutes and rate-limit `/api/run/finish`. Honest first-clear pay stays the same.
-2. **Claim write safety.** [PR #60](https://github.com/ericaalexander198-maker/BasedForce/pull/60). Store compare-and-swap so overlapping claims cannot pay twice. Honest claim amounts stay the same. This PR also lands `docs/ROADMAP.md`.
+1. **Claim write safety.** [PR #60](https://github.com/ericaalexander198-maker/BasedForce/pull/60). Store compare-and-swap so overlapping claims cannot pay twice. Honest claim amounts stay the same. This is the remaining open PR.
 
 ## Next batch (one PR, after a slot opens)
 
@@ -32,7 +30,7 @@ Ship these together. They are real bugs, small, and do not change payout amounts
 3. **Check-in streak.** Streak never increments and still says `Streak 0 days`. Count consecutive UTC check-in days, or stop showing a fake streak.
 4. **Tasks button label.** Buttons say `Locked` while progress is moving. Say `In progress` until the task is actually locked or done.
 
-Why this batch is next: the two security PRs are already open, and these four bugs mislead players on every session. The secret-name leak is the only security item in the batch.
+Why this batch is next: PR #59 is merged, PR #60 is the remaining open security PR, and these four bugs mislead players on every session. The secret-name leak is the only security item in the batch.
 
 ## After that, still before new features
 
