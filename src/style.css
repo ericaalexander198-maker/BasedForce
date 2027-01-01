@@ -408,7 +408,7 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .card > div { flex: 1 1 140px; min-width: 0; text-align: left; }
 .card strong { display: block; overflow-wrap: anywhere; }
 .card small { color: var(--muted); display: block; overflow-wrap: anywhere; line-height: 1.35; }
-.card button { min-width: 0; flex: 0 1 auto; }
+.card button { min-width: 0; flex: 0 1 auto; white-space: normal; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
 .card-actions button { flex: 1 1 120px; }
 #hud-boss-name { font-size: clamp(10px, 2.8vw, 12px); max-width: 42%; }
@@ -439,7 +439,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
   text-shadow: 0 1px 0 rgba(255,255,255,0.7);
 }
 #hud-wave { font-size: clamp(11px, 3vw, 13px); color: #2f5368; }
-.hud-gifts { display: flex; align-items: center; gap: 6px; color: #c45e10; font-size: clamp(12px, 3.2vw, 15px); }
+.hud-gifts { display: flex; align-items: center; gap: 6px; color: #c45e10; font-size: clamp(11px, 2.8vw, 14px); }
+.hud-gift-copy { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.15; text-align: right; }
+#hud-blust-count { font-size: 0.86em; opacity: 0.92; }
 .gift-star { font-size: 16px; }
 .hud-loadout {
   position: absolute;
