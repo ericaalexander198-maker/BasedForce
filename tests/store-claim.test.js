@@ -168,6 +168,27 @@ test('overlapping finish and check-in keep both updates', async () => {
   const live = backend.snapshot().players[PLAYER_KEY];
   assert.equal(live.claimableBlust, Number((finishPay + CHECK_IN_REWARD).toFixed(2)));
   assert.equal(live.lastCheckIn, new Date().toISOString().slice(0, 10));
+  assert.equal(live.checkInStreak, 1);
+  assert.equal(checkin.payload.player.checkInStreak, 1);
   assert.equal(live.highestCleared, 1);
   assert.equal(live.run.id, '');
+});
+
+test('claim without a deployer key returns a friendly error', async () => {
+  setPayoutApiForTests({
+    payoutReady: () => false,
+    payoutClaim: async () => {
+      throw new Error('payout should not run');
+    },
+    readTokenBalance: async () => 0,
+    verifySpendTransfer: async () => ({}),
+  });
+  const backend = createMemoryBackend(seedStore(seedPlayer({ claimableBlust: 25 })));
+  setTestBackend(backend);
+
+  const result = await apiCall('POST', '/api/blust/claim');
+  assert.equal(result.status, 503);
+  assert.equal(result.payload.error, 'Claim is unavailable right now. Try again later.');
+  assert.doesNotMatch(result.payload.error, /BASE_SEPOLIA_DEPLOYER_KEY/);
+  assert.equal(backend.snapshot().players[PLAYER_KEY].claimableBlust, 25);
 });

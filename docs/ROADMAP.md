@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #58 and the follow-up playtest. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #59 and PR #60. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -16,10 +16,11 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - `npm test` on main after PR #58: 21 passing. `npm run build`: OK.
 - Server already computes run rewards, rejects replay pay, rate-limits run starts, and pays claims from the deployer on Base Sepolia when the key is set.
 - PR #59 merged: stale runs expire after 30 minutes, and `/api/run/finish` is rate-limited. Honest first-clear pay stayed the same.
+- PR #60 merged: store compare-and-swap and a claim lock so overlapping claims cannot pay twice. Honest claim amounts stayed the same.
 
 ## In flight
 
-1. **Claim write safety.** [PR #60](https://github.com/ericaalexander198-maker/BasedForce/pull/60). Store compare-and-swap so overlapping claims cannot pay twice. Honest claim amounts stay the same. This is the remaining open PR.
+1. **Playtest bug batch.** One PR: hide the claim secret name, show run score on the result screen, count the check-in streak, and label moving tasks In progress.
 
 ## Next batch (one PR, after a slot opens)
 
@@ -30,7 +31,7 @@ Ship these together. They are real bugs, small, and do not change payout amounts
 3. **Check-in streak.** Streak never increments and still says `Streak 0 days`. Count consecutive UTC check-in days, or stop showing a fake streak.
 4. **Tasks button label.** Buttons say `Locked` while progress is moving. Say `In progress` until the task is actually locked or done.
 
-Why this batch is next: PR #59 is merged, PR #60 is the remaining open security PR, and these four bugs mislead players on every session. The secret-name leak is the only security item in the batch.
+Why this batch is next: the two security PRs are already merged, and these four bugs mislead players on every session. The secret-name leak is the only security item in the batch.
 
 ## After that, still before new features
 

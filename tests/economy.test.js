@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CHECK_IN_REWARD, giftBudgetForLevel, MAX_LEVEL } from '../src/levels.js';
 import { expectedKills, runReward, KILL_SHARE } from '../src/rewards.js';
-import { WEEKLY_TASKS } from '../src/campaign.js';
-import { finishRun, startRun, claim, MAX_RUN_MS } from '../lib/economy.js';
+import { WEEKLY_TASKS, weeklyTaskButtonLabel } from '../src/campaign.js';
+import { finishRun, startRun, claim, MAX_RUN_MS, displayedCheckInStreak } from '../lib/economy.js';
 import { SKINS, FIRE_MODES, ABILITIES, WINGMEN_COST, QUANTUM_COST, ALLY_COST } from '../src/save.js';
 import { cleanUsername } from '../src/errors.js';
 import { todayKey } from '../src/save.js';
@@ -116,8 +116,52 @@ test('check-in can be claimed once per UTC day', () => {
   const player = { claimableBlust: 0, airdropEarned: 0 };
   const first = claim(player, 'checkin');
   assert.equal(first.reward, 25);
+  assert.equal(player.checkInStreak, 1);
   const second = claim(player, 'checkin');
   assert.equal(second.status, 409);
+  assert.equal(player.checkInStreak, 1);
+});
+
+test('check-in streak counts consecutive UTC days and resets after a miss', () => {
+  const player = { claimableBlust: 0, airdropEarned: 0 };
+  const first = claim(player, 'checkin', new Date('2027-01-01T12:00:00.000Z'));
+  assert.equal(first.reward, 25);
+  assert.equal(player.lastCheckIn, '2027-01-01');
+  assert.equal(player.checkInStreak, 1);
+
+  const nextDay = claim(player, 'checkin', new Date('2027-01-02T00:10:00.000Z'));
+  assert.equal(nextDay.reward, 25);
+  assert.equal(player.checkInStreak, 2);
+
+  const thirdDay = claim(player, 'checkin', new Date('2027-01-03T23:30:00.000Z'));
+  assert.equal(thirdDay.reward, 25);
+  assert.equal(player.checkInStreak, 3);
+
+  const missed = claim(player, 'checkin', new Date('2027-01-05T08:00:00.000Z'));
+  assert.equal(missed.reward, 25);
+  assert.equal(player.checkInStreak, 1);
+  assert.equal(player.claimableBlust, 100);
+});
+
+test('legacy check-ins without a stored streak still count as day 1', () => {
+  const player = { claimableBlust: 0, airdropEarned: 0, lastCheckIn: '2027-01-01' };
+  assert.equal(displayedCheckInStreak(player), 1);
+  const next = claim(player, 'checkin', new Date('2027-01-02T12:00:00.000Z'));
+  assert.equal(next.reward, 25);
+  assert.equal(player.checkInStreak, 2);
+});
+
+test('weekly task buttons say In progress until the task is ready or locked', () => {
+  const week = { n: 1, levels: 0, wins: 2, kills: 40, bosses: 0, claimed: [] };
+  assert.equal(weeklyTaskButtonLabel(WEEKLY_TASKS[0], week, false), 'In progress');
+  assert.equal(weeklyTaskButtonLabel(WEEKLY_TASKS[1], week, false), 'In progress');
+  week.wins = 5;
+  assert.equal(weeklyTaskButtonLabel(WEEKLY_TASKS[0], week, false), 'Claim');
+  week.claimed = ['wins'];
+  assert.equal(weeklyTaskButtonLabel(WEEKLY_TASKS[0], week, false), 'Claimed');
+  week.claimed = [];
+  week.wins = 2;
+  assert.equal(weeklyTaskButtonLabel(WEEKLY_TASKS[0], week, true), 'Locked');
 });
 
 test('the campaign path has 100 levels', () => {

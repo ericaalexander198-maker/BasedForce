@@ -1,7 +1,7 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
-import { CAMPAIGN_WEEKS, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState } from './campaign.js';
+import { CAMPAIGN_WEEKS, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState, weeklyTaskButtonLabel } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
@@ -314,6 +314,7 @@ function adoptServer(player) {
   save.cleared = player.cleared || null;
   if (player.week) save.week = player.week;
   if (typeof player.lastCheckIn === 'string') save.lastCheckIn = player.lastCheckIn || null;
+  if (player.checkInStreak != null) save.checkInStreak = Math.max(0, Math.floor(Number(player.checkInStreak) || 0));
   if (player.walletAddress) save.walletAddress = checksumAddress(player.walletAddress) || player.walletAddress;
   persist();
   refreshStats();
@@ -539,7 +540,7 @@ function renderTasks() {
     card.className = 'card';
     card.innerHTML = `<div><strong>${task.name}</strong><small>${progress} / ${task.goal}</small><small class="gate">${task.reward} $BLUST</small></div>`;
     const button = document.createElement('button');
-    button.textContent = claimed ? 'Claimed' : ready ? 'Claim' : 'Locked';
+    button.textContent = weeklyTaskButtonLabel(task, week, !open);
     button.disabled = claimed || !ready;
     button.addEventListener('click', async () => {
       button.disabled = true;
@@ -1483,7 +1484,7 @@ game = new Game($('view'), {
       ${bossLine}
       <li id="result-earned">Checking $BLUST…</li>
       <li>Aimed enemy shots: ${aimedPct}% of ${shots.total}</li>
-      <li>Points: ${save.points}</li>
+      <li>Points: ${score}</li>
     `;
     $('btn-result-again').textContent = 'Continue';
     show('result');
