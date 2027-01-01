@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CHECK_IN_REWARD, giftBudgetForLevel, MAX_LEVEL } from '../src/levels.js';
 import { expectedKills, runReward, KILL_SHARE } from '../src/rewards.js';
 import { WEEKLY_TASKS } from '../src/campaign.js';
-import { finishRun, startRun, claim } from '../lib/economy.js';
+import { finishRun, startRun, claim, MAX_RUN_MS } from '../lib/economy.js';
 import { SKINS, FIRE_MODES, ABILITIES, WINGMEN_COST, QUANTUM_COST, ALLY_COST } from '../src/save.js';
 import { cleanUsername } from '../src/errors.js';
 import { todayKey } from '../src/save.js';
@@ -56,13 +56,40 @@ test('finishRun pays a first clear and refuses a replay payout', () => {
   const player = { highestCleared: 0, points: 0, claimableBlust: 0, airdropEarned: 0 };
   const started = startRun(player, 1, false);
   player.run.at -= 40_000;
-  const win = finishRun(player, { runId: started.runId, won: true, kills: expectedKills(1) - 1, score: 1200 });
-  assert.ok(win.reward > 0);
+  const kills = expectedKills(1) - 1;
+  const win = finishRun(player, { runId: started.runId, won: true, kills, score: 1200 });
+  assert.equal(win.reward, runReward(1, kills, true));
+  assert.equal(player.claimableBlust, win.reward);
   assert.equal(player.highestCleared, 1);
   player.run = { id: 'replay', level: 1, at: Date.now() - 40_000 };
   const replay = finishRun(player, { runId: 'replay', won: true, kills: 10, score: 800 });
   assert.equal(replay.reward, 0);
   assert.match(replay.note, /already cleared/);
+});
+
+test('a second finish of the same runId pays 0', () => {
+  const player = { highestCleared: 0, points: 0, claimableBlust: 0, airdropEarned: 0 };
+  const started = startRun(player, 1, false);
+  player.run.at -= 40_000;
+  const kills = expectedKills(1) - 1;
+  const first = finishRun(player, { runId: started.runId, won: true, kills, score: 1200 });
+  const paid = player.claimableBlust;
+  assert.equal(first.reward, runReward(1, kills, true));
+  const second = finishRun(player, { runId: started.runId, won: true, kills, score: 1200 });
+  assert.equal(second.status, 409);
+  assert.equal(player.claimableBlust, paid);
+});
+
+test('a stale runId is rejected and pays nothing', () => {
+  const player = { highestCleared: 0, points: 0, claimableBlust: 0, airdropEarned: 0 };
+  const started = startRun(player, 1, false);
+  player.run.at -= MAX_RUN_MS + 1;
+  const stale = finishRun(player, { runId: started.runId, won: true, kills: expectedKills(1) - 1, score: 1200 });
+  assert.equal(stale.status, 409);
+  assert.match(stale.error, /expired/);
+  assert.equal(player.claimableBlust, 0);
+  assert.equal(player.highestCleared, 0);
+  assert.equal(player.points, 0);
 });
 
 test('finishRun rejects automated browsers and impossible clear times', () => {
