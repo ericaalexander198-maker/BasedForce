@@ -1,6 +1,6 @@
 # BasedForce roadmap
 
-Updated 2027-01-01 after merged PR #61. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
+Updated 2027-01-01 after merged PR #62. Assessment: `/cursor/stores/bc-3d7de41b-a93b-56a3-a226-066f7a7f43ae/internal/post-pr58-assessment.md`.
 
 Priority: stability and security, then balance, then UX polish, then features.
 
@@ -18,14 +18,11 @@ Usage rule: keep work lean. From the Jan 3 weekly reset, leave at least half of 
 - PR #59 merged: stale runs expire after 30 minutes, and `/api/run/finish` is rate-limited. Honest first-clear pay stayed the same.
 - PR #60 merged: store compare-and-swap and a claim lock so overlapping claims cannot pay twice. Honest claim amounts stayed the same.
 - PR #61 merged: claim errors no longer show the deployer key name; the result screen shows the run score; check-in streak counts UTC days; moving tasks say In progress.
+- PR #62 merged: `/api/progress` may save the current loadout selection and cannot grant unpaid hangar gear. `/api/blust/spend` stays the path that grants paid gear after a verified transfer.
 
 ## In flight
 
-1. **Loadout spend check.** `/api/progress` may save the current selection. It must not unlock skins, fire modes, abilities, wingmen, quantum, or allies the server has not recorded as paid. `/api/blust/spend` stays the path that grants paid gear after a verified transfer.
-
-## Needs owner approval before a code change
-
-- **Claim completion can wipe credit earned during payout.** After a successful claim, `lib/player-api.js` sets `claimableBlust = 0`. A check-in or finish that lands while the payout is in flight is erased. The proposed fix subtracts only the paid amount, or holds finish and check-in while a claim is pending. Honest sequential claim amounts stay the same. This touches claim completion, so it waits for the owner.
+1. **PR #63: claim completion credit wipe.** Owner approved subtracting only the paid amount. Credit earned during payout stays. Keep stale-run expiry, finish rate limit, and the double-pay claim lock. Do not loosen payout caps or wallet logic. This is the remaining open PR.
 
 ## After that, still before new features
 
