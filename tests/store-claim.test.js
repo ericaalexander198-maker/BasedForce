@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleApi, sendApiError, setPayoutApiForTests } from '../lib/player-api.js';
+import { handleApi, sendApiError, setPayoutApiForTests, setClaimOpenForTests } from '../lib/player-api.js';
 import {
   createMemoryBackend,
   emptyStore,
@@ -8,10 +8,11 @@ import {
   saveStore,
   setTestBackend,
 } from '../lib/player-store.js';
-import { SEASON } from '../lib/season.js';
+import { BOARD_RESET, SEASON } from '../lib/season.js';
 import { CHECK_IN_REWARD } from '../src/levels.js';
 import { expectedKills, runReward } from '../src/rewards.js';
 
+setClaimOpenForTests(true);
 const TOKEN = 'session-token';
 const WALLET = `0x${'11'.repeat(20)}`;
 const PLAYER_KEY = 'user:pilot';
@@ -38,6 +39,7 @@ function seedStore(player) {
     ...emptyStore(),
     progressResetV1: true,
     season: SEASON,
+    boardReset: BOARD_RESET,
     players: { [PLAYER_KEY]: player },
     sessions: {
       [TOKEN]: { playerKey: PLAYER_KEY, expires: Date.now() + 60 * 60 * 1000 },

@@ -31,8 +31,8 @@ test('hangar buy buttons say why they are disabled', () => {
   assert.equal(hangarBuyLabel(broke, 225, 0), 'Need more $BLUST');
   assert.equal(hangarBuyReason(claimShort, 225, 0), 'Need more $BLUST');
   assert.equal(hangarBuyLabel(claimShort, 225, 0), 'Need more $BLUST');
-  assert.equal(hangarBuyReason(claimCovers, 225, 0), 'Claim first');
-  assert.equal(hangarBuyLabel(claimCovers, 225, 0), 'Claim first');
+  assert.equal(hangarBuyReason(claimCovers, 225, 0), 'Need more $BLUST');
+  assert.equal(hangarBuyLabel(claimCovers, 225, 0), 'Need more $BLUST');
   assert.equal(hangarBuyReason({ chainBalance: 0, claimableBlust: 225, highestCleared: 0 }, 225, 0), '');
   assert.equal(hangarBuyReason({ chainBalance: 0, claimableBlust: 224.99, highestCleared: 0 }, 225, 0), 'Need more $BLUST');
   assert.equal(hangarBuyReason(funded, 225, 0), '');
@@ -48,7 +48,7 @@ test('disabled hangar skin buttons keep the price next to the reason', () => {
   const claimCovers = { chainBalance: 25, claimableBlust: 200, highestCleared: 0 };
   assert.equal(hangarBuyLabel(broke, 225, 0, { keepPrice: true }), 'Buy 225.00 · Need more $BLUST');
   assert.equal(hangarBuyLabel(claimShort, 225, 0, { keepPrice: true }), 'Buy 225.00 · Need more $BLUST');
-  assert.equal(hangarBuyLabel(claimCovers, 225, 0, { keepPrice: true }), 'Buy 225.00 · Claim first');
+  assert.equal(hangarBuyLabel(claimCovers, 225, 0, { keepPrice: true }), 'Buy 225.00 · Need more $BLUST');
   assert.equal(hangarBuyLabel(broke, 200, 0), 'Need more $BLUST');
   assert.equal(hangarBuyLabel(claimCovers, 200, 0), 'Buy 200.00');
 });

@@ -1,5 +1,5 @@
 // Player-facing HUD, result, and hangar copy. Reward math and hangar spend stay elsewhere.
-import { TEST_MODE } from './campaign.js';
+import { CLAIM_OPEN, TEST_MODE } from './campaign.js';
 
 export const CRATE_SCORE = 25;
 
@@ -32,7 +32,7 @@ export function hangarBuyReason(pilot, cost, gate, testMode = TEST_MODE) {
   const price = Number(cost) || 0;
   if (wallet >= price || claimable >= price) return '';
   // Neither balance is enough alone, but claiming would put them together.
-  if (claimable > 0 && wallet + claimable >= price) return 'Claim first';
+  if (CLAIM_OPEN && claimable > 0 && wallet + claimable >= price) return 'Claim first';
   return 'Need more $BLUST';
 }
 
