@@ -30,9 +30,10 @@ export function hangarBuyReason(pilot, cost, gate, testMode = TEST_MODE) {
   const wallet = Number(pilot?.chainBalance) || 0;
   const claimable = Number(pilot?.claimableBlust) || 0;
   const price = Number(cost) || 0;
-  if (wallet >= price) return '';
+  if (wallet >= price || claimable >= price) return '';
+  // Neither balance is enough alone, but claiming would put them together.
   if (claimable > 0 && wallet + claimable >= price) return 'Claim first';
-  return 'Need wallet $BLUST';
+  return 'Need more $BLUST';
 }
 
 export function hangarBuyLabel(pilot, cost, gate, { owned = false, maxed = false, testMode = TEST_MODE, keepPrice = false } = {}) {
