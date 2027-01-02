@@ -603,7 +603,7 @@ function abilityNumbers(id, level, max) {
 }
 
 function canBuy(cost, gate) {
-  return (TEST_MODE || save.highestCleared >= gate) && save.chainBalance >= cost;
+  return (TEST_MODE || save.highestCleared >= gate) && (save.claimableBlust >= cost || save.chainBalance >= cost);
 }
 
 function paintHangarBuy(btn, cost, gate, { owned = false, maxed = false, keepPrice = false } = {}) {
@@ -624,6 +624,12 @@ function loadoutWith(update) {
 
 async function spendTokens(cost, loadout) {
   if (!save.sessionToken) throw new Error('Sign in before spending $BLUST.');
+  // Earned $BLUST pays first: it works on any device and needs no test ETH.
+  if (save.claimableBlust >= cost) {
+    const bought = await queued(() => spendBlust(save.sessionToken, { source: 'claimable', amount: cost, loadout: loadout || pickLoadout(save) }));
+    adoptServer(bought.player);
+    return;
+  }
   await ensurePlayerWallet();
   const info = deploymentInfo();
   if (!info.deployer) throw new Error('The game treasury address is missing.');
@@ -793,7 +799,7 @@ function renderHangar() {
   const wingmanButton = document.createElement('button');
   paintHangarBuy(wingmanButton, WINGMEN_COST, 0, { owned: save.wingmen });
   wingmanButton.addEventListener('click', async () => {
-    if (save.wingmen || save.chainBalance < WINGMEN_COST) return;
+    if (save.wingmen || !canBuy(WINGMEN_COST, 0)) return;
     wingmanButton.disabled = true;
     try {
       await spendTokens(WINGMEN_COST, loadoutWith((next) => { next.wingmen = true; }));
@@ -818,7 +824,7 @@ function renderHangar() {
   const quantumBuy = document.createElement('button');
   paintHangarBuy(quantumBuy, QUANTUM_COST, 0, { owned: save.quantum });
   quantumBuy.addEventListener('click', async () => {
-    if (save.quantum || save.chainBalance < QUANTUM_COST) return;
+    if (save.quantum || !canBuy(QUANTUM_COST, 0)) return;
     quantumBuy.disabled = true;
     try {
       await spendTokens(QUANTUM_COST, loadoutWith((next) => { next.quantum = true; }));
@@ -843,7 +849,7 @@ function renderHangar() {
   const allyBuy = document.createElement('button');
   paintHangarBuy(allyBuy, ALLY_COST, 0, { owned: save.allies });
   allyBuy.addEventListener('click', async () => {
-    if (save.allies || save.chainBalance < ALLY_COST) return;
+    if (save.allies || !canBuy(ALLY_COST, 0)) return;
     allyBuy.disabled = true;
     try {
       await spendTokens(ALLY_COST, loadoutWith((next) => { next.allies = true; }));
