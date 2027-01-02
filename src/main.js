@@ -1,7 +1,7 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
-import { CAMPAIGN_WEEKS, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState, weeklyTaskButtonLabel } from './campaign.js';
+import { CAMPAIGN_WEEKS, CLAIM_OPEN, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState, weeklyTaskButtonLabel } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
 import { COUNTRIES, cleanCountry, countryFlag, countryName } from './countries.js';
@@ -197,10 +197,14 @@ function updateProfileStats() {
   $('pf-x').textContent = save.xHandle ? `@${save.xHandle}` : 'Not added';
   $('pf-wallet').textContent = walletView.address || (canPlay() ? 'Creating wallet…' : 'Sign in to create a wallet.');
   const claimable = Number(save.claimableBlust) || 0;
-  $('pf-claim-status').textContent = claimable > 0
-    ? `${formatTokens(claimable)} is ready to claim.`
-    : (claimNote || 'Nothing to claim.');
-  $('btn-profile-claim').disabled = !(claimable > 0);
+  if (!CLAIM_OPEN) {
+    $('pf-claim-status').textContent = 'Claiming is switched off for now. Your $BLUST is kept here and works in the hangar.';
+  } else {
+    $('pf-claim-status').textContent = claimable > 0
+      ? `${formatTokens(claimable)} is ready to claim.`
+      : (claimNote || 'Nothing to claim.');
+  }
+  $('btn-profile-claim').disabled = !CLAIM_OPEN || !(claimable > 0);
 }
 
 function updateProfileStatus() {

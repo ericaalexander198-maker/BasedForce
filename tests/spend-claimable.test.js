@@ -6,7 +6,8 @@ import {
   emptyStore,
   setTestBackend,
 } from '../lib/player-store.js';
-import { SEASON } from '../lib/season.js';
+import { BOARD_RESET, SEASON, applyBoardReset } from '../lib/season.js';
+import { finishRun, startRun } from '../lib/economy.js';
 
 const TOKEN = 'session-token';
 const WALLET = `0x${'11'.repeat(20)}`;
@@ -34,6 +35,7 @@ function seedStore(player) {
     ...emptyStore(),
     progressResetV1: true,
     season: SEASON,
+    boardReset: BOARD_RESET,
     players: { [PLAYER_KEY]: player },
     sessions: {
       [TOKEN]: { playerKey: PLAYER_KEY, expires: Date.now() + 60 * 60 * 1000 },
@@ -91,4 +93,22 @@ test('too little balance, a wrong price, or a payout in progress buys nothing', 
     assert.equal(player().claimableBlust, extra.claimableBlust);
     assert.ok(!player().loadout?.unlockedSkins.includes('vanguard'));
   }
+});
+
+test('the reset locks levels and clears the board but never pays a level twice', () => {
+  const player = { claimableBlust: 50, points: 900, highestCleared: 2, cleared: [1, 2], tokenLedgerV1: true };
+  applyBoardReset({ players: { a: player } });
+  assert.deepEqual([player.points, player.highestCleared, player.cleared, player.claimableBlust], [0, 0, [], 50]);
+  assert.equal(startRun(player, 2, false).status, 403);
+  player.run = { id: 'r', level: 1, at: Date.now() - 600_000 };
+  assert.equal(finishRun(player, { runId: 'r', kills: 5, won: true, score: 10 }).reward, 0);
+  assert.equal(player.highestCleared, 1);
+  assert.equal(player.claimableBlust, 50);
+});
+
+test('claiming is switched off', async () => {
+  start({ claimableBlust: 50 });
+  const result = await apiCall('POST', '/api/blust/claim');
+  assert.equal(result.status, 403);
+  assert.match(result.payload.error, /switched off/);
 });

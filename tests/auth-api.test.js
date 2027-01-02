@@ -6,7 +6,7 @@ import {
   emptyStore,
   setTestBackend,
 } from '../lib/player-store.js';
-import { SEASON } from '../lib/season.js';
+import { BOARD_RESET, SEASON } from '../lib/season.js';
 import { ADMIN_USERNAME } from '../src/weekly.js';
 
 function emptyReadyStore() {
@@ -14,6 +14,7 @@ function emptyReadyStore() {
     ...emptyStore(),
     progressResetV1: true,
     season: SEASON,
+    boardReset: BOARD_RESET,
   };
 }
 

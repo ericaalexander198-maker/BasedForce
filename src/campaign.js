@@ -4,8 +4,10 @@ export const CAMPAIGN_START = Date.UTC(2026, 11, 21);
 export const CAMPAIGN_WEEKS = 40;
 // Marks the testing phase on Base Sepolia. $BLUST is the game currency.
 // No real payments and no Base mainnet.
-export const TEST_MODE = true;
-// Testing only: every level is open. $BLUST is the live Base Sepolia token, not a test grant.
+// false: levels unlock one at a time by winning. true would open every level for testing.
+export const TEST_MODE = false;
+// Claiming earned $BLUST to a wallet is switched off for now. Set to true to open it again.
+export const CLAIM_OPEN = false;
 export const TEST_BLUST = 0;
 
 // The levels a pilot has really won. Older records only kept the highest one.

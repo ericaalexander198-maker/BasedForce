@@ -8,7 +8,7 @@ import {
   saveStore,
   setTestBackend,
 } from '../lib/player-store.js';
-import { SEASON } from '../lib/season.js';
+import { BOARD_RESET, SEASON } from '../lib/season.js';
 import { MAX_RUN_MS } from '../lib/economy.js';
 import { expectedKills, runReward } from '../src/rewards.js';
 
@@ -36,6 +36,7 @@ function seedStore(player) {
     ...emptyStore(),
     progressResetV1: true,
     season: SEASON,
+    boardReset: BOARD_RESET,
     players: { [PLAYER_KEY]: player },
     sessions: {
       [TOKEN]: { playerKey: PLAYER_KEY, expires: Date.now() + 60 * 60 * 1000 },
