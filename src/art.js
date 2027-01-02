@@ -57,6 +57,10 @@ export const ENEMY_ART = {
   saucer: { body: '#8a67d6', trim: '#eadcff', r: 19 },
   delta: { body: '#3d4a63', trim: '#ffcf5a', r: 17 },
   scorpion: { body: '#c2572f', trim: '#ffe0a8', r: 20 },
+  kamikaze: { body: '#d9382f', trim: '#1c1f26', r: 15 },
+  stealth: { body: '#2b3040', trim: '#6f7a99', r: 22 },
+  shieldbot: { body: '#1f7f9c', trim: '#b8f4ff', r: 18 },
+  launcher: { body: '#5c6b4a', trim: '#ff6a3a', r: 23 },
   tank: { body: '#657d69', trim: '#d2b56e', r: 25 },
   bunker: { body: '#84909a', trim: '#e2c17a', r: 24 },
   tower: { body: '#8d98a3', trim: '#c2604f', r: 21 },
@@ -779,7 +783,49 @@ export function drawEnemy(ctx, type, x, y, scale = 1, flash = false, aura = true
   ctx.scale(scale, scale);
   ctx.fillStyle = body;
 
-  if (isGroundEnemyType(type)) {
+  if (type === 'launcher') {
+    // Eight-wheeled truck carrying two missiles.
+    ctx.fillStyle = '#15181c';
+    [-16, -6, 4, 14].forEach((wy) => { ctx.fillRect(-15, wy, 5, 7); ctx.fillRect(10, wy, 5, 7); });
+    ctx.fillStyle = body;
+    ctx.fillRect(-11, -20, 22, 44);
+    ctx.fillStyle = '#28303a';
+    ctx.fillRect(-9, 13, 18, 8);
+    ctx.fillStyle = '#e9eef2';
+    ctx.fillRect(-8, -18, 6, 27);
+    ctx.fillRect(2, -18, 6, 27);
+    ctx.fillStyle = trim;
+    poly(ctx, [[-8, -18], [-5, -26], [-2, -18]]);
+    poly(ctx, [[2, -18], [5, -26], [8, -18]]);
+  } else if (type === 'kamikaze') {
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-10, -8); ctx.lineTo(10, 8); ctx.moveTo(10, -8); ctx.lineTo(-10, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 6, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd23a';
+    poly(ctx, [[-3, 7], [0, 15], [3, 7]]);
+  } else if (type === 'stealth') {
+    poly(ctx, [[0, 22], [9, 4], [27, -10], [18, -14], [9, -8], [4, -16], [0, -10], [-4, -16], [-9, -8], [-18, -14], [-27, -10], [-9, 4]]);
+    ctx.fillStyle = trim;
+    poly(ctx, [[0, 16], [4, 0], [-4, 0]]);
+  } else if (type === 'shieldbot') {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) ctx.lineTo(Math.cos((i / 6) * Math.PI * 2) * 17, Math.sin((i / 6) * Math.PI * 2) * 17);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = trim;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = trim;
+    ctx.fillRect(-2, -22, 4, 8);
+    ctx.fillRect(-2, 14, 4, 8);
+  } else if (isGroundEnemyType(type)) {
     drawGroundTarget(ctx, type, body, trim);
   } else if (type === 'manta') {
     ctx.beginPath();

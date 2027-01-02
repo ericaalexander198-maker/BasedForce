@@ -1,6 +1,7 @@
 import { drawFighter, drawSkinIcon } from './art.js';
 import { Music, Sfx } from './audio.js';
 import { Game } from './game.js';
+import { EMP_WAIT, STRIKE_TIME, STRIKE_WAIT } from './warfare.js';
 import { CAMPAIGN_WEEKS, CLAIM_OPEN, TEST_MODE, WEEKLY_TASKS, campaignOver, clearedLevels, weekState, weeklyTaskButtonLabel } from './campaign.js';
 import { ALLY_DAMAGE, ALLY_INTERVAL, RAPID_BONUS, WINGMAN_DAMAGE, WINGMAN_INTERVAL, fireStats, loadoutStats, samStats } from './stats.js';
 import { drawHangarScene } from './hangar.js';
@@ -1392,6 +1393,12 @@ function bind() {
   $('btn-ally').addEventListener('click', () => {
     if (game.callAllies()) sfx.ui();
   });
+  $('btn-emp').addEventListener('click', () => {
+    if (game.empBlast()) sfx.ui();
+  });
+  $('btn-strike').addEventListener('click', () => {
+    if (game.airStrike()) sfx.ui();
+  });
   $('btn-quantum').addEventListener('click', () => {
     if (!game.activatePostQuantum()) return;
     sfx.ui();
@@ -1447,6 +1454,8 @@ game = new Game($('view'), {
     paint(quantumButton, $('quantum-status'), state.quantumTime, 3, state.quantumCooldown, 10);
     $('btn-ally').classList.toggle('hidden', !state.alliesOwned);
     paint($('btn-ally'), $('ally-status'), state.allyTime, 3, state.allyCooldown, 15);
+    paint($('btn-emp'), $('emp-status'), 0, 1, state.empCooldown, EMP_WAIT);
+    paint($('btn-strike'), $('strike-status'), state.strikeTime, STRIKE_TIME, state.strikeCooldown, STRIKE_WAIT);
     const bossOn = Boolean(state.bossMax);
     $('hud-boss').classList.toggle('hidden', !bossOn);
     if (bossOn) {
