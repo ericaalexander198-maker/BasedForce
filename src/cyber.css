@@ -276,6 +276,8 @@ html[data-theme] .menu-hero h1.glitch { position: relative; display: inline-bloc
 
 /* Ally button sits bottom left, opposite Quantum */
 html[data-theme] .quantum-btn.ally-btn { right: auto; left: calc(14px + var(--safe-left, 0px)); }
+html[data-theme] .quantum-btn.emp-btn { right: auto; left: calc(14px + var(--safe-left, 0px)); bottom: calc(162px + var(--safe-bottom)); }
+html[data-theme] .quantum-btn.strike-btn { bottom: calc(162px + var(--safe-bottom)); }
 html[data-theme] .quantum-btn.ally-btn:not(.active) { --ring: #ff2daa; }
 html[data-theme] .quantum-btn.hidden { display: none; }
 /* Title scales with its column, so it can't be cut off; menu buttons stay in even rows */

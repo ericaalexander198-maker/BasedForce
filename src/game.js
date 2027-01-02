@@ -4,6 +4,7 @@ import { BULLET_STYLES, drawBullet, drawGift, drawMissile, drawPowerup, ENEMY_AR
 import { clearSprites, drawGlow, enemySprite, fighterSprite, setSpriteResolution } from './sprites.js';
 import { BIOMES, randomMap, buildGround, drawClouds, drawGround } from './scenery.js';
 import { Effects } from './fx.js';
+import { callAirStrike, drawDroneRotors, drawWarfare, fireEmp, isAirThreat, launcherFire, resetWarfare, updateAirThreat, updateWarfare } from './warfare.js';
 
 const SAM_COLORS = {
   wasp: '#ffe14a',
@@ -68,6 +69,7 @@ const ENEMY_SHOTS = {
   scorpion: { kind: 'shard', color: '#ff4d6d', speed: 0.8 },
   gale: { kind: 'pellet', color: '#ff7a3a', speed: 0.98 },
   obsidian: { kind: 'star', color: '#ffd36a', speed: 0.7 },
+  stealth: { kind: 'needle', color: '#b9a7ff', speed: 0.9 },
   tank: { kind: 'pellet', color: '#f6d36a', speed: 0.88 },
 };
 import { bossById, bossForLevel, bossPowerCap, bossesForLevel, DIFFICULTY, enemyPoolForLevel, formationSlots, isBossType, isGroundEnemyType, levelConfig, splitGiftBudget, wavePatternFor, waveProgress, waveSizeFor } from './levels.js';
@@ -386,6 +388,7 @@ export class Game {
       { side: 1, x: this.player.x + 34, y: this.player.y - 4 },
     ];
     this.drone = this.drones[1];
+    resetWarfare(this);
     this.bossType = null;
     this.bossChoices = bossesForLevel(this.level).map((boss) => boss.id);
     this.playing = true;
@@ -432,6 +435,9 @@ export class Game {
       allyTime: this.allyTime || 0,
       allyCooldown: this.allyCooldown || 0,
       alliesOwned: Boolean(this.save?.allies),
+      empCooldown: this.empCooldown || 0,
+      strikeCooldown: this.strikeCooldown || 0,
+      strikeTime: this.strikeTime || 0,
       speed: this.killSpeed,
       aimedShare,
       shotTotal: this.shotStats.total,
@@ -501,6 +507,14 @@ export class Game {
     this.hooks.onHud(this.hud());
     this.hooks.onSfx('gift');
     return true;
+  }
+
+  empBlast() {
+    return fireEmp(this);
+  }
+
+  airStrike() {
+    return callAirStrike(this);
   }
 
   steerWaveEnemy(enemy, dt) {
@@ -876,7 +890,8 @@ export class Game {
     this.spawnEnemy(type, 0, 0);
     const unit = this.enemies[this.enemies.length - 1];
     unit.patrol = true;
-    unit.y = type === 'rover' ? -110 : -40;
+    const onRoad = type === 'rover' || type === 'launcher';
+    unit.y = onRoad ? -110 : -40;
     unit.worldY = unit.y - this.groundScroll;
     const road = this.groundRouteXAt('tank', unit.worldY);
     const river = this.groundRouteXAt('gunboat', unit.worldY);
@@ -884,7 +899,7 @@ export class Game {
       this.towerSide = !this.towerSide;
       // Either between the road and river, or on the far side of the road.
       unit.x = this.towerSide ? (road + river) / 2 : clamp(road + (road < river ? -80 : 80), 34, this.w - 34);
-    } else unit.x = type === 'rover' ? road : river;
+    } else unit.x = onRoad ? road : river;
     unit.fire = 1.2 + Math.random();
   }
 
@@ -1187,7 +1202,7 @@ export class Game {
     let best = null;
     let bestDist = Infinity;
     this.enemies.forEach((enemy) => {
-      if (enemy.hp <= 0) return;
+      if (enemy.hp <= 0 || enemy.cloaked) return;
       const dist = Math.hypot(enemy.x - x, enemy.y - y);
       if (dist < bestDist) {
         best = enemy;
@@ -1217,6 +1232,7 @@ export class Game {
       amount = Math.min(amount, enemy.guard ?? enemy.maxHp / 14);
       enemy.guard = (enemy.guard ?? enemy.maxHp / 14) - amount;
     }
+    if (enemy.shielded) amount *= 0.3; // a shield drone is covering it
     enemy.hp -= amount;
     enemy.flash = 0.1;
     this.burst(x, y, '#fff4c8', 5);
@@ -1253,7 +1269,8 @@ export class Game {
     this.quantumCooldown = Math.max(0, this.quantumCooldown - dt);
     this.magnetBoost = Math.max(0, (this.magnetBoost || 0) - dt);
     this.updateAllies(dt);
-    const charging = this.quantumCooldown > 0 || this.allyCooldown > 0;
+    updateWarfare(this, dt);
+    const charging = this.quantumCooldown > 0 || this.allyCooldown > 0 || this.empCooldown > 0 || this.strikeCooldown > 0;
     if (charging || this.quantumWasBusy) {
       this.ringClock = (this.ringClock || 0) - dt;
       const finished = !charging;
@@ -1381,8 +1398,16 @@ export class Game {
       enemy.age = (enemy.age || 0) + dt;
       enemy.flash = Math.max(0, enemy.flash - dt);
       enemy.tankMuzzle = Math.max(0, (enemy.tankMuzzle || 0) - dt);
+      enemy.stun = Math.max(0, (enemy.stun || 0) - dt);
       if (isGroundEnemyType(enemy.type)) {
         enemy.y = enemy.worldY + this.groundScroll;
+        if (enemy.stun > 0) {
+          if (enemy.y > this.h + enemy.r) {
+            enemy.hp = 0;
+            enemy.escaped = true;
+          }
+          return;
+        }
         if (enemy.type === 'tank' || enemy.type === 'tower') {
           const want = Math.atan2(this.player.y - enemy.y, this.player.x - enemy.x);
           const turn = Math.atan2(Math.sin(want - enemy.aim), Math.cos(want - enemy.aim));
@@ -1402,11 +1427,12 @@ export class Game {
             this.turretShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.58);
           }
         } else if (enemy.patrol) {
-          if (enemy.type !== 'tower') enemy.x = this.groundRouteXAt(enemy.type === 'rover' ? 'tank' : 'gunboat', enemy.worldY);
+          if (enemy.type !== 'tower') enemy.x = this.groundRouteXAt(enemy.type === 'rover' || enemy.type === 'launcher' ? 'tank' : 'gunboat', enemy.worldY);
           enemy.fire -= dt;
           if (enemy.fire <= 0 && enemy.y > 30 && enemy.y < this.h * 0.6) {
-            enemy.fire = this.cfg.fireInterval * this.diff.fire * 1.8;
-            if (enemy.type === 'tower') this.turretShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.55);
+            enemy.fire = this.cfg.fireInterval * this.diff.fire * (enemy.type === 'launcher' ? 2.8 : 1.8);
+            if (enemy.type === 'launcher') launcherFire(this, enemy);
+            else if (enemy.type === 'tower') this.turretShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.55);
             else {
               const shot = this.aimShot(enemy, this.cfg.bulletSpeed * this.diff.speed * 0.6);
               this.pushEnemyShot(enemy, shot.vx, shot.vy, false);
@@ -1420,6 +1446,11 @@ export class Game {
         return;
       }
 
+      if (enemy.stun > 0) return;
+      if (isAirThreat(enemy.type)) {
+        updateAirThreat(this, enemy, dt);
+        return;
+      }
       enemy.phase += dt * 1.6;
       if (isBossType(enemy.type)) {
         const limit = enemy.maxHp / 14;
@@ -1526,7 +1557,7 @@ export class Game {
     this.pBullets.forEach((b) => {
       if (b.dead) return;
       this.enemies.forEach((enemy) => {
-        if (enemy.hp <= 0 || b.dead) return;
+        if (enemy.hp <= 0 || enemy.cloaked || b.dead) return;
         if (b.hit && b.hit.includes(enemy)) return;
         const reach = b.kind === 'sonic' ? (b.r || 12) : 4;
         if (Math.hypot(b.x - enemy.x, b.y - enemy.y) < this.enemyHitR(enemy) + reach) {
@@ -1541,7 +1572,7 @@ export class Game {
     this.missiles.forEach((m) => {
       if (m.dead) return;
       this.enemies.forEach((enemy) => {
-        if (enemy.hp <= 0 || m.dead) return;
+        if (enemy.hp <= 0 || enemy.cloaked || m.dead) return;
         if (Math.hypot(m.x - enemy.x, m.y - enemy.y) < this.enemyHitR(enemy) + 6) {
           this.damageEnemy(enemy, m.damage, m.x, m.y);
           m.dead = true;
@@ -1657,7 +1688,7 @@ export class Game {
     });
     this.enemies.forEach((enemy) => {
       if (!this.player || this.ended) return;
-      if (isGroundEnemyType(enemy.type)) return;
+      if (isGroundEnemyType(enemy.type) || enemy.hp <= 0 || enemy.stun > 0) return;
       if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < this.enemyHitR(enemy) + this.player.r) this.hitPlayer();
     });
     this.pBullets = this.pBullets.filter((b) => !b.dead && b.y > -20 && b.x > -20 && b.x < this.w + 20);
@@ -1762,11 +1793,15 @@ export class Game {
     this.enemies.forEach((enemy) => {
       if (enemy.type === 'gunboat' || enemy.type === 'skiff') this.drawWake(ctx, enemy);
       if (isBossType(enemy.type)) drawGlow(ctx, '#ff4466', enemy.x, enemy.y, 76 * (enemy.scale || 1.5) * pulse, 0.45);
+      if (enemy.cloaked) ctx.globalAlpha = 0.2;
       enemySprite(ctx, enemy.type, enemy.x, enemy.y, enemy.scale || 1.28, enemy.flash > 0, this.map.biome, enemy.heading || 0);
       if (enemy.type === 'tank' || enemy.type === 'tower') drawTurret(ctx, enemy);
       if (enemy.type === 'chopper') drawRotor(ctx, enemy, this.levelTime || 0);
       if (enemy.type === 'commander') drawHealth(ctx, enemy);
+      if (enemy.type === 'kamikaze') drawDroneRotors(ctx, enemy, this.levelTime || 0);
+      ctx.globalAlpha = 1;
     });
+    drawWarfare(this, ctx);
     this.pBullets.forEach((b) => drawBullet(ctx, b.x, b.y, b.color || (this.overdrive > 0 ? '#ffe08a' : '#fff4a8'), false, false, Math.atan2(b.vy, b.vx) + Math.PI / 2, b.kind || 'forward', b.r));
     if (this.laserBeam && this.player) this.drawLaser(ctx);
     this.drawAllies(ctx);
